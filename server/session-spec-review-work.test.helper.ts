@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SessionWorktreeInfo } from "../shared/protocol";
-import type { Finding, LedgerLine, LineOf, ReviewCall, Subject, Tried } from "../shared/spec-ledger";
+import type { Finding, LedgerLine, LineOf, MarkCounts, ReviewCall, Subject, Tried } from "../shared/spec-ledger";
 import { type Step, VERSION } from "./session-spec-model.test.helper";
 import { agreedOf, bash, builtOf, call, git, landing, type Late, LiveChat, pid, plain, says, Tab, type Target, until, Work } from "./session-spec-run.test.helper";
 
@@ -220,7 +220,7 @@ export class Reviewed extends Work {
   // ---------------------------------------------------------------- the landing
   private async row() { return (await call<{ worktrees?: SessionWorktreeInfo[] }>(this.chat.t, "GET", `/api/insights/session?path=${encodeURIComponent(this.chat.path)}`)).worktrees?.find((w) => w.path === this.tree); }
   /** Sova's own counts for the mark, on the branch's row. */
-  async counted(want: { matches: number; differs: number; unchecked: number; open: number }) {
+  async counted(want: MarkCounts) {
     let got: unknown;
     await until("the row has the mark's counts", async () => (got = (await this.row())?.readiness?.mark) !== undefined && !!(got as { reviewed?: unknown }).reviewed, 15_000).catch(async () => assert.fail(`the row has no counts: ${JSON.stringify(await this.row())}`));
     assert.deepEqual((got as { reviewed?: unknown }).reviewed, want, "Sova's own counts on the row");

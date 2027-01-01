@@ -21,7 +21,7 @@ export const words = (key: string, over: Partial<SpecDifferenceText> = {}): Spec
 /** Under review: 8 of 12 done, for 6 promises, 5 agreed lines and the journey. */
 export const progress = (over: Partial<SpecReviewProgress> = {}): SpecReviewProgress => ({ state: "running", begun: true, done: 8, of: 12, promises: { matches: 4, differs: 1, unchecked: 0 }, again: 0,
   lines: { done: 3, of: 5, open: [] }, journey: { state: "never" }, ...over });
-export const reviewed = (matches: number, differs = 0, unchecked = 0): SpecReviewProgress => progress({ state: "done", done: 12, promises: { matches, differs, unchecked }, lines: { done: 5, of: 5, open: [] }, journey: { state: "matches", key: "journey" } });
+export const reviewed = (matches: number, differs = 0, unchecked = 0, more: Partial<SpecReviewProgress["promises"]> = {}): SpecReviewProgress => progress({ state: "done", done: 12, promises: { matches, differs, unchecked, ...more }, lines: { done: 5, of: 5, open: [] }, journey: { state: "matches", key: "journey" } });
 export const owed = progress({ state: "owed", begun: undefined, done: 0, promises: { matches: 0, differs: 0, unchecked: 0 }, lines: { done: 0, of: 5, open: [] } });
 export const signOff = (over: Partial<SpecSignOff> = {}): SpecSignOff => ({ key: "s1", at: "2026-12-30T14:00:00Z", reviewer: "Reviewer 1", as: "team", verdict: "matches", words: "now", tried: [{ how: "read", what: "src/alerts.ts" }], found: [], ...over });
 

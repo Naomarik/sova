@@ -63,7 +63,7 @@ Needs you: which size of sign?
   await work.rest(rita, ["depth", "A1", "A2", "A4", "A5", "journey"]);
   await rita.ends();
   assert.deepEqual([...work.of("plan").at(-1)!.groups[0]!.lines].sort(), ["A1", "A2", "A4", "A5"]);
-  await work.shows(tab, "all reviewed", { sentence: "Reviewed: it matches.", needs: ["What you agreed has a line waiting for you which size of sign?"] });
+  await work.shows(tab, "all reviewed", { sentence: "Reviewed: everything matches what you agreed.", needs: ["What you agreed has a line waiting for you which size of sign?"] });
   await tab.close();
 }
 
@@ -73,7 +73,7 @@ export async function switchedOff(t: Target) {
   const work = await begin(t, "switched-off", ["route", "berth"]), tab = await Tab.open(t, work.chat.path);
   const rita = await work.worker("Rita", { review: true });
   await work.saved(1, () => rita.more(reviewed("route", { found: [{ line: "A1", what: "the route is in numbers too" }] })));
-  const [route] = work.found("route") as [string], ASKS = "The route is shown What was built differs from the promise.";
+  const [route] = work.found("route") as [string], ASKS = "The route is shown What was built differs from A1 of your agreed list.";
   await work.shows(tab, "End review on", { rows: { route: "Differs · 1 difference open", berth: "Needs checking" }, needs: [], bar: "Review progress: 1 of 5 reviewed" });
   await rita.ends();
   try {
@@ -145,7 +145,7 @@ export async function onlySimple(t: Target) {
   await work.rest(sam, ["clock", "A1", "journey"], { clock: { settled: [clock] } });
   await sam.ends();
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("All met. Fixed back to what you agreed: the clock.")]);
-  const marked = { ...none, dots: `${START} M● L○`, chip: "Ready to land", entries: { "#1": "Fixed before you were asked" }, sentence: "Reviewed: all 2 match." };
+  const marked = { ...none, dots: `${START} M● L○`, chip: "Ready to land", entries: { "#1": "Fixed before you were asked" }, sentence: "Reviewed. Nothing is left open." };
   await work.shows(tab, "marked", marked);
   assert.match(await text(tab.section("differences")), /1 fixed before you were asked/i);
   await work.chat.say("Wait, something is off.", [{ call: "worktree", args: { action: "undone", path: work.tree } }, says("I took the mark back.")]);
@@ -168,10 +168,10 @@ export async function aboutAnother(t: Target) {
   assert.deepEqual([found.about, found.home], [pid("tide"), HEAD], "where it is kept");
   await work.chat.say("Show me.", [work.asks([{ topic: "The tide", promise: HEAD, finding: tide }]), rv({ op: "write_open" }), ...work.notes(["fare"]), work.draftTool("evidence", "--id", HEAD, "--by", "the chat", "--verification", "Read what is there.", "--note"), work.done(), says("1 differs. It is on the card.")]);
   const tab = await Tab.open(t, work.chat.path);
-  await work.shows(tab, "asked", { entries: { "The tide": NOT }, rows: { fare: "Matches" }, sentence: "Reviewed: it matches. 1 difference from what you agreed is open." });
+  await work.shows(tab, "asked", { entries: { "The tide": NOT }, rows: { fare: "Matches" }, sentence: "Reviewed. 1 difference from what you agreed is open." });
   await work.chat.say("al_1: 1a.", [work.align(work.decide("q1", "accept")), says("Noted.")]);
   await work.chat.say("Go ahead.", [work.align({ op: "status", to: "implementing" }), rv({ op: "write_open" }), says("It stays as it is.")]);
-  await work.shows(tab, "accepted", { entries: { "The tide": RECORDED }, sentence: "Reviewed: it matches.", block: null });
+  await work.shows(tab, "accepted", { entries: { "The tide": RECORDED }, sentence: "Reviewed. Nothing is left open.", block: null });
   await work.lands(tab);
   await label(t, work, {}, ["tide", "fare", HEAD]);
   await tab.close();

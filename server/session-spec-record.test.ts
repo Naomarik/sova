@@ -48,7 +48,7 @@ const question = (id: string, more: Partial<AlignQuestion> & { finding?: string 
 const card = (id: string, questions: AlignQuestion[], more: Partial<AlignDocument> = {}): AlignCard => ({ rowId: `row-${id}`, callId: `call-${id}`, doc: { id, title: 't', summary: 's', findings: [], approach: [], rejected: [], questions, phase: 'open', rev: 1, createdAt: T(0), updatedAt: T(0), next: { f: 0, a: 0, x: 0, q: 9 }, differences: { draft: 'prices' }, ...more } as AlignDocument });
 const side = (more: Partial<ChatSide> = {}): ChatSide => ({
   key, cards: [], row: id => ({ [P]: 'row-p', [Q]: 'row-q' })[id], call: by => (by.role === 'chat' ? { rowId: `call ${by.call}` } : undefined), finish: by => (by.name === 'Ann' ? { rowId: 'finish Ann' } : undefined),
-  message: at => (at.session === 's-chat' ? { rowId: at.entry } : undefined), worker: name => (name === 'Ben' ? 'Ben' : undefined), ...more,
+  message: at => (at.session === 's-chat' ? { rowId: at.entry } : undefined), worker: name => (name === 'Ben' ? 'Ben' : undefined), reporter: by => (by.role === 'chat' ? undefined : by.name), ...more,
 });
 const listOf = (findings: FindingStanding[], landed = false, s = side(), lists?: Map<string, string[]>) => differing(stands({ findings }), s, { landed, lists })!;
 const stateIn = (f: FindingStanding, landed = false) => listOf([f], landed).list.list[0]!.state;
@@ -185,13 +185,14 @@ test('the end check: owed, running, done and back, with one count of promises, l
   assert.deepEqual([progress({})!.state, progress({})!.begun], ['owed', undefined]);
   const counts = (done: number, again = 0) => ({ matches: 3, differs: 1, unchecked: 0, open: 1, done, of: 7, again });
   assert.deepEqual([progress({ plan, counts: counts(3) })!.state, progress({ plan, counts: counts(3) })!.begun], ['owed', true]);
-  const working = [group('g1', { reviewers: [{ session: 's', name: 'Ann', holds: true, working: true }] })];
+  const working = [group('g1', { reviewers: [{ session: 's', name: 'Ann', holds: true, working: true, ended: false }] })];
   const running = progress({ plan, groups: working, counts: counts(3) })!;
   assert.deepEqual([running.state, running.done, running.of, running.groups, running.reviewer], ['running', 3, 7, undefined, { name: 'Ann', state: 'running' }]);
   assert.equal(progress({ plan, counts: counts(7) })!.state, 'done');
   assert.equal(progress({ plan: { ...plan!, covers: false }, counts: counts(7) })!.state, 'owed', 'the draft has something the division hasn\u2019t');
   const back = progress({ plan, counts: counts(5, 2) })!;
   assert.deepEqual([back.state, back.again], ['owed', 2]);
+  assert.deepEqual([progress({ plan, newer: true })!.newer, back.newer], [true, undefined], 'what a newer Sova wrote is told of');
   assert.ok(progress({ plan, counts: counts(3) }, { needed: false }), 'what is on record shows with the setting off');
   // The folder went: what the mark counted speaks, not a comparison nobody can make.
   const gone = progress({ plan, counts: { ...counts(0), matches: 0, differs: 0 }, completed: { seq: 9, at: T(9), counts: { matches: 4, differs: 1, unchecked: 0, open: 1 } } }, { gone: true })!;
@@ -199,9 +200,9 @@ test('the end check: owed, running, done and back, with one count of promises, l
 });
 test('groups, the agreed lines that still say something, the links and the journey', () => {
   const said = progress({ plan, links: { of: [[P, Q]], checked: 0 },
-    groups: [group('g1', { reviewed: 5, reviewers: [{ session: 'a', name: 'Ann', holds: false, working: false }] }), group('g3', { area: 'Shop', tooLarge: 'Too long to read at once', reviewers: [{ session: 'b', name: 'Bo', holds: true, working: true }, { session: 'c', name: 'Cy', holds: true, working: true }] }), group('g4')],
+    groups: [group('g1', { reviewed: 5, reviewers: [{ session: 'a', name: 'Ann', holds: false, working: false, ended: true }] }), group('g3', { area: 'Shop', tooLarge: 'Too long to read at once', reviewers: [{ session: 'b', name: 'Bo', holds: true, working: true, ended: false }, { session: 'c', name: 'Cy', holds: true, working: true, ended: false }] }), group('g4', { waits: true, reviewers: [{ session: 'd', name: 'Di', holds: false, working: false, ended: false }] })],
     subjects: [subject('A1', 'matches'), subject('A2', 'differs'), subject('A3', 'differs', { settledSince: true }), subject('A4', 'never'), subject('A5', 'unchecked'), subject('A6', 'words', { outdated: true }), subject('journey', 'words', { outdated: true, reviews: [review(4)] })] }, { summary: true })!;
-  assert.deepEqual(said.groups!.map(g => [g.n, g.reviewed, g.reviewers.map(r => `${r.name} ${r.state}`), g.area, g.tooLarge]), [[1, 5, ['Ann ended'], undefined, undefined], [3, 0, ['Bo running', 'Cy running'], 'Shop', 'Too long to read at once'], [4, 0, [], undefined, undefined]]);
+  assert.deepEqual(said.groups!.map(g => [g.n, g.reviewed, g.reviewers.map(r => `${r.name} ${r.state}`), g.waits, g.area, g.tooLarge]), [[1, 5, ['Ann ended'], undefined, undefined, undefined], [3, 0, ['Bo running', 'Cy running'], undefined, 'Shop', 'Too long to read at once'], [4, 0, ['Di between'], true, undefined, undefined]]);
   assert.deepEqual([said.lines.done, said.lines.of, said.lines.open.map(l => `${l.line} ${l.state}`)], [4, 6, ['A2 differs', 'A4 never', 'A5 unchecked', 'A6 again']]);
   assert.deepEqual([said.links, said.journey, said.summary, said.at], [{ done: 0, of: 1 }, { state: 'again', key: 'subject/wk_1//w/journey' }, true, T(4)]);
 });

@@ -37,12 +37,12 @@ export async function mistake(t: Target, restart: () => Promise<void>) {
   await work.rest(sam, ["canoe", "A1", "journey"], { canoe: { mistaken: [{ difference: canoe, why: WHY }] } });
   await sam.ends();
   const BY_MISTAKE = `Found by mistake: ${WHY} · Sam`, WAITS = "Answered: Keep it as built · waiting for your go-ahead";
-  const ended = await work.shows(tab, "found by mistake", { needs: [], entries: { "The winch": WAITS, "The canoe": BY_MISTAKE }, sentence: "Reviewed: 1 matches, 1 differs. 1 difference from what you agreed is open.", rows: { canoe: "Matches", winch: `Differs · ${"Answered, waiting for your go-ahead"}` } });
+  const ended = await work.shows(tab, "found by mistake", { needs: [], entries: { "The winch": WAITS, "The canoe": BY_MISTAKE }, sentence: "Reviewed. 1 difference from what you agreed is open.", rows: { canoe: "Matches", winch: `Differs · ${"Answered, waiting for your go-ahead"}` } });
   assert.ok(!/canoe/i.test(ended.block ?? ""), "it isn't asked about any more");
   await tab.shot("90-found-by-mistake");
   // The chat drops its question with that reason: nothing asks, and the last answer is released since all are settled.
   await work.chat.say("So drop it.", [work.align({ op: "drop_question", q: "q1", reason: WHY }, { op: "status", to: "implementing" }), () => work.recorded("q2"), rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("The canoe was found by mistake. The winch stays as built. Marked done.")]);
-  const quiet = await work.shows(tab, "dropped, and marked", { chip: "Ready to land", needs: [], block: null, entries: { "The winch": "Accepted. On the promise's record.", "The canoe": BY_MISTAKE }, rows: { canoe: "Matches", winch: "Differs · settled since" }, sentence: "Reviewed: 1 matches, 1 differs." });
+  const quiet = await work.shows(tab, "dropped, and marked", { chip: "Ready to land", needs: [], block: null, entries: { "The winch": "Accepted. On the promise's record.", "The canoe": BY_MISTAKE }, rows: { canoe: "Matches", winch: "Differs · settled since" }, sentence: "Reviewed. Nothing is left open." });
   const rounds = await work.signed(tab, "canoe");
   assert.ok(rounds.some((r) => /Rita/.test(r)), "who had found it is still there");
   await tab.close();
@@ -76,7 +76,7 @@ export async function unassigned(t: Target) {
   const sam = await work.worker("Sam", { review: true });
   await work.rest(sam, ["ferry", "A1", "journey"], { ferry: { settled: [ferry] } });
   await sam.ends();
-  await work.shows(tab, "by one who was given it", { rows: { ferry: "Matches" }, sentence: "Reviewed: it matches.", entries: { "#1": "Fixed before you were asked" }, block: null, dots: `${START} M○ L○` });
+  await work.shows(tab, "by one who was given it", { rows: { ferry: "Matches" }, sentence: "Reviewed. Nothing is left open.", entries: { "#1": "Fixed before you were asked" }, block: null, dots: `${START} M○ L○` });
   await tab.close();
 }
 
@@ -87,7 +87,7 @@ export async function choice(t: Target) {
   await work.rest(rita, ["swell", "depth", "A1", "A2", "journey"], { swell: { found: [{ kind: "choice", what: "the numbers come first" }] } });
   await rita.ends();
   const tab = await Tab.open(t, work.chat.path), none = { needs: [], block: null, entries: {}, dots: `${START} M○ L○` };
-  await work.shows(tab, "a choice came out otherwise", { ...none, rows: { swell: "Differs", depth: "Matches" }, sentence: "Reviewed: 1 matches, 1 differs." });
+  await work.shows(tab, "a choice came out otherwise", { ...none, rows: { swell: "Differs", depth: "Matches" }, sentence: "Reviewed. 1 choice came out differently." });
   await work.chat.say("Say what was chosen.", [work.edit(agreedOf("swell"), `${agreedOf("swell")} The words come first.`), rv({ op: "again" }), says("The promise says it.")]);
   await work.shows(tab, "reworded to the choice", { ...none, rows: { swell: "Words changed since its check", depth: "Matches" } });
   // Another one, found only now: it is listed in the reply and holds nothing.
@@ -95,7 +95,7 @@ export async function choice(t: Target) {
   await work.rest(sam, ["swell", "journey"], { swell: { found: [{ kind: "choice", what: "the numbers are bold" }] } });
   await sam.ends();
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("Marked done. Choices made: the numbers aren't bold.")]);
-  await work.counted({ matches: 1, differs: 1, unchecked: 0, open: 0 });
+  await work.counted({ matches: 1, differs: 1, unchecked: 0, open: 0, choices: 1 });
   await work.shows(tab, "marked with a choice found last", { ...none, dots: `${START} M● L○`, chip: "Ready to land", rows: { swell: "Differs", depth: "Matches" } });
   const [sign] = await work.signed(tab, "swell");
   assert.match(sign!, /the numbers are bold/, "what was found is in its sign-off");
@@ -117,7 +117,7 @@ export async function sharedFile(t: Target) {
   await work.rest(rita, [...names, "journey"]);
   await rita.ends();
   const tab = await Tab.open(t, work.chat.path), rows = (of: (n: string) => string) => Object.fromEntries(names.map((n) => [n, of(n)]));
-  await work.shows(tab, "all reviewed", { dots: `${START} M○ L○`, sentence: "Reviewed: all 6 match.", bar: null, rows: rows(() => "Matches") });
+  await work.shows(tab, "all reviewed", { dots: `${START} M○ L○`, sentence: "Reviewed: everything matches what you agreed.", bar: null, rows: rows(() => "Matches") });
   await work.chat.say("One thing about the money.", [money(2), says("Mended.")]);
   const CODE = "Code changed since its check";
   const again = await work.shows(tab, "the shared file changed", { dots: `${START} M○ L○`, sentence: "8 of 13 reviewed. 5 to review again.", bar: "Review progress: 8 of 13 reviewed", rows: rows((n) => (four.includes(n) ? CODE : "Matches")) });
@@ -131,11 +131,11 @@ export async function sharedFile(t: Target) {
   await work.rest(sam, [...four, "journey"]);
   await sam.ends();
   assert.equal(work.of("review").length - had, 5, "four short reviews and the journey");
-  await work.shows(tab, "all reviewed again", { sentence: "Reviewed: all 6 match.", bar: null, rows: rows(() => "Matches") });
+  await work.shows(tab, "all reviewed again", { sentence: "Reviewed: everything matches what you agreed.", bar: null, rows: rows(() => "Matches") });
   const phone = await Tab.open(t, work.chat.path, { width: 390 });
   await phone.shot("93-shared-file-390");
   assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing scrolls sideways");
-  assert.match(await text(phone.root), /Reviewed: all 6 match\./);
+  assert.match(await text(phone.root), /Reviewed: everything matches what you agreed\./);
   await phone.close();
   await tab.close();
 }

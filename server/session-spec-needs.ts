@@ -7,7 +7,6 @@ import type { SpecJump, SpecNeed } from '../shared/session-spec';
 import type { LineBy, QuestionStanding } from '../shared/spec-ledger';
 import { WORKER_MANIFEST_ENTRY_TYPE } from '../pi-config/extensions/subagents/worker-transcript.ts';
 import { branchWorkers } from './insights';
-import { parseTeamMessage, TEAM_QUESTION_TYPE } from './reports';
 import { alignCards, placeJump } from './session-spec-differences';
 import { object, promiseId } from './session-spec-reads';
 import { cut } from './session-spec-work';
@@ -17,12 +16,14 @@ export interface OpenQuestion { id: string; card: string; question: string; rowI
 /** What asks for a decision about one promise in one worktree. With no row: about the heading of an area. */
 export interface DecisionReview extends Pick<SpecNeed, 'title' | 'row' | 'work'> {
   group: string;
-  id: string;
+  /** Absent: no promise covers it, and its area has no heading yet. */
+  id?: string;
   outcome: 'stale' | 'disagreement';
   worker?: string;
   name?: string;
   both?: true;
   dropped?: true;
+  from?: string[];
   jump?: SpecJump;
 }
 
@@ -43,9 +44,9 @@ export function needsOf(reviews: readonly DecisionReview[], questions: readonly 
   const asked = (q: OpenQuestion) => ({ kind: 'question' as const, id: q.id, card: q.card, question: q.question, ...placeJump(q) });
   const taken = new Set<OpenQuestion>();
   const out = reviews.map((r): SpecNeed => {
-    const at = { key: key('need', r.row ?? key(r.work ?? '', r.id)), title: r.title, ...(r.row ? { row: r.row } : {}), group: r.group, ...(r.worker ? { worker: r.worker } : {}) };
+    const at = { key: key('need', r.row ?? key(r.work ?? '', r.id ?? r.from?.[0] ?? '')), title: r.title, ...(r.row ? { row: r.row } : {}), group: r.group, ...(r.worker ? { worker: r.worker } : {}) };
     const q = reviews.filter(other => other.id === r.id).length === 1 ? questions.find(q => q.id === r.id) : undefined;
-    if (!q) return { ...at, kind: r.outcome, id: r.id, ...(r.both ? { both: true as const } : {}), ...(r.dropped ? { dropped: true as const } : {}), ...(r.name ? { name: r.name } : {}), ...(r.jump ? { jump: r.jump } : {}) };
+    if (!q) return { ...at, kind: r.outcome, ...(r.id ? { id: r.id } : {}), ...(r.from ? { from: r.from } : {}), ...(r.both ? { both: true as const } : {}), ...(r.dropped ? { dropped: true as const } : {}), ...(r.name ? { name: r.name } : {}), ...(r.jump ? { jump: r.jump } : {}) };
     taken.add(q);
     return { ...at, ...asked(q), review: r.outcome };
   });
@@ -71,15 +72,6 @@ export interface WorkerRecord {
   branch: readonly HEntry[];
 }
 
-/** Where a team's member asked this chat something, by its ag_NN, in the chat's own order. */
-export function teamQuestions(own: readonly HEntry[]): { worker: string; rowId: string; at?: string }[] {
-  return own.flatMap(h => {
-    if (h.kind !== 'note' || h.inMessage || h.noteType !== TEAM_QUESTION_TYPE || !h.id) return [];
-    const text = typeof h.content === 'string' ? h.content : Array.isArray(h.content) ? h.content.map(c => object(c)).map(c => typeof c.text === 'string' ? c.text : '').join('') : '';
-    const asked = parseTeamMessage(TEAM_QUESTION_TYPE, text);
-    return asked ? [{ worker: asked.team.workerId, rowId: h.id, ...(h.at ? { at: h.at } : {}) }] : [];
-  });
-}
 /** What a work's record has asked and nobody answered: a worker that stopped, and a promise nobody can take. It goes only
  * once that very question is recorded as answered or withdrawn. */
 export function questionNeeds(questions: readonly QuestionStanding[], at: { work: string; group: string; key: Key; row(id: string): string | undefined; titleOf(id: string): string | undefined; place(by: LineBy, from: string): SpecJump | undefined; /** Worker N, for one this chat links: what it is called is then said as everywhere else (nameWorkers). */ worker?(by: LineBy): string | undefined }): SpecNeed[] {
@@ -130,7 +122,7 @@ export function nameWorkers(needs: readonly SpecNeed[], names: ReadonlyMap<strin
     const name = !n.name && n.worker && (n.kind === 'stopped' || (!n.jump && listed(n))) ? names.get(n.worker) : undefined;
     return name ? { ...n, name } : n;
   });
-  const reads = (n: SpecNeed) => JSON.stringify([n.kind, n.name, n.line ?? n.title ?? n.id]);
+  const reads = (n: SpecNeed) => JSON.stringify([n.kind, n.name, n.line ?? n.title ?? n.id ?? n.from]);
   return named.map((n, i) => n !== needs[i] && named.some(other => other.worker !== n.worker && reads(other) === reads(n)) ? needs[i]! : n);
 }
 

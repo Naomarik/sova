@@ -142,7 +142,7 @@ export async function wholeWay(t: Target): Promise<Whole> {
   await chat.say("Show me.", [card, rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("Three places differ. The branch is marked done; you may answer them or leave them.")]);
   // What the list asks is on the card now, and that is optional; the list keeps its words.
   const NOT = "Not answered", START = "A● P● V● B● C● M●", every = (s: string) => Object.fromEntries(work.names.map((n) => [n, s]));
-  await work.shows(tab, "marked done with the card open", { dots: `${START} L○ (D○ F○)`, sentence: "Reviewed: all 3 match. 3 differences from what you agreed are open.", chip: "Ready to land", needs: [], block: "3 differences from what you agreed · optional", entries: { "Crew names": NOT, "Fuel line": NOT, "Deck plan": NOT }, rows: every("Matches · 1 difference open") });
+  await work.shows(tab, "marked done with the card open", { dots: `${START} L○ (D○ F○)`, sentence: "Reviewed. 3 differences from what you agreed are open.", chip: "Ready to land", needs: [], block: "3 differences from what you agreed · optional", entries: { "Crew names": NOT, "Fuel line": NOT, "Deck plan": NOT }, rows: every("Matches · 1 difference open") });
   assert.match(await text(await tab.unfold("agreed")), /Needs you.*should the captain have a cap\?/i);
   assert.equal(await text(tab.optional), "3 differences from what you agreed · optional Answer them, tell the chat to go ahead, or land as it is. What you leave stays on record as open, never as accepted. Review in Chat");
   await tab.lands(tab.optional.getByRole("button"), CARD);
@@ -183,7 +183,7 @@ export async function reopened(t: Target, { work, last, commit }: Whole, restart
     assert.match(await text(tab.root.locator(".spec-branch").first()), /^feat\/boat-rules · Worktree removed$/);
     const steps = await tab.steps();
     assert.equal(steps.landed, `done: master at ${commit}`, "where and at what it landed, though its folder is gone");
-    assert.deepEqual([steps.agreed, steps.promises, steps.divided, steps.check], ["done: 4 lines · 1 replaced", "done: 3 promises · first wording not kept", "done: Not kept", "done: 3 match"]);
+    assert.deepEqual([steps.agreed, steps.promises, steps.divided, steps.check], ["done: 4 lines · 1 replaced", "done: 3 promises · first wording not kept", "done: Not kept", "done: 3 promises match the code"]);
     const list = await tab.unfold("agreed");
     await until("the kept list", async () => (await list.locator("[data-line]").count()) === 5);
     assert.match(await text(list), /Kept with this chat on .*This tab is never part of a shared link\.$/);
@@ -191,7 +191,7 @@ export async function reopened(t: Target, { work, last, commit }: Whole, restart
     await tab.lands(list.locator('[data-line="A1"] button'), /Boats need better rules/);
     assert.match(await text(await tab.unfold("team")), /Who had which promise went with the draft\. .*Deck builder .*1 promise · met .*What each worker reported went with the draft\.$/);
     // The line the accepted answer added came after the reviews.
-    assert.match(await text(await tab.unfold("check")), /3 match .*3 of 4 agreed lines reviewed.*The whole journey\W+Matches/);
+    assert.match(await text(await tab.unfold("check")), /3 promises match the code .*3 of 4 agreed lines reviewed.*The whole journey\W+Matches/);
     await nothingPrivate(work.chat);
     await tab.shot("07-reopened");
   });

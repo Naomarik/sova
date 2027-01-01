@@ -35,15 +35,15 @@ export async function small(t: Target, restart: () => Promise<void>) {
   await rita.more([rv({ op: "take" })]);
   await work.rest(rita, ["journey"], { journey: { tried: [{ how: "ran", what: "the page, from the dock to the meal" }] } });
   await rita.ends();
-  await work.shows(tab, "all reviewed", { dots: "A● P● B● C● M○ L○", sentence: "Reviewed: all 3 match.", bar: null, block: null, rows: every("Matches"), check: "Reviewed · 3 match" });
+  await work.shows(tab, "all reviewed", { dots: "A● P● B● C● M○ L○", sentence: "Reviewed: everything matches what you agreed.", bar: null, block: null, rows: every("Matches"), check: "Reviewed · 3 promises match the code" });
   const [signed] = await work.signed(tab, "chart");
   for (const has of [/Rita/, /The reviewer/, /Matches/, /Read as it is now/, /Read the code: its code and its promise/]) assert.match(signed!, has);
   assert.doesNotMatch(signed!, /Doesn't count/);
   await tab.shot("51-small-signed-off");
 
   await work.chat.say("Mark it done.", [rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("Checked against what you agreed: all of it is met. Marked done.")]);
-  await work.counted({ matches: 3, differs: 0, unchecked: 0, open: 0 });
-  await work.shows(tab, "marked", { dots: "A● P● B● C● M● L○", sentence: "Reviewed: all 3 match.", chip: "Ready to land", block: null, entries: {} });
+  await work.counted({ matches: 3, differs: 0, unchecked: 0, open: 0, all: true });
+  await work.shows(tab, "marked", { dots: "A● P● B● C● M● L○", sentence: "Reviewed: everything matches what you agreed.", chip: "Ready to land", block: null, entries: {} });
   await work.lands(tab);
   await work.shows(tab, "landed", { dots: "A● P● B● C● M● L●", sentence: OFFICIAL, chip: "Landed", rows: every("Landed"), bar: null, left: null });
   await label(t, work, {});
@@ -72,7 +72,7 @@ export async function alone(t: Target, restart: () => Promise<void>) {
   await work.rest(rita, ["knot", "A1", "journey"]);
   await rita.ends();
   await work.chat.say("Then mark it.", [rv({ op: "write_open" }), ...work.notes(["knot"]), work.done(), says("Checked, and all of it is met.")]);
-  const last = await work.shows(tab, "marked", { dots: "A● P● B● C● M● L○", sentence: "Reviewed: it matches.", chip: "Ready to land", rows: { knot: "Matches" }, bar: null, block: null });
+  const last = await work.shows(tab, "marked", { dots: "A● P● B● C● M● L○", sentence: "Reviewed: everything matches what you agreed.", chip: "Ready to land", rows: { knot: "Matches" }, bar: null, block: null });
   assert.equal((await work.signed(tab, "knot")).length, 2);
   await tab.close();
   await work.again(last, restart);
@@ -112,7 +112,7 @@ export async function several(t: Target, restart: () => Promise<void>) {
   // An agreed line's review is shown the same difference and says it is still there: none is counted twice.
   await work.rest(rita, ["A1", "A7", "journey"], Object.fromEntries([["A3", fare], ["A4", count], ["A5", ages], ["A6", bell], ["A7", horn]].map(([a, f]) => [a!, { result: "differs" as const, still: [f!] }])));
   await rita.ends();
-  await work.shows(tab, "the first round is over", { dots: "A● P● V● B● C● M○ L○", bar: null, sentence: "Reviewed: 2 match, 4 differ. 5 differences from what you agreed are open." });
+  await work.shows(tab, "the first round is over", { dots: "A● P● V● B● C● M○ L○", bar: null, sentence: "Reviewed. 5 differences from what you agreed are open." });
 
   // The simple one is mended before the user is asked; two promises are reworded to what was built; the fare already said so.
   const dora = await work.worker("Dora", { sends: [() => rv({ op: "sent", differences: [horn], to: work.last })] });
@@ -125,13 +125,13 @@ export async function several(t: Target, restart: () => Promise<void>) {
   const second = await work.worker("Sam", { review: true });
   await work.rest(second, ["guests", "bell", "horn", "A7", "journey"], { guests: { still: [count, ages] }, bell: { still: [bell] }, horn: { settled: [horn] } });
   await second.ends();
-  await work.shows(tab, "the second round is over", { sentence: "Reviewed: 5 match, 1 differs. 4 differences from what you agreed are open.", bar: null, rows: { route: "Matches", gear: "Matches", fare: "Differs · 1 difference open", guests: "Matches · 2 differences open, the least far: Found, not put to you yet", bell: "Matches · 1 difference open", horn: "Matches" }, needs: [], block: null });
+  await work.shows(tab, "the second round is over", { sentence: "Reviewed. 4 differences from what you agreed are open.", bar: null, rows: { route: "Matches", gear: "Matches", fare: "Differs · 1 difference open", guests: "Matches · 2 differences open, the least far: Found, not put to you yet", bell: "Matches · 1 difference open", horn: "Matches" }, needs: [], block: null });
 
   // The card, in the reply that marks the branch.
   await work.refusedMark(/list of open differences|open differences/i);
   const card = work.asks([{ topic: "The fare", promise: "fare", finding: fare }, { topic: "How many guests", promise: "guests", finding: count }, { topic: "Their ages", promise: "guests", finding: ages }, { topic: "The bell", promise: "bell", finding: bell }]);
   await work.chat.say("Show me.", [card, rv({ op: "write_open" }), ...work.notes(names), work.done(), says("4 of these differ from what you agreed. They are on the card. Fixed back to what you agreed: the horn.")]);
-  await work.counted({ matches: 5, differs: 1, unchecked: 0, open: 4 });
+  await work.counted({ matches: 5, differs: 1, unchecked: 0, open: 4, settled: true });
   const FIXED = { "The fare": "Not answered", "How many guests": "Not answered", "Their ages": "Not answered", "The bell": "Not answered" };
   await work.shows(tab, "marked with the card open", { dots: "A● P● V● B● C● M● L○ (D○ F○)", chip: "Ready to land", block: "4 differences from what you agreed · optional", left: null, entries: { ...FIXED, "#5": "Fixed before you were asked" }, needs: [] });
   await tab.lands(tab.optional.getByRole("button"), /4 places where this work differs/);
@@ -164,7 +164,7 @@ export async function several(t: Target, restart: () => Promise<void>) {
   await third.ends();
   await work.chat.say("And the fare?", [work.recorded("q1"), rv({ op: "write_open" }), ...work.notes(["fare", "guests"]), work.done(), says("The fare stays as it was built. Marked done again.")]);
   const END = { "The fare": "Accepted. On the promise's record.", "How many guests": "Changed and reviewed again", "#5": "Fixed before you were asked" };
-  await work.shows(tab, "marked again", { chip: "Ready to land", sentence: "Reviewed: 5 match, 1 differs. 2 differences from what you agreed are open. 1 changed and reviewed again.", entries: { ...END, "Their ages": "Not answered", "The bell": `Answered: ${CHANGE} · waiting for your go-ahead` },
+  await work.shows(tab, "marked again", { chip: "Ready to land", sentence: "Reviewed. 2 differences from what you agreed are open. 1 changed and reviewed again.", entries: { ...END, "Their ages": "Not answered", "The bell": `Answered: ${CHANGE} · waiting for your go-ahead` },
     rows: { route: "Matches", gear: "Matches", fare: "Differs · settled since", guests: "Matches · 1 difference open", bell: `Matches · ${WAITING}`, horn: "Matches" } });
   await tab.shot("57-several-marked-again");
 

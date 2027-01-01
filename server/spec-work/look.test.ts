@@ -17,7 +17,7 @@ let n = 0;
 async function looked(o: { crew?: number } = {}) {
   const s = new Shop(["total", "tax"], { draft: `look-${++n}` }), id = `c${n}`, tool = (c: LedgerCaller, call: ReviewCall) => review(c, call, () => [{ kind: "user", id: "aaaa1111", blocks: [] } as unknown as HEntry]);
   shops.push(s);
-  setSessions({ working: () => false, gone: () => false, workerOf: (_, who) => ({ session: `${id}-ben`, worker: who, name: "Ben" }) });
+  setSessions({ working: () => false, ended: () => false, gone: () => false, workerOf: (_, who) => ({ session: `${id}-ben`, worker: who, name: "Ben" }) });
   const chat = new Hands(s.chat(id), tool), ann = new Hands({ ...s.seat(`${id}-ann`), name: "Ann", chat: id }, tool), eve = new Hands({ ...s.seat(`${id}-eve`), name: "Eve", chat: id }, tool), ben = new Hands({ ...s.worker(`${id}-ben`), name: "Ben", chat: id }, tool);
   await chat.call({ op: "plan" });
   await ann.call({ op: "take" });

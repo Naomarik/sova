@@ -20,7 +20,7 @@ const decision = (outcome: "accept" | "change", text = outcome === "accept" ? "K
 async function card(...more: Parameters<typeof differs>[0][]) {
   const s = new Shop(["total"], { draft: `card-${++n}` }), id = `c${n}`, me: LedgerCaller = s.chat(id), chat = new Hands(me, review), reviewer = new Hands({ ...s.seat(`${id}-r`), chat: id }, review);
   shops.push(s);
-  setSessions({ working: () => false, gone: async (x) => gone.has(x), workerOf: (_, who) => (who === "ag_1" || who === "Ann" ? { session: `${id}-ann`, worker: "ag_1", name: "Ann" } : who === "ag_2" || who === "Rita" ? { session: `${id}-r`, worker: "ag_2", name: "Rita" } : { refused: `${who} is no worker of this chat: give its ag_NN.` }) });
+  setSessions({ working: () => false, ended: () => false, gone: async (x) => gone.has(x), workerOf: (_, who) => (who === "ag_1" || who === "Ann" ? { session: `${id}-ann`, worker: "ag_1", name: "Ann" } : who === "ag_2" || who === "Rita" ? { session: `${id}-r`, worker: "ag_2", name: "Rita" } : { refused: `${who} is no worker of this chat: give its ag_NN.` }) });
   await chat.call({ op: "plan" });
   await reviewer.call({ op: "take" });
   const ids = await reviewer.reviews(TOTAL, { result: "differs", found: (more.length ? more : [{}]).map((m) => differs(m)) });

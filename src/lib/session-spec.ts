@@ -65,7 +65,8 @@ export const draftState = (d: SpecDraftStatus): RowState => {
 };
 
 /** How far a difference got, in words, where no answer or reason goes with it. */
-export function farWords(state: SpecDifferenceState, { round, worker }: { round?: number; worker?: string } = {}): string {
+export function farWords(state: SpecDifferenceState, { round, worker, unlanded }: { round?: number; worker?: string; unlanded?: true } = {}): string {
+  if (unlanded) return `${state === "settled-accepted" ? "Accepted" : farWords(state)}, not landed yet`;
   switch (state) {
     case "dropped": return "Dropped";
     case "found": return "Found, not put to you yet";
@@ -291,20 +292,27 @@ export function pageRows(rows: readonly SessionSpecRow[], chosen: FilterKey, lim
 
 /* ---- Needs you ---- */
 
+export const agreedLine = (line: string): string => `${line} of your agreed list`, JOURNEY_WORDS = "The whole journey";
+/** What a difference is from, as the records name it. */
+const fromWords = (from: string): string => (from === "promise" ? "the promise" : agreedLine(from));
 export function needTitle(n: SpecNeed): string {
-  const promise = n.title || n.id || "";
+  // One no promise covers, in an area with no heading yet, goes by what it differs from.
+  const promise = n.title || n.id || (n.from ? (n.from[0] === "journey" ? JOURNEY_WORDS : agreedLine(n.from[0]!)) : "");
   if (n.kind === "stopped") return `${n.name ?? n.worker ?? "Worker"} stopped on ${n.line ?? promise}`;
   if (n.kind === "waiting") return "What you agreed has a line waiting for you";
   return n.kind === "nobody" ? `Nobody can take ${promise}` : promise;
 }
 /** These two have no recorded place in the chat: they are answered at its end. */
 export const needsAnswer = (n: SpecNeed): boolean => n.kind === "waiting" || n.kind === "nobody";
-const STALE = "The promise's words are out of date.", BUILT = "What was built differs from the promise.";
+const STALE = "The promise's words are out of date.";
+/** A line for each thing that what was built differs from. One that is the item's own title isn't named again. */
+const built = ({ id, from }: SpecNeed): string[] => from ? from.map(x =>
+  x === "journey" ? `${id ? JOURNEY_WORDS : "It"} differs from what you agreed.` : `What was built differs from ${id ? fromWords(x) : "it"}.`) : ["What was built differs from the promise."];
 /** Why it needs you, a line for each reason. */
 export function needLine(n: SpecNeed): string {
   switch (n.kind) {
     case "stale": case "disagreement":
-      return [n.kind === "stale" ? STALE : BUILT, n.both && BUILT, n.dropped && "The chat dropped the question about it."].filter(Boolean).join("\n");
+      return [n.kind === "stale" && STALE, ...(n.kind === "disagreement" || n.both ? built(n) : []), n.dropped && "The chat dropped the question about it."].filter(Boolean).join("\n");
     case "question": return "A question in the chat is waiting for your answer";
     case "stopped": return [n.text, "That part waits for your answer."].filter(Boolean).join("\n");
     case "waiting": case "nobody": return n.text ?? "";

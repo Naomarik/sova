@@ -122,7 +122,7 @@ export async function foreignOf(root: string, held: HeldDraft | null, own: WorkI
 /** What a draft and its checkout are now, for one reading of its record. `held`: null where another draft has its name. */
 export async function nowOf(root: string, draft: string, work: WorkId, needed: boolean, code = new ReviewedCode(), reach?: Reach): Promise<Now> {
   const there = isThere(root), found = there ? holds(root, draft) : null, held = found && (found.work === undefined || found.work === work) ? found : null;
-  return { root, held, there, commit: there ? await commitOf(root) : null, code, needed, foreign: await foreignOf(root, held, work, reach), working: (s) => sessions().working(s),
+  return { root, held, there, commit: there ? await commitOf(root) : null, code, needed, foreign: await foreignOf(root, held, work, reach), working: (s) => sessions().working(s), ended: (s) => sessions().ended(s),
     unlanded: (f, x) => { const line = settledBy(f, x); return line && standsAs(line, x) === "there" ? line.work : undefined; } };
 }
 
@@ -162,7 +162,7 @@ export async function officialStanding(session: string, roots: readonly string[]
   const out: OfficialStanding[] = [];
   for (const root of roots) if (f.reviews.some((r) => r.begin.root === root)) {
     const there = isThere(root);
-    out.push(await officialOf(ledger, { root, held: null, there, commit: there ? await commitOf(root) : null, code, needed: false, foreign: new Map(), working: () => false }));
+    out.push(await officialOf(ledger, { root, held: null, there, commit: there ? await commitOf(root) : null, code, needed: false, foreign: new Map(), working: () => false, ended: () => false }));
   }
   return out;
 }

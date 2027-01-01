@@ -2,7 +2,8 @@ import type { Covered } from "./spec-review-needed";
 import { MERGE_QUEUE_SENT_PREFIX } from "../shared/senders";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { checkedLine, type ReviewedCounts, reviewedLine } from "../shared/mark-line";
+import { checkedLine, reviewedLine } from "../shared/mark-line";
+import type { MarkCounts } from "../shared/spec-ledger";
 import { READY_STATES, type ReadyState } from "../shared/ready-asks";
 import type { ReadinessState, WorktreeLanding, WorktreeLandingDocs, WorktreeReadiness } from "../shared/protocol";
 import { writeJsonStore } from "./state-file";
@@ -324,7 +325,7 @@ export function doneReason(ahead?: number, why?: string): string {
  * The tool's answer at mark time (§chat.worktrees/tool, `done`): Ready to land with the user's Land (queue on), Done (no
  * queue), or what of the branch's own still keeps it, each with its fix. Branch facts only. Pure.
  */
-export function markAnswerText(a: { branch: string; commit: string; served: boolean; landing?: WorktreeLanding; blockers: readonly LandingBlocker[]; notReady?: string; unchecked?: string; reviewed?: ReviewedCounts; caution?: string }): { state: "ready" | "done" | "blocked"; text: string } {
+export function markAnswerText(a: { branch: string; commit: string; served: boolean; landing?: WorktreeLanding; blockers: readonly LandingBlocker[]; notReady?: string; unchecked?: string; reviewed?: MarkCounts; caution?: string }): { state: "ready" | "done" | "blocked"; text: string } {
   const at = `${a.branch} at ${a.commit.slice(0, 7)}`;
   // The chat's own failing check reading holds nothing where the queue's checks run tests (al_1 q1): said, never a hold.
   const caution = a.caution ? ` Caution: ${a.caution.replace(/^Chat's /, "this chat's ")}. That doesn't hold it (the merge queue's checks run after Land), but if it is still true, take the mark back with the undone action and fix it first.` : "";
@@ -352,7 +353,7 @@ export interface DoneMark {
   /** This mark in the record of each piece of work it covers, and Sova's own counts of their reviews
       (§tools.spec-agreed/check). Absent: work that needed no review. */
   id?: string;
-  reviewed?: ReviewedCounts;
+  reviewed?: MarkCounts;
   /** The pieces of work it covers, each a draft's folder and its work; [] for none. Only where End review and Spec were both
       on when it was given: any other mark, and one from before this was kept, is never held against the drafts there are. */
   covers?: Covered[];
@@ -418,7 +419,7 @@ const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-const isCounts = (v: unknown): v is ReviewedCounts => isRecord(v) && [v.matches, v.differs, v.unchecked, v.open].every((n) => typeof n === "number");
+const isCounts = (v: unknown): v is MarkCounts => isRecord(v) && [v.matches, v.differs, v.unchecked, v.open].every((n) => typeof n === "number");
 
 /** A mark's own part of what extensions said, as stored. */
 function saidFrom(v: Partial<DoneMark>): Pick<DoneMark, "said"> {

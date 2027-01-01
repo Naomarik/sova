@@ -23,6 +23,7 @@ export interface Now {
   /** Differences of other works that this draft's records list, with their own record's reading. */
   foreign: ReadonlyMap<FindingId, { work: WorkId; from: Folded }>;
   working(session: string): boolean;
+  ended(session: string): boolean;
   /** The later work that settled a difference and hasn't landed. */
   unlanded?(f: Folded, x: FoldedFinding): WorkId | undefined;
 }
@@ -229,6 +230,9 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   ], work)), again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...owed]);
   const crossing = plan ? crossed(plan) : [], checked = journey.current ? (await reviewed.of(JOURNEY)).review!.line.links ?? [] : [];
   const completed = completedAt(ledger.lines, now.root);
+  // As the reviews that stand have it: one reported again in a later review of the same subject is the same choice.
+  let choices = 0;
+  for (const s of all) if (s.current) choices += (await reviewed.of(s.subject)).review!.line.found.filter((x) => x.kind === "choice").length;
   return {
     work, root: now.root, draft: ledger.header.draft, upto: f.upto, ...(ledger.newer ? { newer: true as const } : {}),
     ...(plan ? { plan: { ...plan, covers: !now.held || plan.version === planVersion(now.held.promises, subjects.lines) } } : {}),
@@ -239,10 +243,19 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     reasons: f.intents.filter((i) => i.root === now.root).map((i) => ({ promise: i.promise, ...(i.pin ? { pin: i.pin } : {}), ...(i.authored ? { authored: true as const } : {}), why: i.why, seq: i.seq, at: i.at, by: i.by })),
     counts: {
       matches: promises.filter((s) => s.state === "matches").length, differs: promises.filter((s) => s.state === "differs").length, unchecked: promises.filter((s) => s.state === "unchecked").length,
-      open: findings.filter((x) => x.open).length, done: all.filter((s) => s.current && !owed.has(s.subject)).length, of: all.length, again: again.size,
+      ...restOf(all, findings, work, choices), done: all.filter((s) => s.current && !owed.has(s.subject)).length, of: all.length, again: again.size,
     },
     ...(completed ? { completed } : {}), ...markStanding(f, now), landed: f.landed,
     missing: missingOf(f, now, all, plan, owed),
+  };
+}
+/** What a review came to beside its promises' results: of the differences, this very work's alone, as the Spec tab lists them. */
+function restOf(all: readonly SubjectStanding[], findings: readonly FindingStanding[], work: WorkId, choices: number): Omit<MarkCounts, "matches" | "differs" | "unchecked"> {
+  // One of an earlier work that a promise here still lists is told of on that promise; it is no finding about this work.
+  const ours = findings.filter((x) => x.work === work && x.kind !== "choice"), open = ours.filter((x) => x.open), lines = all.filter((s) => s.kind === "line" && s.state === "unchecked").length;
+  return {
+    open: open.length, ...(!ours.length && !choices && all.every((s) => s.current && s.state === "matches") ? { all: true as const } : {}), ...(ours.some((x) => !x.open) ? { settled: true as const } : {}),
+    ...(open.some((x) => x.kind === "stale") ? { stale: true as const } : {}), ...(choices ? { choices } : {}), ...(lines ? { lines } : {}), ...(all.at(-1)!.state === "unchecked" ? { journey: true as const } : {}),
   };
 }
 /** A chat's own reviews of official promises, in one checkout. */
@@ -292,9 +305,11 @@ function groupStanding(f: Folded, g: PlanGroup, all: readonly SubjectStanding[],
   const mine = [...f.assigns.values()].filter((a) => a.line.root === now.root && "g" in a.line.job && a.line.job.g === g.g);
   const who = new Map<string, FoldedAssign[]>();
   for (const a of mine) { const had = who.get(a.line.to) ?? []; who.delete(a.line.to); who.set(a.line.to, [...had, a]); }
+  const reviewers = [...who].map(([session, given]) => ({ session, name: given.at(-1)!.line.by.name ?? "Reviewer", holds: given.some((a) => openSubjects(f, a).length > 0), working: now.working(session), ended: now.ended(session) }));
+  const left = [...g.promises, ...g.lines].some((id) => !all.find((s) => s.subject === id)?.current);
   return {
     g: g.g, promises: g.promises.length, reviewed: all.filter((s) => s.current && g.promises.includes(s.subject)).length, ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}),
-    reviewers: [...who].map(([session, given]) => ({ session, name: given.at(-1)!.line.by.name ?? "Reviewer", holds: given.some((a) => openSubjects(f, a).length > 0), working: now.working(session) })),
+    ...(left && !reviewers.some((r) => r.holds && !r.ended) ? { waits: true as const } : {}), reviewers,
   };
 }
 

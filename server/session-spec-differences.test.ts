@@ -10,7 +10,7 @@ import type { SpecNeed } from '../shared/session-spec';
 import { parseWakeNudge } from '../shared/wake';
 import { toHEntry } from './harness/pi/reader';
 import { alignCards, differenceCards, doneMarks as marksOf, placeJump } from './session-spec-differences';
-import { nameWorkers, needsOf, openPromiseQuestions, questionNeeds, teamQuestions, workerNames, workNeeds, type WorkerRecord } from './session-spec-needs';
+import { nameWorkers, needsOf, openPromiseQuestions, questionNeeds, workerNames, workNeeds, type WorkerRecord } from './session-spec-needs';
 import { scrub } from './session-spec-work';
 import { compareVersion } from './spec-comparison';
 import { scratchRoot } from './test-scratch';
@@ -148,8 +148,6 @@ test('a question on record is an item with its own place, a promise nobody can t
   const named = (names: [string, string][]) => nameWorkers(linked, new Map(names), () => true).map(x => [x.worker, x.name]);
   assert.deepEqual(named([['Worker 1', 'Ann'], ['Worker 2', 'Ben']]), [['Worker 1', 'Ann'], ['Worker 2', 'Ben']]);
   assert.deepEqual(named([['Worker 1', 'Ann'], ['Worker 2', 'Ann']]), [['Worker 1', undefined], ['Worker 2', undefined]]);
-  const note = entry('note', { noteType: 'team-question', content: '[Team question from coordinator (ag_02), team_01 \u2014 export]\nWhich printer?' }, T(5));
-  assert.deepEqual(teamQuestions([user('hello'), note]), [{ worker: 'ag_02', rowId: note.id, at: T(5) }]);
 });
 
 test('a review and a question on one promise make one item', () => {

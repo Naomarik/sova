@@ -1,3 +1,5 @@
+import type { MarkCounts } from "./spec-ledger";
+
 /**
  * The line a chat gave with its done mark, when it says the work was checked ("checked; 2 differences not settled",
  * §chat.worktrees/ready-to-land): shown as a sentence of its own, never as something not checked. Undefined for every
@@ -9,18 +11,18 @@ export function checkedLine(said: string): string | undefined {
   return line.startsWith("checked;") ? `C${line.slice(1)}` : undefined;
 }
 
-/** Sova's own counts of the review a done mark needed: promises, and the differences still open. */
-export interface ReviewedCounts { matches: number; differs: number; unchecked: number; open: number }
-type Verdicts = Omit<ReviewedCounts, "open">;
-/** "36 match, 4 differ, 2 couldn't be checked": what isn't 0; "" when all are. */
-export const verdictCounts = ({ matches, differs, unchecked }: Verdicts): string =>
-  [matches && `${matches} ${matches === 1 ? "matches" : "match"}`, differs && `${differs} ${differs === 1 ? "differs" : "differ"}`, unchecked && `${unchecked} couldn't be checked`].filter(Boolean).join(", ");
-/** "Reviewed: 36 match, 4 differ, 2 couldn't be checked." The mark's answer, a branch's row and the Spec tab say it with
- * these words. */
-export function reviewedWords(v: Verdicts): string {
-  const said = verdictCounts(v);
-  if (v.matches && !v.differs && !v.unchecked) return v.matches === 1 ? "Reviewed: it matches." : `Reviewed: all ${v.matches} match.`;
-  return said ? `Reviewed: ${said}.` : "Reviewed.";
+/** "36 promises match the code, 4 differ, 2 couldn't be checked": what isn't 0; "" when all are. Matching is with what was
+ * built, never with what the user agreed: a promise may have been reworded to it. */
+export const verdictCounts = ({ matches, differs, unchecked }: Pick<MarkCounts, "matches" | "differs" | "unchecked">): string =>
+  [matches && `${matches} ${matches === 1 ? "promise matches" : "promises match"} the code`, differs && `${differs} ${differs === 1 ? "differs" : "differ"}`, unchecked && `${unchecked} couldn't be checked`].filter(Boolean).join(", ");
+/** "3 differences from what you agreed": without the last words where one of them is only about wording that is out of date. */
+export const differencesOf = (n: number, stale?: boolean): string => `${n} ${n === 1 ? "difference" : "differences"}${stale ? "" : " from what you agreed"}`;
+/** What a finished review came to. The mark's answer, a branch's row and the Spec tab say it with these words. */
+export function reviewedLine(c: MarkCounts): string {
+  if (c.all && !c.open) return "Reviewed: everything matches what you agreed.";
+  const unchecked = c.unchecked + (c.lines ?? 0), are = c.open === 1 ? "is" : "are";
+  return ["Reviewed.",
+    c.open > 0 ? `${differencesOf(c.open, c.stale)} ${are} ${c.stale ? "still " : ""}open.` : c.settled && "Nothing is left open.",
+    !!c.choices && `${c.choices} ${c.choices === 1 ? "choice" : "choices"} came out differently.`,
+    unchecked > 0 && `${unchecked} couldn't be checked.`, c.journey && "The whole journey couldn't be checked."].filter(Boolean).join(" ");
 }
-/** The same with the open differences: "… 4 differences are open." */
-export const reviewedLine = (c: ReviewedCounts): string => [reviewedWords(c), c.open > 0 && `${c.open} ${c.open === 1 ? "difference is" : "differences are"} open.`].filter(Boolean).join(" ");

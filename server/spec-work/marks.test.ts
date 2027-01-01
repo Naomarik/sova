@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import type { HEntry } from "../../shared/harness";
 import type { Standing } from "../../shared/spec-ledger";
 import { setProjectSessionRoots } from "../paths";
 import { completeMark, forget, keptDraft, linkReplies, markOf, openMarks, prepareMark, recordLanded, standing, undoMark } from "./index";
@@ -124,20 +125,51 @@ test("a landing is recorded once for its run, and only on a record there is", as
   assert.deepEqual((await w.now()).landed.map((l) => l.run), ["r1", "r2"]);
 });
 
-test("a mark, and what a reply asked, are tied to that reply once", async () => {
-  const w = shop(["total"]);
+/** A chat's branch: what its user said, its calls, and its replies. */
+const said = (id: string): HEntry => ({ kind: "user", id, parentId: null, blocks: [] }), calls = (id: string, call: string): HEntry => ({ kind: "assistant", id, parentId: null, blocks: [{ type: "text", text: "One moment." }, { type: "toolCall", id: call, name: "spec_review", arguments: {} }] }) as HEntry,
+  reply = (id: string, more: object = {}): HEntry => ({ kind: "assistant", id, parentId: null, blocks: [{ type: "text", text: "Here they are." }], ...more }) as HEntry;
+test("a mark, and what a reply asked, are tied once to the reply that ended their own turn; to none where that turn was cut short", async () => {
+  const w = shop(["total", "tax"]);
   await w.chat.call({ op: "plan" });
   await w.reviewer.call({ op: "take" });
-  const [a] = await w.reviewer.reviews(TOTAL, { result: "differs", found: [differs()] });
+  const [a] = await w.reviewer.reviews(TOTAL, { result: "differs", found: [differs()] }), [b] = await w.reviewer.reviews(pid("tax"), { result: "differs", found: [differs()] });
   await w.reviewer.all();
   await w.chat.call({ op: "write_open" });
   await completeMark(idOf(await w.prepare()));
-  await w.chat.call({ op: "shown", questions: [{ difference: a! }] });
-  await linkReplies("someone-else", "e0");
-  await linkReplies(w.id, "e1");
-  await linkReplies(w.id, "e2");
-  const s = await w.now();
-  assert.deepEqual([s.mark!.reply?.entry, s.findings[0]!.rounds[0]!.asked!.reply?.entry], ["e1", "e1"]);
+  const shows = (call: string, find: string) => new Hands({ ...w.chat.who, call }, review).call({ op: "shown", questions: [{ difference: find }] });
+  await shows("call_2", a!);
+  await shows("call_4", b!);
+  // The mark's turn was stopped before its reply; what was shown has its reply, after another call; the last turn is still going on.
+  const branch = [said("u1"), calls("m1", "call_1"), said("u2"), calls("m2", "call_2"), calls("m3", "call_3"), reply("r1"), said("u3"), reply("r2"), said("u4"), calls("m4", "call_4")];
+  const seen = async () => { const s = await w.now(); return [s.mark!.reply?.entry, ...s.findings.map((f) => f.rounds[0]!.asked!.reply?.entry)]; };
+  await linkReplies("someone-else", branch);
+  assert.deepEqual(await seen(), [undefined, undefined, undefined]);
+  await linkReplies(w.id, branch);
+  assert.deepEqual(await seen(), [undefined, "r1", undefined]);
+  await linkReplies(w.id, [...branch, reply("r3", { stop: "aborted" })]);
+  assert.deepEqual(await seen(), [undefined, "r1", undefined], "a reply that was cut off showed nobody knows what");
+  await linkReplies(w.id, [...branch, reply("r4"), said("u5"), reply("r5")]);
+  await linkReplies(w.id, [...branch, reply("r6")]);
+  assert.deepEqual(await seen(), [undefined, "r1", "r4"]);
+});
+
+test("what the mark keeps of the review beside the promises' results, over every draft it covers", async () => {
+  const counts = async (w: ReturnType<typeof shop>, drafts = [w.s.draft]) => { const got = await prepareMark({ root: w.s.root, branch: "b", commit: "c", by: w.s.chat(w.id), drafts }); return "counts" in got ? got.counts : assert.fail(got.refused); };
+  const clean = shop(["total"]), mixed = shop(["total", "tax"], { root: clean.s.root });
+  await clean.ready();
+  assert.deepEqual(await counts(clean), { matches: 1, differs: 0, unchecked: 0, open: 0, all: true });
+  await mixed.chat.call({ op: "plan", draft: mixed.s.draft });
+  await mixed.reviewer.call({ op: "take" });
+  await mixed.reviewer.reviews(TOTAL, { result: "differs", found: [differs({ kind: "stale" })] });
+  await mixed.reviewer.reviews(pid("tax"), { found: [differs({ kind: "choice" })] });
+  await mixed.reviewer.reviews("A1", { result: "unchecked", why: "No phone here" });
+  await mixed.reviewer.reviews("A2");
+  await mixed.reviewer.call({ op: "take" });
+  await mixed.reviewer.reviews("journey", { result: "unchecked", why: "No phone here" });
+  await mixed.chat.call({ op: "write_open", draft: mixed.s.draft });
+  const own = { matches: 1, differs: 1, unchecked: 0, open: 1, stale: true, journey: true, choices: 1, lines: 1 };
+  assert.deepEqual(await counts(mixed), own);
+  assert.deepEqual(await counts(mixed, [clean.s.draft, mixed.s.draft]), { ...own, matches: 2 });
 });
 
 const SESSIONS = join(scratchAgentDir, "sessions"), HOMES = process.env.SOVA_CHAT_HOMES!;

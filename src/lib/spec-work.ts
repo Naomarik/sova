@@ -2,18 +2,17 @@
 // its sentence, steps, sections, the optional differences, the end check and a row's extra words. Every word is
 // §design.copy-deck/spec-tab's. The server sends facts from the work's record; nothing here says more than one of them, and
 // no state is read from a sentence, a name or a time. Pure: no Solid, no DOM.
-import { checkedLine, reviewedWords, verdictCounts } from "../../shared/mark-line";
+import { checkedLine, differencesOf, reviewedLine, verdictCounts } from "../../shared/mark-line";
 import type { SessionWorktreeInfo, WorkerInfo } from "../../shared/protocol";
 import { type SessionSpecGroup, type SessionSpecRow, type SessionSpecView, SPEC_LEAST_FAR, type SpecAgreedBlock, type SpecDifferenceEntry, type SpecDifferenceList, type SpecDifferenceState, type SpecDifferenceText, type SpecDraftStatus, type SpecEarlier, type SpecJump, type SpecMark, type SpecReviewProgress, type SpecResultSaid, type SpecSignOff, type SpecTeamLine, type SpecUnread, type SpecWork } from "../../shared/session-spec";
 import { reportSections } from "../../shared/spec-report";
 import { queueRow, short } from "./merge-queue";
-import { allLanded, blockSentence, branchName, count, farWords, firstMoved, isChanged, rowsMissing, type SpecPage, treeOf, verdictLabel } from "./session-spec";
+import { agreedLine, allLanded, blockSentence, branchName, count, farWords, firstMoved, isChanged, JOURNEY_WORDS, rowsMissing, type SpecPage, treeOf, verdictLabel } from "./session-spec";
 
 type View = Extract<SessionSpecView, { read: "ok" }>;
 const dots = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ");
 const promises = (n: number) => count(n, "promise");
 const lines = (n: number) => count(n, "line");
-const gaps = (n: number) => count(n, "difference");
 
 /* ---- Landed, marked, on record ---- */
 
@@ -62,7 +61,8 @@ const isOpen = (d: SpecDifferenceEntry) => OPEN.has(d.state) && !d.older;
 export function tallyOf(differing: SpecDifferenceList | undefined) {
   const list = differing?.list ?? [], put = list.filter(d => d.put && d.state !== "settled-mistake");
   const unanswered = put.filter(d => UNANSWERED.has(d.state)).length;
-  return { n: put.length, unanswered, answered: put.length - unanswered, open: list.filter(isOpen).length, of: (state: SpecDifferenceState) => put.filter(d => d.state === state).length };
+  const open = list.filter(isOpen), old = (of: readonly SpecDifferenceEntry[]) => of.some(d => d.stale);
+  return { n: put.length, unanswered, answered: put.length - unanswered, open: open.length, staleOpen: old(open), stalePut: old(put), of: (state: SpecDifferenceState) => put.filter(d => d.state === state).length };
 }
 /** Whether an answer can still be given: on a card that takes one, or in the chat with alignment cards off. */
 export const answerable = (d: SpecDifferenceList) => !d.cards.length || d.cards.some(c => c.phase === "open" || c.phase === "implementing");
@@ -74,16 +74,20 @@ const answerOf = (round: Round | undefined) => round?.answer && (round.answer.op
 const lastAnswer = (words: SpecDifferenceText | undefined) => answerOf(words?.rounds.filter(r => r.answer).at(-1));
 /** One difference's state in words. An answer is what was picked or recorded, never a verdict. */
 export function differenceState(entry: SpecDifferenceEntry, words?: SpecDifferenceText): string {
-  const { state } = entry, answer = lastAnswer(words);
+  const { state } = entry, answer = lastAnswer(words), later = entry.unlanded && "not landed yet";
   if (state === "dropped" && words?.dropped) return `Dropped: ${words.dropped}`;
   if (state === "settled-mistake") {
     const last = words?.rounds.at(-1)?.reviewed;
-    return dots(last?.why ? `Found by mistake: ${last.why}` : farWords(state), last?.reviewer);
+    return dots(last?.why ? `Found by mistake: ${last.why}` : farWords(state), last?.reviewer, later);
   }
   if (state === "waiting" && answer) return `Answered: ${answer} · waiting for your go-ahead`;
   if (state === "not-known") return dots(answer && `Answered: ${answer}`, farWords(state));
   return farWords(state, entry);
 }
+/** What it differs from, and where it is kept: the agreed line, then the promise or the area's heading. One with neither is the
+    journey's, in an area with no heading yet. */
+export const differencePlace = (d: SpecDifferenceEntry, titleOf: (id: string) => string | undefined): string =>
+  dots(d.line && agreedLine(d.line), d.id && (titleOf(d.id) ?? d.id)) || (d.older ? "" : JOURNEY_WORDS);
 /** What a round of an opened difference says of itself: its answer, its fix and the review after it. */
 export function roundLines(round: Round, stamp: (at: string) => string): string[] {
   const answer = answerOf(round), { fixed, reviewed } = round;
@@ -104,9 +108,9 @@ export const roundsOf = ({ rounds }: SpecDifferenceText, stamp: (at: string) => 
 export interface OptionalBlock { key: string; title: string; answered?: string; body: string; button?: "Review in Chat" | "Open the Reply"; jump?: SpecJump; group?: string }
 const LEAVE = "or land as it is. What you leave stays on record as open, never as accepted.";
 function optionalOf(d: SpecDifferenceList, key: string, group?: string): OptionalBlock | undefined {
-  const { n, unanswered, answered } = tallyOf(d);
+  const { n, unanswered, answered, stalePut } = tallyOf(d);
   if (!unanswered || !answerable(d)) return;
-  return { key, title: `${gaps(n)} from what you agreed`, ...(answered && { answered: `${answered} of ${n} answered.` }),
+  return { key, title: differencesOf(n, stalePut), ...(answered && { answered: `${answered} of ${n} answered.` }),
     body: d.cards.length ? `Answer them, tell the chat to go ahead, ${LEAVE}` : `Answer in the chat, tell it to go ahead, ${LEAVE}`, ...wayTo(d), group };
 }
 /** What may be looked at or left until its work has landed, marked done or not: never something that needs you. */
@@ -198,20 +202,21 @@ const reviewedOf = (r: SpecReviewProgress) => `${r.done} of ${r.of} reviewed`;
 const LOST = "This draft's own file is missing or can't be read, so its review can't be shown. Put draft.json back.";
 /** The first that holds: its own file lost, landed or only kept, reviewed, under review, then how far it has got before that. */
 function workSentence(work: SpecWork, ctx: WorkContext, n: number): string {
-  const { rows, landingUnread: unread } = ctx.group, works = [work, ...(ctx.group.works ?? [])], { open } = tallyOf(work.differing), { review } = work, kept = work.source === "kept";
-  // The promises match what was built; these differ from what was agreed. Wording that is merely out of date isn't from an agreed line.
   if (work.lost) return LOST;
-  const from = work.differing?.list.every(d => d.stale || !isOpen(d)) ? "" : " from what you agreed";
-  const still = (one: string, many: string) => open > 0 && `${gaps(open)}${from} ${open === 1 ? one : many}`;
+  const { rows, landingUnread: unread } = ctx.group, works = [work, ...(ctx.group.works ?? [])], { open, staleOpen } = tallyOf(work.differing), { review } = work, kept = work.source === "kept";
   if (ctx.landing || kept) {
     const stays = "What you agreed is kept with this chat.";
-    if (allLanded(rows) && !rowsMissing(works)) return ["Landed. The promises are official.", kept && stays, still("is still open, and its promise says so.", "are still open, and their promises say so.")].filter(Boolean).join(" ");
+    if (allLanded(rows) && !rowsMissing(works)) return ["Landed. The promises are official.", kept && stays, open > 0 && `${differencesOf(open, staleOpen)} ${open === 1 ? "is still open, and its promise says so." : "are still open, and their promises say so."}`].filter(Boolean).join(" ");
     if (ctx.landing || landingOnRecord(ctx.group)) return blockSentence(rows, works, unread);
     if (!landingUnread(ctx.group)) return `No landing is on record. ${stays}`;
     // Neither a landing nor that there was none: the counts, and with no promise to count only what is known.
     return rows.length ? blockSentence(rows, works, true) : stays;
   }
-  if (review?.state === "done") return [reviewedWords(review.promises), still("is open.", "are open.")].filter(Boolean).join(" ");
+  if (review?.state === "done") {
+    // A question from before differences were recorded is a difference all the same, though nobody knows how it ended.
+    const { all, ...came } = review.promises;
+    return reviewedLine({ ...came, open, ...(staleOpen && { stale: true }), ...(all && !work.differing?.list.length && { all }) });
+  }
   if (review && begun(review)) return [`${reviewedOf(review)}.`, again(review) && `${again(review)}.`].filter(Boolean).join(" ");
   if (markOf(work, ctx) || review?.state === "unreadable") return blockSentence(rows, works, unread);
   const any = work.results?.any ?? 0;
@@ -219,7 +224,9 @@ function workSentence(work: SpecWork, ctx: WorkContext, n: number): string {
   if (work.agreed.state === "unreadable") return "The agreed list can't be read.";
   // A list with no numbered line has nothing to count.
   const l = work.agreed.state === "ok" ? work.agreed.lines : 0;
-  return `What you agreed is written${l ? `: ${lines(l)}` : ""}. No promise is written yet.`;
+  // Written once and all put back since: that none is written yet would be untrue.
+  const were = work.was?.promises || rows.some(r => r.drafts.some(d => d.draft === work.draft && d.change));
+  return `What you agreed is written${l ? `: ${lines(l)}` : ""}.${were ? "" : " No promise is written yet."}`;
 }
 
 const stepOf = (key: StepKey, name: string, done: boolean, fact?: string | false, at?: string | number): Step => ({ key, name, state: done ? "done" : "todo", ...(fact && { fact }), ...(at && { at }) });
@@ -334,13 +341,13 @@ export interface CheckLine { key: string; text: string; part: "results" | "group
 export function checkLines(r: SpecReviewProgress): CheckLine[] {
   if (!begun(r)) return [];
   const out: CheckLine[] = [], { promises: p } = r;
-  const results = dots(p.matches > 0 && `${p.matches} ${p.matches === 1 ? "matches" : "match"}`, p.differs > 0 && `${p.differs} ${p.differs === 1 ? "differs" : "differ"}`, p.unchecked > 0 && `${p.unchecked} couldn't be checked`, again(r));
+  const results = dots(verdictCounts(p).replaceAll(", ", " · "), again(r));
   if (results) out.push({ key: "results", part: "results", text: results });
-  const who = (list: { name: string; state: "running" | "ended" }[]) => (list.length ? list.map(x => dots(x.name, x.state)) : ["waiting for a reviewer"]);
+  const who = (x: NonNullable<SpecReviewProgress["reviewer"]>) => dots(x.name, x.state === "between" ? "between turns" : x.state);
   if (r.groups) for (const g of r.groups) {
-    const area = g.area ? r.groups.filter(x => x.area === g.area).length : 1;
-    out.push({ key: `group:${g.n}`, part: "group", of: String(g.n), text: dots(`Group ${g.n}`, promises(g.promises), `${g.reviewed} reviewed`, ...who(g.reviewers), area > 1 && `Large area, ${area} reviewers`, g.tooLarge && `Flagged as too large: ${g.tooLarge}`) });
-  } else if (r.reviewer) out.push({ key: "reviewer", part: "group", text: dots(r.reviewer.name, r.reviewer.state) });
+    const area = new Set(g.area ? r.groups.filter(x => x.area === g.area).flatMap(x => x.reviewers.map(y => y.name)) : []).size;
+    out.push({ key: `group:${g.n}`, part: "group", of: String(g.n), text: dots(`Group ${g.n}`, promises(g.promises), `${g.reviewed} reviewed`, ...g.reviewers.map(who), g.waits && "waiting for a reviewer", area > 1 && `Large area, ${area} reviewers`, g.tooLarge && `Flagged as too large: ${g.tooLarge}`) });
+  } else if (r.reviewer) out.push({ key: "reviewer", part: "group", text: who(r.reviewer) });
   if (r.lines.of) out.push({ key: "lines", part: "lines", text: `${r.lines.done} of ${r.lines.of} agreed lines reviewed` });
   for (const l of r.lines.open) out.push({ key: `line:${l.line}`, part: "line", of: l.line, ...(l.state !== "never" && { subject: l.key }), text: `${l.line}: ${subjectSaid[l.state]}` });
   if (r.links?.of) out.push({ key: "links", part: "links", text: `${r.links.done} of ${r.links.of} links between groups checked` });
@@ -348,7 +355,7 @@ export function checkLines(r: SpecReviewProgress): CheckLine[] {
   return out;
 }
 
-const AS: Record<SpecSignOff["as"], string> = { team: "Review team", reviewer: "The reviewer", chat: "This chat itself", worker: "Another worker" };
+const AS: Record<SpecSignOff["as"], string> = { team: "Review team", reviewer: "The reviewer", chat: "This chat itself", "another-chat": "Another chat", worker: "Another worker" };
 const TRIED = { test: "Ran a test", ran: "Ran it", read: "Read the code" } as const;
 /** One review in words: who, what it found, which wording, and what was tried. */
 export function signOffWords(r: SpecSignOff): { who: string; verdict: string; wording?: string; tried: string[]; why?: string; notCounted?: string } {

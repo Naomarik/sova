@@ -104,7 +104,7 @@ const counted = (rows: readonly SessionSpecRow[]): SpecReviewProgress => {
 };
 const owed = progress({ state: "owed", begun: undefined, done: 0, promises: { matches: 0, differs: 0, unchecked: 0 }, groups: undefined, lines: { done: 0, of: 5, open: [] }, links: undefined, journey: { state: "never" }, summary: undefined, at: undefined });
 const running = progress({ state: "running", done: 6, promises: { matches: 3, differs: 1, unchecked: 0 },
-  groups: [{ n: 1, promises: 2, reviewed: 2, area: "alerts", reviewers: [{ name: "Alerts reviewer", state: "ended" }] }, { n: 2, promises: 2, reviewed: 2, area: "alerts", reviewers: [{ name: "Second alerts reviewer", state: "running" }], tooLarge: "one promise rests on the whole notification code, and reading it takes more than one reviewer has room for" }, { n: 4, promises: 2, reviewed: 0, reviewers: [] }],
+  groups: [{ n: 1, promises: 2, reviewed: 2, area: "alerts", reviewers: [{ name: "Alerts reviewer", state: "between" }] }, { n: 2, promises: 2, reviewed: 2, area: "alerts", reviewers: [{ name: "Second alerts reviewer", state: "running" }], tooLarge: "one promise rests on the whole notification code, and reading it takes more than one reviewer has room for" }, { n: 4, promises: 2, reviewed: 0, waits: true, reviewers: [] }],
   lines: { done: 2, of: 5, open: [{ line: "A2", key: "s-A2", state: "differs" }, { line: "A3", key: "s-A3", state: "never" }, { line: "A4", key: "s-A4", state: "never" }, { line: "A5", key: "s-A5", state: "never" }] }, links: { done: 0, of: 3 }, journey: { state: "never" }, summary: undefined });
 
 const landedAt = (clock: string, approved: string): NonNullable<SpecWork["landed"]> => ({ target: "main", commit: "9c41e07", at: at(clock), approvedAt: at(approved) });
@@ -126,10 +126,13 @@ const landed = { landing: "landed" } as const;
 const ready = tree({ readiness: { state: "ready", at: 0, landing: { state: "ready", commit: "3f2a9c1" }, mark: { commit: "3f2a9c1", at: 0 } } as never });
 /** A commit newer than the mark: the row reads Not marked done. */
 const unmarked = tree({ readiness: { state: "ready", at: 0, notReady: "its chat hasn't marked it done" } as never });
+/** What it came to beside the promises' own results. */
+const over = (r: SpecReviewProgress, list: readonly SpecDifferenceEntry[]): SpecReviewProgress =>
+  ({ ...r, promises: { ...r.promises, ...(!list.length && r.promises.matches === 6 && { all: true as const }), ...(list.some(d => d.state.startsWith("settled")) && { settled: true as const }) } });
 /** One block whose review is done, with these differences. `cards: false`: in the reply. */
 const reviewedState = (list: SpecDifferenceEntry[], o: { marked?: boolean; note?: string; landed?: SpecWork["landed"]; tree?: Partial<SessionWorktreeInfo>; group?: Partial<SessionSpecGroup>; differing?: SpecDifferenceList; rows?: (name: string) => Partial<SpecDraftStatus>; asks?: string[]; needs?: SpecNeed[]; view?: Partial<View> } = {}): State => {
   const rows = reviewedRows(list, n => ({ ...(o.landed && landed), ...o.rows?.(n) }), o.asks), differing = o.differing ?? (list.length ? card(list) : undefined);
-  return { view: view([group(rows, [work({ ...team, review: counted(rows), ...(differing && settling(differing, { over: o.marked, landed: o.landed, unread: o.group?.landingUnread })), ...(o.landed && { landed: o.landed }) })], { ...((o.marked || o.note) && mark(o.note)), ...o.group })], { needs: o.needs ?? [], ...o.view }),
+  return { view: view([group(rows, [work({ ...team, review: over(counted(rows), list), ...(differing && settling(differing, { over: o.marked, landed: o.landed, unread: o.group?.landingUnread })), ...(o.landed && { landed: o.landed }) })], { ...((o.marked || o.note) && mark(o.note)), ...o.group })], { needs: o.needs ?? [], ...o.view }),
     trees: [o.tree ?? (o.landed ? landedTree : o.marked ? ready : inProgress)] };
 };
 const done = { marked: true } as const, main = official.landed;
@@ -188,6 +191,9 @@ export const STATES = {
   "marked-long": reviewedState([], { ...done, note: "Not tapped by hand on a real phone, only in a phone-sized window; the weekly summary with no item in it; a pantry shared by two people who both change the same item; the first alert after the clocks go back; and Firefox and Safari" }),
   "every-row": { view: view([group(everyRow, [work({ ...team, review: progress({ state: "owed", done: 8, again: 3, promises: { matches: 3, differs: 2, unchecked: 1 } }) })])]), trees: [inProgress] },
   "every-difference": { view: view([group(rowsOf(n => ({ ...worked(n), review: "differs", open: { n: 2, far: "asked" } })), [work({ ...team, review: progress({ promises: { matches: 0, differs: 6, unchecked: 0 } }), ...settling(card(EVERY_GAP), { over: true }) })], mark())]), trees: [ready] },
+  // No promise covers it and its area has no heading yet: it goes by its agreed line, or as the journey's. One more is kept on a heading.
+  uncovered: reviewedState([gap(1, "expiry-warning", "found", { id: undefined, row: undefined, line: "A4" }), gap(2, "quiet-hours", "found", { id: undefined, row: undefined }), gap(3, "expiring-first", "settled-accepted", { unlanded: true, line: "A2" })],
+    { ...done, rows: () => ({ review: "matches", open: undefined }), needs: [{ key: "n5", kind: "disagreement", from: ["A4"], name: "Alerts reviewer", group: "g", work: "w1" }, { key: "n6", kind: "disagreement", from: ["journey"], jump: { rowId: ROWS.said }, group: "g", work: "w1" }, { key: "n7", kind: "stale", both: true, from: ["A2", "promise"], id: idOf("sort"), title: TITLES.sort, name: "another chat", row: "g-sort", group: "g" }] }),
   // A decision that is asked at once: the words are out of date, and nothing put that to anybody.
   stale: reviewedState([gap(1, "expiry-warning", "found")], { asks: ["expiry-warning"], differing: onlyFound([gap(1, "expiry-warning")]), needs: [{ key: "n8", kind: "stale", both: true, id: idOf("expiry-warning"), title: TITLES["expiry-warning"], worker: "Worker 3", name: "Alerts reviewer", row: "g-expiry-warning", group: "g" }] }),
   "review-unread": { view: view([group(rowsOf(n => ({ ...worked(n), review: "review-unreadable" })), [work({ ...team, review: { ...owed, state: "unreadable", unread: { why: "line 14 isn't a record" } } })])]), trees: [inProgress] },

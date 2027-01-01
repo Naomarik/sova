@@ -22,7 +22,7 @@ function dice(seed: number) { let x = seed * 2654435761 + 1; return (n: number) 
 for (let seed = 1; seed <= RUNS; seed++) test(`crossing calls, throw ${seed}`, async () => {
   const roll = dice(seed), names = ["total", "tax", "fee"], s = new Shop(names, { draft: `cross-${seed}` }), id = `c${seed}`, running = new Set<string>();
   shops.push(s);
-  setSessions({ working: (x) => running.has(x), gone: () => false, workerOf: (_, who) => ({ session: `${id}-${who}`, worker: "ag_01", name: who }) });
+  setSessions({ working: (x) => running.has(x), ended: () => false, gone: () => false, workerOf: (_, who) => ({ session: `${id}-${who}`, worker: "ag_01", name: who }) });
   const tool = (c: LedgerCaller, call: ReviewCall) => review(c, call, () => [{ kind: "user", id: "aaaa1111", blocks: [] } as unknown as HEntry]);
   const chat = new Hands(s.chat(id), tool), crew = ["ann", "eve", "ida"].map((n) => new Hands({ ...s.seat(`${id}-${n}`), name: n, chat: id }, tool)), ben = new Hands({ ...s.worker(`${id}-ben`), name: "ben", chat: id }, tool);
   const lines = (): readonly LedgerLine[] => { const got = store.read(s.work); return got && "lines" in got ? got.lines : assert.fail(JSON.stringify(got)); };

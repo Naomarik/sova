@@ -38,7 +38,7 @@ export async function journeyFinds(t: Target) {
   await work.rest(rita, ["berth", "meal", "A1", "A2", "journey"], { journey: { found: [{ what: "a trip can be booked from end to end" }] } });
   await rita.ends();
   const [trip] = work.found("journey") as [string], tab = await Tab.open(t, work.chat.path);
-  await work.shows(tab, "the journey found one", { dots: `${START} M○ L○`, sentence: "Reviewed: all 2 match. 1 difference from what you agreed is open.", rows: { berth: "Matches", meal: "Matches" }, entries: { "#1": "Found, not put to you yet" } });
+  await work.shows(tab, "the journey found one", { dots: `${START} M○ L○`, sentence: "Reviewed. 1 difference from what you agreed is open.", rows: { berth: "Matches", meal: "Matches" }, entries: { "#1": "Found, not put to you yet" } });
   // Who reviewed it can't be given it.
   await work.refuses({ op: "sent", differences: [trip], to: "ag_01" }, /reviews this work/);
   const cleo = await work.worker("Cleo", { sends: [() => rv({ op: "sent", differences: [trip], to: work.last })] });
@@ -50,7 +50,7 @@ export async function journeyFinds(t: Target) {
   const sam = await work.worker("Sam", { review: true });
   await work.rest(sam, ["journey"], { journey: { settled: [trip] } });
   await sam.ends();
-  await work.shows(tab, "the journey is right", { sentence: "Reviewed: all 2 match.", bar: null, entries: { "#1": "Fixed before you were asked" }, block: null });
+  await work.shows(tab, "the journey is right", { sentence: "Reviewed. Nothing is left open.", bar: null, entries: { "#1": "Fixed before you were asked" }, block: null });
 
   // The meal differs after a change of its code; the user thinks again, and the promise goes back to what it was.
   await work.chat.say("One thing about the meal.", [work.numbers("meal"), rv({ op: "again" }), says("Changed.")]);
@@ -67,7 +67,7 @@ export async function journeyFinds(t: Target) {
   await work.rest(vera, ["A3", "journey"], { journey: { settled: [meal] } });
   await vera.ends();
   assert.ok(shownAt(work, "journey").includes(meal), "nobody was shown the difference of a promise that went back");
-  await work.shows(tab, "all settled", { sentence: "Reviewed: it matches.", bar: null, entries: { "#1": "Fixed before you were asked", "#2": "Fixed before you were asked" }, needs: [] });
+  await work.shows(tab, "all settled", { sentence: "Reviewed. Nothing is left open.", bar: null, entries: { "#1": "Fixed before you were asked", "#2": "Fixed before you were asked" }, needs: [] });
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(["berth"]), work.done(), says("Marked done. Fixed back to what you agreed: the trip, and the meal.")]);
   await work.shows(tab, "marked", { dots: `${START} M● L○`, chip: "Ready to land" });
   await work.lands(tab);
@@ -86,10 +86,10 @@ export async function uncovered(t: Target, restart: () => Promise<void>) {
   const finds = lines.map((l) => work.found(l)[0]!), [print] = finds as [string];
   await work.chat.say("Show me.", [work.asks(finds.map((finding, i) => ({ topic: topics[i]!, promise: HEAD, finding }))), rv({ op: "write_open" }), ...work.notes(["horn"]), noteOf(work, HEAD), work.done(), says("3 differ. They are on the card.")]);
   const tab = await Tab.open(t, work.chat.path), at = (...s: string[]) => Object.fromEntries(topics.map((x, i) => [x, s[i]!]));
-  await work.shows(tab, "marked", { dots: `${START} M● L○ (D○ F○)`, entries: at(NOT, NOT, NOT), sentence: "Reviewed: it matches. 3 differences from what you agreed are open.", rows: { horn: "Matches" }, needs: [] });
+  await work.shows(tab, "marked", { dots: `${START} M● L○ (D○ F○)`, entries: at(NOT, NOT, NOT), sentence: "Reviewed. 3 differences from what you agreed are open.", rows: { horn: "Matches" }, needs: [] });
   // Accepted where no decision can go: the answer alone settles it.
   await work.chat.say("al_1: 1b, 2a. Go ahead with those.", [work.align(work.decide("q1", "change"), work.decide("q2", "accept"), { op: "status", to: "implementing" }), says("I go ahead with those two.")]);
-  await work.shows(tab, "one accepted", { entries: at("To be changed", RECORDED, NOT), sentence: "Reviewed: it matches. 2 differences from what you agreed are open." });
+  await work.shows(tab, "one accepted", { entries: at("To be changed", RECORDED, NOT), sentence: "Reviewed. 2 differences from what you agreed are open." });
   const change = async (by: string, reviewer: string) => {
     const fixer = await work.worker(by, { sends: [() => work.align({ op: "fix", q: "q1", step: "sent", worker: work.last })] });
     await mends(work, fixer, HEAD, print);
@@ -102,7 +102,7 @@ export async function uncovered(t: Target, restart: () => Promise<void>) {
     await r.ends();
   };
   await change("Cleo", "Sam");
-  await work.shows(tab, "mended", { entries: at(RIGHT, RECORDED, NOT), sentence: "Reviewed: it matches. 1 difference from what you agreed is open. 1 changed and reviewed again." });
+  await work.shows(tab, "mended", { entries: at(RIGHT, RECORDED, NOT), sentence: "Reviewed. 1 difference from what you agreed is open. 1 changed and reviewed again." });
   // The user comes back to it.
   await work.chat.say("The printing isn't what I meant.", [work.align({ op: "reopen", q: "q1" }), says("It is open again.")]);
   await work.shows(tab, "asked again", { entries: at(NOT, RECORDED, NOT), dots: `${START} M● (D○ F○) L○` });
@@ -189,8 +189,8 @@ export async function followUp(t: Target, restart: () => Promise<void>) {
   await next.rest(tess, ["ferry", "journey"], { ferry: { settled: [ferry] } });
   await tess.ends();
   const ENDED = { "The ferry": RIGHT, Printing: LEFT };
-  await first.shows(tab, "settled at once in the first work", { entries: ENDED, left: "1 not answered. You can still answer it." });
-  await next.shows(tab, "the later work has none of its own", { dots: `${START} M○ L○`, entries: {}, sentence: "Reviewed: it matches." });
+  await first.shows(tab, "settled at once in the first work, by work that hasn't landed", { entries: { ...ENDED, "The ferry": `${RIGHT}, not landed yet` }, left: "1 not answered. You can still answer it." });
+  await next.shows(tab, "the later work has none of its own", { dots: `${START} M○ L○`, entries: {}, sentence: "Reviewed: everything matches what you agreed." });
   await chat.say("Mark it.", [rv({ op: "write_open", ...next.at }), rv({ op: "write_open", ...other.at }), ...next.notes(["ferry"]), next.done(), says("The ferry is in numbers. Marked done.")]);
   assert.deepEqual([listed(next, pid("ferry")), listed(next, HEAD).length, listed(other, pid("ferry"))], [[], had + 1, [ferry]], "what each draft's records list");
   await label(t, first, { ferry: 1, [HEAD]: had + 1 }, ["ferry", HEAD]);

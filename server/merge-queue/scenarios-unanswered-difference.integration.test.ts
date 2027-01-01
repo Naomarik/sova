@@ -105,7 +105,7 @@ test("a difference nobody answered is marked, lands with its promise and stays t
   await first.lists();
   assert.deepEqual(first.open(), [id]);
   first.noted("doc: its spec draft");
-  assert.match(await first.mark(), /Reviewed: 1 differs\. 1 difference is open\./);
+  assert.match(await first.mark(), /Reviewed\. 1 difference from what you agreed is open\./);
   const ready = await until("Ready to land", async () => { const t = await first.reads(); assert.doesNotMatch(`${t?.reason} ${t?.notReady ?? ""}`, /question|answer|difference/i); return t?.landing?.state === "ready" ? t : null; }, 15_000);
   assert.deepEqual(ready.mark!.reviewed, { matches: 0, differs: 1, unchecked: 0, open: 1 });
   const landed = await first.lands();
@@ -126,7 +126,7 @@ test("a difference nobody answered is marked, lands with its promise and stays t
   await next.lists();
   assert.equal(next.open(), undefined);
   next.noted("doc: Word too");
-  assert.match(await next.mark(), /Reviewed: it matches\./);
+  assert.match(await next.mark(), /Reviewed: everything matches what you agreed\./);
   assert.deepEqual(official(fx).open, [id], "nothing but a landing takes it off");
   assert.deepEqual((await next.lands()).open, { [DOC]: [] });
   assert.deepEqual(official(fx), { words: `# ${DOC}\n\n${AGREED}\n`, open: undefined });
@@ -145,7 +145,7 @@ test("a fix takes the mark back until it was reviewed again, by someone who didn
   await reviewer.all();
   await w.lists();
   w.noted("doc: its spec draft");
-  assert.match(await w.mark(), /1 difference is open/);
+  assert.match(await w.mark(), /1 difference from what you agreed is open/);
   await w.reads();
   fx.commitIn(w.b.checkout, { "src/app.txt": APP("line 3 changed, Word too") }, "fix: add Word export");
   assert.equal((await w.reads())?.mark, undefined);
@@ -159,7 +159,7 @@ test("a fix takes the mark back until it was reviewed again, by someone who didn
   assert.match(await w.mark(), /its list of open differences isn't up to date/);
   await w.lists();
   w.noted("doc: Word is there");
-  assert.match(await w.mark(), /Reviewed: it matches\./);
+  assert.match(await w.mark(), /Reviewed\. Nothing is left open\./);
   assert.deepEqual((await w.lands()).open, { [DOC]: [] });
   assert.deepEqual(official(fx), { words: `# ${DOC}\n\n${AGREED}\n`, open: undefined });
 });

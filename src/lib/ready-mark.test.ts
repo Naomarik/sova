@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { WorktreeReadiness } from "../../shared/protocol";
 import { type BranchCaution, cautionLineWords, cautionsForLand } from "../../shared/ready-asks";
 import { reviewedLine } from "../../shared/mark-line";
+import type { MarkCounts } from "../../shared/spec-ledger";
 import { cautionsOf, cautionsTitle, chatActivityNote, chatLine, checksWords, codeLine, heldOf, markLines, notReadyLine, uncheckedLine, type MarkReading } from "./ready-mark";
 import { controlWords, queueRow, readyParts, readyRowLines, rowButtons, type QueueRowInput } from "./merge-queue";
 
@@ -54,15 +55,19 @@ test("one reason when not Ready: the server's first, then a code fact, then the 
   assert.equal(notReadyLine({ state: "ready", why: "checks passed", mark }), undefined);
 });
 
-test("a review's counts: what isn't 0, and the open differences whatever the results", () => {
-  const says = (matches: number, differs: number, unchecked: number, open = 0) => reviewedLine({ matches, differs, unchecked, open });
-  assert.equal(says(36, 4, 2, 4), "Reviewed: 36 match, 4 differ, 2 couldn't be checked. 4 differences are open.");
-  assert.equal(says(6, 0, 0), "Reviewed: all 6 match.");
-  assert.equal(says(6, 0, 0, 1), "Reviewed: all 6 match. 1 difference is open.", "reworded to what was built, and still open");
-  assert.equal(says(1, 0, 0), "Reviewed: it matches.");
-  assert.equal(says(1, 1, 1, 1), "Reviewed: 1 matches, 1 differs, 1 couldn't be checked. 1 difference is open.");
-  assert.equal(says(0, 0, 3), "Reviewed: 3 couldn't be checked.");
-  assert.equal(says(0, 0, 0), "Reviewed.", "no promise: agreed lines and the journey alone");
+test("what a finished review came to, one sentence for each case; a match with the code never reads as what was agreed", () => {
+  const says = (more: Partial<MarkCounts> = {}) => reviewedLine({ matches: 6, differs: 0, unchecked: 0, open: 0, ...more });
+  assert.equal(says({ all: true }), "Reviewed: everything matches what you agreed.");
+  assert.equal(says({ settled: true }), "Reviewed. Nothing is left open.", "accepted, fixed or found by mistake");
+  assert.equal(says({ open: 4, settled: true }), "Reviewed. 4 differences from what you agreed are open.", "every promise reworded to what was built, and still open");
+  assert.equal(says({ open: 1 }), "Reviewed. 1 difference from what you agreed is open.");
+  assert.equal(says({ open: 2, stale: true }), "Reviewed. 2 differences are still open.");
+  assert.equal(says({ open: 1, stale: true }), "Reviewed. 1 difference is still open.");
+  assert.equal(says({ choices: 2 }), "Reviewed. 2 choices came out differently.");
+  assert.equal(says({ settled: true, choices: 1 }), "Reviewed. Nothing is left open. 1 choice came out differently.");
+  assert.equal(says({ unchecked: 1, lines: 2 }), "Reviewed. 3 couldn't be checked.");
+  assert.equal(says({ open: 1, differs: 1, lines: 1, journey: true }), "Reviewed. 1 difference from what you agreed is open. 1 couldn't be checked. The whole journey couldn't be checked.");
+  assert.equal(says(), "Reviewed.", "a mark from before this was counted says no more than is known");
 });
 
 test("the chat's other work is a quiet note, never a blocker", () => {

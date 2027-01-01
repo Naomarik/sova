@@ -23,7 +23,7 @@ let n = 0;
 function shop(names: string[], o: ConstructorParameters<typeof Shop>[1] = {}) {
   const s = new Shop(names, { draft: `ends-${++n}`, ...o }), id = `c${n}`, chat = new Hands(s.chat(id), tool);
   shops.push(s);
-  setSessions({ working: () => false, gone: () => false, workerOf: (_, who) => ({ session: `${id}-${who}`, worker: "ag_01", name: who }) });
+  setSessions({ working: () => false, ended: () => false, gone: () => false, workerOf: (_, who) => ({ session: `${id}-${who}`, worker: "ag_01", name: who }) });
   const now = async () => (await standing({ root: s.root, draft: s.draft, work: s.work }, { needed: true })) as Standing;
   return {
     s, id, chat, now, ann: new Hands({ ...s.seat(`${id}-ann`), name: "Ann", chat: id }, tool), ben: new Hands({ ...s.worker(`${id}-ben`), name: "Ben", chat: id }, tool),
@@ -204,7 +204,7 @@ test("the draft is gone after its landing: another work's difference it landed w
   const { w, a, later } = await followed(), far = "find_00000000-0000-4000-8000-000000000009";
   await later.ann.all();
   const was = await later.now(), of = (s: Standing) => [s.findings.map((f) => [f.id, f.state, f.work]), s.subjects.find((x) => x.subject === TOTAL)!.open, s.counts.open];
-  assert.deepEqual(of(was), [[[a, "found", w.s.work]], [a], 1]);
+  assert.deepEqual(of(was), [[[a, "found", w.s.work]], [a], 0], "the promise tells of it; the mark counts this work's own");
   await recordLanded(later.s.work, { root: later.s.root, run: "r1", target: "main", commit: "c", pins: {}, open: { [TOTAL]: [a, far] } });
   later.s.removes();
   assert.deepEqual(of(await later.now()), of(was));
@@ -223,7 +223,7 @@ test("mended in a follow-up: the work it was found in owes no review for that, b
   await later.chat.call({ op: "again", draft });
   await later.ann.call({ op: "take" });
   await later.ann.reviews(TOTAL, { settled: [a] });
-  assert.deepEqual([await w.state(a), (await w.now()).counts], ["settled-before", { ...counts, open: 0 }]);
+  assert.deepEqual([await w.state(a), (await w.now()).counts], ["settled-before", { ...counts, open: 0, settled: true }]);
 });
 
 test("no promise covers the line and the area has no heading: the one to add is named, no promise gets the difference, and once added it is reviewed and has it", async () => {

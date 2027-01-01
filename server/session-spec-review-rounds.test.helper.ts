@@ -83,7 +83,7 @@ export async function secondRound(t: Target, restart: () => Promise<void>) {
 
 /** Words that are out of date ask at once, unless that very difference is on the card; what was built otherwise waits for the mark. */
 export async function stale(t: Target, restart: () => Promise<void>) {
-  const work = new Reviewed(await chat(t), "stale", ["price", "heat"]), OLD = "The price is shown The promise's words are out of date.", HEAT = "The heat is shown What was built differs from the promise.";
+  const work = new Reviewed(await chat(t), "stale", ["price", "heat"]), OLD = "The price is shown The promise's words are out of date.", HEAT = "The heat is shown What was built differs from A2 of your agreed list.";
   await work.listed3();
   await work.written();
   await work.builds();
@@ -91,13 +91,13 @@ export async function stale(t: Target, restart: () => Promise<void>) {
   await work.saved(1, () => rita.more(reviewed("price", { found: [{ kind: "stale", what: "the price is in words" }] })));
   const [first] = work.found("price") as [string];
   const tab = await Tab.open(t, work.chat.path);
-  await work.shows(tab, "found while the work goes on", { needs: [OLD], rows: { price: "Differs · Decision needed", heat: "Needs checking" }, block: null });
+  await work.shows(tab, "found while the work goes on, by one who has said no last word yet", { needs: [`${OLD} Reported by Rita`], rows: { price: "Differs · Decision needed", heat: "Needs checking" }, block: null });
   // Another one, of the same promise, found while its agreed line is reviewed.
   await work.chat.say("Show me the price.", [work.asks([{ topic: "The price", promise: "price", finding: first }]), says("The price's words are out of date. It is on the card.")]);
   await work.shows(tab, "on the card", { needs: [], rows: { price: "Differs · 1 difference open", heat: "Needs checking" } });
   await work.saved(1, () => rita.more(reviewed("A1", { found: [{ kind: "stale", about: "§app.boat/price", what: "the price has a currency" }] })));
   const [second] = work.found("A1") as [string];
-  await work.shows(tab, "a second one on the same promise", { needs: [OLD] });
+  await work.shows(tab, "a second one on the same promise", { needs: [`${OLD} Reported by Rita`] });
   await tab.shot("62-out-of-date-asks");
   await work.rest(rita, ["heat", "A2", "journey"], { heat: { found: [{ line: "A2", what: "the heat is in numbers too" }] }, A2: { result: "unchecked", why: "The page didn't start." } });
   const [heat] = work.found("heat") as [string];
@@ -106,13 +106,13 @@ export async function stale(t: Target, restart: () => Promise<void>) {
   await tab.lands(tab.need("The price is shown").getByRole("button"), /That is all from me, Rita/);
 
   await work.chat.say("Ask me that one too.", [work.addsQuestion({ topic: "Its currency", promise: "price", finding: second }), says("It is on the card.")]);
-  await work.shows(tab, "both on the card", { needs: [], block: "2 differences from what you agreed · optional" });
+  await work.shows(tab, "both on the card", { needs: [], block: "2 differences · optional" });
   await work.chat.say("Forget the currency.", [work.align({ op: "drop_question", q: "q2", reason: "It is asked elsewhere" }), says("Dropped.")]);
   await work.shows(tab, "a dropped question asks at once, before the mark too", { needs: [`${OLD} The chat dropped the question about it.`], entries: { "The price": "Not answered", "Its currency": "Dropped: It is asked elsewhere", "#3": "Found, not put to you yet" } });
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("Marked done.")]);
   await work.shows(tab, "marked: the heat asks from now on", { needs: [`${OLD} The chat dropped the question about it.`, HEAT], rows: { price: "Differs · Decision needed", heat: "Differs · Decision needed" } });
   await work.chat.say("Put both on the card.", [work.align({ op: "reopen", q: "q2" }), work.addsQuestion({ topic: "The heat", promise: "heat", finding: heat }), says("Both are on the card.")]);
-  const quiet = await work.shows(tab, "all of it on the card", { needs: [], block: "3 differences from what you agreed · optional", entries: { "The price": "Not answered", "Its currency": "Not answered", "The heat": "Not answered" } });
+  const quiet = await work.shows(tab, "all of it on the card", { needs: [], block: "3 differences · optional", entries: { "The price": "Not answered", "Its currency": "Not answered", "The heat": "Not answered" } });
   await tab.close();
   await work.again(quiet, restart);
 }
@@ -131,7 +131,7 @@ export async function landedUnmarked(t: Target) {
   const tab = await Tab.open(t, work.chat.path);
   await work.shows(tab, "not marked", { dots: "A● P● B● C● M○ L○", needs: [], rows: { sound: "Differs · 1 difference open" } });
   await work.lands(tab);
-  await work.shows(tab, "landed without a mark", { dots: "A● P● B● C● L●", needs: ["The sound is shown What was built differs from the promise."], rows: { sound: "Landed · Decision needed" } });
+  await work.shows(tab, "landed without a mark", { dots: "A● P● B● C● L●", needs: ["The sound is shown What was built differs from A1 of your agreed list."], rows: { sound: "Landed · Decision needed" } });
   await tab.shot("63-landed-unmarked");
   await tab.close();
 }

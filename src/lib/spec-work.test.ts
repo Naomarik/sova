@@ -6,7 +6,7 @@ import { agreedBlocks } from "../../server/session-spec-work";
 import { needLine, needsAnswer, needTitle, rowName, specPage } from "./session-spec";
 import { asWritten } from "./spec-prose";
 import { card, difference as d, DRAFT, group, landed, mark, matches, owed, PLACE, progress, reply, reviewed, row, rows, signOff, view, words, work } from "./spec-record.test.helper";
-import { agreedParts, checkLines, differenceState, earlierViews, landingOf, lineParts, liveLine, liveNamed, needBranch, newerWork, notAnswered, notKeptLine, optionalBlocks, reportOn, resultsOf, resultWords, roundsOf, rowFacts, saidLine, type SectionKey,
+import { agreedParts, checkLines, differencePlace, differenceState, earlierViews, landingOf, lineParts, liveLine, liveNamed, needBranch, newerWork, notAnswered, notKeptLine, optionalBlocks, reportOn, resultsOf, resultWords, roundsOf, rowFacts, saidLine, type SectionKey,
   signOffWords, type StepKey, type StepsView, teamLine, unreadLine, type WorkContext, workView, type WorkView } from "./spec-work";
 
 const tree = { path: "/x/pantry-alerts", branch: "feat/alerts", status: "merged", exists: true, merge: { target: "main", sha: "9c41e07aa", how: "tool", at: 5 } } as unknown as SessionWorktreeInfo;
@@ -26,6 +26,8 @@ test("the sentence: one per row of the copy table, the first that holds", () => 
   is("What you agreed is written: 7 lines. No promise is written yet.", {});
   is("What you agreed is written: 1 line. No promise is written yet.", { work: { agreed: { state: "ok", lines: 1, replaced: 0 } } });
   is("What you agreed is written. No promise is written yet.", { work: { agreed: { state: "ok", lines: 0, replaced: 0 } } });
+  is("What you agreed is written: 7 lines.", { rows: [row({ change: "reverted", first: "removed" })] });
+  is("What you agreed is written: 7 lines.", { work: { was: { promises: true } } });
   is("The agreed list can't be read.", { work: { agreed: { state: "unreadable", why: "it is a link" } } });
   is("6 promises written.", { rows: rows(6), work: { review: owed, ...recorded(0, 0, 6) } });
   is("1 promise written.", { rows: rows(1) });
@@ -38,11 +40,12 @@ test("the sentence: one per row of the copy table, the first that holds", () => 
   is("11 of 12 reviewed. 1 to review again.", { rows: rows(6), mark: mark(), work: { review: progress({ state: "owed", done: 11, again: 1 }) } });
   // Reviewed, marked done or not: the promises alone.
   for (const m of [undefined, mark(), mark("the phone layout")]) {
-    is("Reviewed: all 6 match.", { rows: rows(6, matches), mark: m, work: { review: reviewed(6) } });
-    is("Reviewed: it matches.", { rows: rows(1, matches), mark: m, work: { review: reviewed(1) } });
-    is("Reviewed: 3 match, 2 differ, 1 couldn't be checked.", { rows: rows(6), mark: m, work: { review: reviewed(3, 2, 1) } });
-    is("Reviewed: all 6 match. 2 differences from what you agreed are open.", { rows: rows(6, matches), mark: m, work: { review: reviewed(6), differing: card(d(1), d(2, "found"), d(3, "settled-changed", { put: undefined })) } });
-    is("Reviewed: 5 match, 1 differs. 1 difference from what you agreed is open. 1 changed and reviewed again.", { rows: rows(6), mark: m, work: { review: reviewed(5, 1), differing: card(d(1), d(2, "settled-changed")) } });
+    is("Reviewed: everything matches what you agreed.", { rows: rows(6, matches), mark: m, work: { review: reviewed(6, 0, 0, { all: true }) } });
+    is("Reviewed. 1 couldn't be checked.", { rows: rows(6), mark: m, work: { review: reviewed(5, 0, 1) } });
+    is("Reviewed. The whole journey couldn't be checked.", { rows: rows(6, matches), mark: m, work: { review: reviewed(6, 0, 0, { journey: true }) } });
+    is("Reviewed. Nothing is left open.", { rows: rows(6, matches), mark: m, work: { review: reviewed(6, 0, 0, { settled: true }), differing: card(d(1, "settled-accepted"), d(2, "settled-mistake")) } });
+    is("Reviewed. 2 differences from what you agreed are open.", { rows: rows(6, matches), mark: m, work: { review: reviewed(6), differing: card(d(1), d(2, "found"), d(3, "settled-changed", { put: undefined })) } });
+    is("Reviewed. 1 difference from what you agreed is open. 1 changed and reviewed again.", { rows: rows(6), mark: m, work: { review: reviewed(5, 1), differing: card(d(1), d(2, "settled-changed")) } });
   }
   is("6 promises changed, 4 checked.", { rows: [...rows(4, matches), ...rows(2)], mark: mark() });
   is("6 promises changed, 4 checked.", { rows: [...rows(4, matches), ...rows(2)], mark: mark(), work: { review: owed } });
@@ -52,11 +55,12 @@ test("the sentence: one per row of the copy table, the first that holds", () => 
   is("Landed. The promises are official.", { rows: done, ...LANDED });
   is("Landed. The promises are official. 2 differences from what you agreed are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ review: reviewed(6), differing: open }) });
   is("Landed. The promises are official. 1 difference from what you agreed is still open, and its promise says so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: card(d(1, "left")) }) });
-  // Out-of-date wording isn't from an agreed line; with one beside it that is, both are said as before.
+  // Out-of-date wording is never from what was agreed, so nor are two that one of them is.
   const old = { stale: true } as const, both = card(d(1, "left", old), d(2, "left", old), d(3, "settled-accepted")), mixed = card(d(1, "left", old), d(2, "left"));
-  is("Reviewed: all 6 match. 2 differences are open.", { rows: rows(6, matches), mark: mark(), work: { review: reviewed(6), differing: both } });
+  is("Reviewed. 2 differences are still open.", { rows: rows(6, matches), mark: mark(), work: { review: reviewed(6), differing: both } });
   is("Landed. The promises are official. 2 differences are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: both }) });
-  is("Landed. The promises are official. 2 differences from what you agreed are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: mixed }) });
+  is("Landed. The promises are official. 2 differences are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: mixed }) });
+  is("Reviewed. 2 differences are still open.", { rows: rows(6, matches), work: { review: reviewed(6), differing: mixed } });
   is("2 of 6 promises landed. None of the other 4 are checked.", { rows: [...rows(2, landed), ...rows(4)], ...LANDED });
   is("6 of 6 promises landed. 1 couldn't be read.", { rows: [...done, row({ change: undefined, status: "unavailable" })], ...LANDED });
   // Some promises may not be among the rows: "all" and "official" are never said.
@@ -86,7 +90,7 @@ test("the promises are official only once every changed one here landed, and not
       const list = mix.map(m => row(m)), { sentence } = seen({ rows: list, mark: marked, ctx, work: { source, review } });
       assert.equal(/official/.test(sentence), mix.every(m => m === landed), `${sentence} ${JSON.stringify(mix)}`);
       assert.doesNotMatch(sentence, /\bmet\b|all of it/i);
-      if (/all \d+ match|it matches/.test(sentence)) assert.equal(review?.promises.differs, 0);
+      assert.doesNotMatch(sentence, /everything/, "no review here says so");
     }
 });
 
@@ -117,7 +121,7 @@ test("each step is ticked only for its own fact, with that fact and its time", (
   is("check", undefined, { rows: rows(2) });
   is("check", ["todo", "None on record yet"], { work: { review: owed } });
   is("check", ["todo", "8 of 12 reviewed"], { work: { review: progress() } });
-  is("check", ["done", "3 match, 2 differ, 1 couldn't be checked"], { work: { review: reviewed(3, 2, 1) } });
+  is("check", ["done", "3 promises match the code, 2 differ, 1 couldn't be checked"], { work: { review: reviewed(3, 2, 1) } });
   is("check", ["done", "1 differs"], { work: { review: reviewed(0, 1) } });
   is("check", ["todo", "Can't be read"], { work: { review: progress({ state: "unreadable" }) } });
   is("check", ["done", "Report written"], { work: { review: progress({ state: "older", report: { state: "present", at: "2026-12-30T13:00:00Z" } }) } });
@@ -227,7 +231,7 @@ test("the closed step line names the furthest step on record, never one only owe
   assert.equal(now({ rows: rows(6), work: { review: owed, firstWording: { state: "present" } } }), "Promises written · 6 promises · first wording saved");
   assert.equal(now({ rows: rows(2), work: { review: owed, division: { state: "present" }, ...recorded(1, 1, 2) } }), "Built · 1 of 2 promises met");
   assert.equal(now({ rows: rows(2), work: { review: progress(), ...recorded(2, 2, 2) } }), "End check · 8 of 12 reviewed");
-  assert.equal(now({ rows: rows(2), work: { review: reviewed(1, 1) } }), "End check · 1 matches, 1 differs");
+  assert.equal(now({ rows: rows(2), work: { review: reviewed(1, 1) } }), "End check · 1 promise matches the code, 1 differs");
   assert.equal(now({ mark: mark(), group: { landingUnread: true } }), "Marked done · at 3f2a9c1", "nor a landing that can't be read");
   assert.equal(now({ rows: rows(2, landed), ...LANDED }), "Landed · main at 9c41e07");
 });
@@ -271,7 +275,7 @@ test("an earlier work of the same folder and name keeps its own steps, its Diffe
   const at = (...list: SpecEarlier[]) => earlierViews(work({ earlier: list }), group(rows(2), { mark: { ...mark(), commit: "77aa00b" } }));
   const [whole] = at(earlier());
   assert.equal(drawn(whole!, true), "●A ●P ●V ●B ●E ●M ●D ●F ●L");
-  assert.deepEqual([...whole!.steps, ...whole!.optional].map(s => s.fact), ["4 lines", "3 promises · first wording not kept", "Not kept", undefined, "2 match, 1 differs", "at 3f2a9c1", "main at 9c41e07", "2 answered", "1 changed and reviewed again"]);
+  assert.deepEqual([...whole!.steps, ...whole!.optional].map(s => s.fact), ["4 lines", "3 promises · first wording not kept", "Not kept", undefined, "2 promises match the code, 1 differs", "at 3f2a9c1", "main at 9c41e07", "2 answered", "1 changed and reviewed again"]);
   assert.deepEqual([whole!.now.name, whole!.beside?.name, whole!.differences?.meta], ["Landed", "Fixes", "2 of 2 answered"]);
   // Only accepted, left open, or without any.
   const accepted = at(earlier({ differing: card(d(1, "settled-accepted"), d(2, "settled-accepted"), d(3, "settled-accepted")), steps: { differences: true, first: true } }))[0]!;
@@ -296,7 +300,7 @@ test("sections: their order, their one line, and the one that opens by itself", 
   const report = (key: string) => ({ key, name: key, promises: [] }), team = { division: { state: "present" }, reports: [report("a"), report("b")] } satisfies Partial<SpecWork>, list: [SectionKey, string] = ["agreed", "7 lines · 1 replaced"];
   is([list], "agreed", {});
   is([list, ["promises", "6"], ["check", "None on record yet"]], "promises", { rows: rows(6), work: { review: owed } });
-  is([["differences", "3 · optional"], list, ["promises", "6"], ["team", "2 reports"], ["check", "Reviewed · 4 match, 2 differ"]], "differences", { rows: rows(6), work: { ...team, review: reviewed(4, 2), differing: card(d(1), d(2), d(3)) } });
+  is([["differences", "3 · optional"], list, ["promises", "6"], ["team", "2 reports"], ["check", "Reviewed · 4 promises match the code, 2 differ"]], "differences", { rows: rows(6), work: { ...team, review: reviewed(4, 2), differing: card(d(1), d(2), d(3)) } });
   is([["differences", "1 of 2 answered"], list], "differences", { work: { differing: card(d(1, "waiting"), d(2)) } });
   // Marked done or landed it says how many are open, whatever their answer; with none, how many were answered.
   is([["differences", "2 open"], list, ["promises", "1"]], "differences", { rows: rows(1), mark: mark(), work: { differing: card(d(1), d(2, "accepted"), d(3, "settled-accepted")) } });
@@ -323,7 +327,7 @@ test("the bar: only while a review that has begun isn't finished, before the mar
   const bar = (at: At) => { const s = seen(at).sections.find(x => x.key === "check")!; return [s.bar && `${s.bar.done} of ${s.bar.of} reviewed`, s.meta]; };
   assert.deepEqual(bar({ work: { review: owed } }), [undefined, "None on record yet"]);
   for (const review of [progress(), progress({ state: "owed", again: 2 }), progress({ done: 0 })]) { const [shown, beside] = bar({ work: { review } }); assert.ok(shown && shown === beside, JSON.stringify(review)); }
-  assert.deepEqual(bar({ work: { review: reviewed(2) } }), [undefined, "Reviewed · 2 match"]);
+  assert.deepEqual(bar({ work: { review: reviewed(2) } }), [undefined, "Reviewed · 2 promises match the code"]);
   for (const over of [{ mark: mark() }, LANDED]) assert.deepEqual(bar({ ...over, work: { ...("work" in over ? over.work : {}), review: progress({ again: 1 }) } }), [undefined, "8 of 12 reviewed"]);
   for (const state of ["older", "unreadable"] as const) assert.equal(bar({ work: { review: progress({ state }) } })[0], undefined);
 });
@@ -349,6 +353,7 @@ test("the optional block shows while something put to the user has no answer and
   const lists = [card(d(1), d(2)), card(d(1, "waiting"), d(2)), card(d(1), d(8, "dropped"), d(9, "found")), card(d(1, "still", { round: 2 }), d(2, "settled-accepted")), card(d(1, "settled-accepted")), card(d(1, "found")), closed("done"), closed("dropped")];
   assert.deepEqual(lists.map(c => blocks({ works: [work({ differing: c })] }).map(b => [b.title, b.answered])), [
     [["2 differences from what you agreed", undefined]], [["2 differences from what you agreed", "1 of 2 answered."]], [["1 difference from what you agreed", undefined]], [["2 differences from what you agreed", "1 of 2 answered."]], [], [], [], []]);
+  assert.deepEqual([card(d(1, "asked", { stale: true })), card(d(1), d(2, "asked", { stale: true }))].map(c => blocks({ works: [work({ differing: c })] })[0]!.title), ["1 difference", "2 differences"], "wording that is out of date is from nothing that was agreed");
   for (const c of lists) for (const m of [undefined, mark()]) for (const isLanded of [undefined, PLACE]) {
     const w = work({ differing: c, landed: isLanded }), g = group(rows(1), { works: [w], mark: m });
     assert.ok(!(optionalBlocks(view([g]), specPage([g])).length && workView(w, g.rows, { group: g }).left), JSON.stringify(c));
@@ -380,8 +385,8 @@ test("open and not answered are two counts: whatever is not settled, and what wa
   assert.match(v.sentence, /6 differences from what you agreed are still open/);
   assert.deepEqual([v.sections[0]!.meta, stepIn(v, "differences")!.fact, v.left!.text], ["6 open", "1 left open", "1 not answered. You can still answer it."]);
   // A question from before differences had an identity can be answered and is never open; one found by mistake is neither.
-  const steps = { differences: false, fixes: false, first: false }, old = seen({ mark: mark(), work: { differing: card(d(1, "asked", { older: true }), d(2, "settled-mistake")), review: reviewed(2), steps } });
-  assert.deepEqual([old.sentence, old.sections[0]!.meta, stepIn(old, "differences")!.fact], ["Reviewed: all 2 match.", "0 of 1 answered", "1 not answered"]);
+  const steps = { differences: false, fixes: false, first: false }, old = seen({ mark: mark(), work: { differing: card(d(1, "asked", { older: true }), d(2, "settled-mistake")), review: reviewed(2, 0, 0, { all: true }), steps } });
+  assert.deepEqual([old.sentence, old.sections[0]!.meta, stepIn(old, "differences")!.fact], ["Reviewed.", "0 of 1 answered", "1 not answered"]);
   assert.equal(seen({ work: { differing: card(d(1, "settled-mistake"), d(2, "settled-before")), review: reviewed(2) } }).sections[0]!.meta, "1 fixed before you were asked · 1 found by mistake");
 });
 
@@ -398,6 +403,15 @@ test("a difference's state in words, every row of the table, the answer the card
   assert.equal(differenceState(d(1, "waiting")), "Answered, waiting for your go-ahead", "its words aren't read yet");
 });
 
+test("one that later work settled says that this hasn't landed, whichever way it was settled; what it differs from stands before where it is kept", () => {
+  const says = (state: SpecDifferenceState, rounds?: Parameters<typeof words>[1]) => differenceState(d(1, state, { unlanded: true }), rounds && words("d1", rounds));
+  assert.deepEqual([says("settled-accepted"), says("settled-changed"), says("settled-before"), says("settled-mistake", { rounds: [{ n: 1, reviewed: { at: "x", settled: true, mistaken: true, why: "It is there", reviewer: "Rita" } }] })],
+    ["Accepted, not landed yet", "Changed and reviewed again, not landed yet", "Fixed before you were asked, not landed yet", "Found by mistake: It is there · Rita · not landed yet"]);
+  const place = (over: Partial<SpecDifferenceEntry>) => differencePlace(d(1, "asked", over), id => (id === "§pantry.alerts/d1" ? "One alert an hour" : undefined));
+  assert.deepEqual([place({}), place({ line: "A3" }), place({ line: "A3", id: "§pantry/alerts" }), place({ line: "A3", id: undefined }), place({ id: undefined }), place({ id: undefined, older: true })],
+    ["One alert an hour", "A3 of your agreed list · One alert an hour", "A3 of your agreed list · §pantry/alerts", "A3 of your agreed list", "The whole journey", ""]);
+});
+
 test("every round stays, each with its answer, its fix and the review after it, and the names that can be told", () => {
   const at = (t: string) => t.slice(11, 16), first = { n: 1, answer: { text: "Change it", from: "card" as const }, fixed: { at: "2026-12-30T16:20:00Z", worker: "List builder" }, reviewed: { at: "2026-12-30T16:40:00Z", reviewer: "Reviewer 2", settled: false, found: "It still groups them at night." } };
   assert.deepEqual(roundsOf(words("d1", { rounds: [first, { n: 2 }] }), at), [
@@ -411,14 +425,15 @@ test("every round stays, each with its answer, its fix and the review after it, 
 
 test("the end check opened: a line for the results, each group, the agreed lines that don't match, the links and the journey", () => {
   const review = progress({ again: 2, promises: { matches: 3, differs: 1, unchecked: 1 }, links: { done: 4, of: 9 },
-    groups: [{ n: 1, promises: 7, reviewed: 7, reviewers: [{ name: "Reviewer 1", state: "ended" }] }, { n: 3, promises: 9, reviewed: 2, area: "shop", tooLarge: "it holds the whole checkout", reviewers: [{ name: "Reviewer 2", state: "running" }] },
-      { n: 4, promises: 1, reviewed: 0, area: "shop", reviewers: [] }],
+    groups: [{ n: 1, promises: 7, reviewed: 7, reviewers: [{ name: "Reviewer 1", state: "between" }] }, { n: 3, promises: 9, reviewed: 2, area: "shop", tooLarge: "it holds the whole checkout", reviewers: [{ name: "Reviewer 2", state: "running" }] },
+      { n: 4, promises: 1, reviewed: 0, area: "shop", waits: true, reviewers: [] }, { n: 5, promises: 2, reviewed: 1, area: "shop", waits: true, reviewers: [{ name: "Reviewer 2", state: "running" }, { name: "Reviewer 4", state: "ended" }] }],
     lines: { done: 3, of: 5, open: [{ line: "A3", key: "l3", state: "differs" }, { line: "A5", key: "l5", state: "never" }, { line: "A6", key: "l6", state: "again" }, { line: "A7", key: "l7", state: "unchecked" }] } });
-  assert.deepEqual(checkLines(review).map(l => l.text), ["3 match · 1 differs · 1 couldn't be checked · 2 to review again", "Group 1 · 7 promises · 7 reviewed · Reviewer 1 · ended",
+  assert.deepEqual(checkLines(review).map(l => l.text), ["3 promises match the code · 1 differs · 1 couldn't be checked · 2 to review again", "Group 1 · 7 promises · 7 reviewed · Reviewer 1 · between turns",
     "Group 3 · 9 promises · 2 reviewed · Reviewer 2 · running · Large area, 2 reviewers · Flagged as too large: it holds the whole checkout", "Group 4 · 1 promise · 0 reviewed · waiting for a reviewer · Large area, 2 reviewers",
+    "Group 5 · 2 promises · 1 reviewed · Reviewer 2 · running · Reviewer 4 · ended · waiting for a reviewer · Large area, 2 reviewers",
     "3 of 5 agreed lines reviewed", "A3: Differs", "A5: Not reviewed yet", "A6: To review again", "A7: Couldn't check", "4 of 9 links between groups checked", "The whole journey: Not reviewed yet"]);
   // One reviewer alone: one line and no groups.
-  assert.deepEqual(checkLines({ ...reviewed(2), reviewer: { name: "Reviewer 1", state: "ended" } }).map(l => [l.part, l.text, l.subject]), [["results", "2 match", undefined], ["group", "Reviewer 1 · ended", undefined], ["lines", "5 of 5 agreed lines reviewed", undefined], ["journey", "The whole journey: Matches", "journey"]]);
+  assert.deepEqual(checkLines({ ...reviewed(2), reviewer: { name: "Reviewer 1", state: "ended" } }).map(l => [l.part, l.text, l.subject]), [["results", "2 promises match the code", undefined], ["group", "Reviewer 1 · ended", undefined], ["lines", "5 of 5 agreed lines reviewed", undefined], ["journey", "The whole journey: Matches", "journey"]]);
   assert.equal(checkLines(progress({ journey: { state: "again", key: "journey" } })).at(-1)!.text, "The whole journey: To review again");
   assert.deepEqual([checkLines(owed), checkLines(progress({ state: "unreadable" })), checkLines(progress({ state: "older" }))], [[], [], []], "nothing begun, or nothing to count");
 });
@@ -455,11 +470,11 @@ test("a row's words: who has it, what they recorded with their name, the least f
 });
 
 test("a worktree with several listed drafts keeps each one's rows and reviews apart; without a list nothing is added", () => {
-  const a = row(), b = row({ draft: "other" }), loose = row({ draft: "old" }), works = [work({ review: reviewed(1) }), work({ key: "w2", draft: "other", review: progress() })];
+  const a = row(), b = row({ draft: "other" }), loose = row({ draft: "old" }), works = [work({ review: reviewed(1, 0, 0, { all: true }) }), work({ key: "w2", draft: "other", review: progress() })];
   const g = group([a, b, loose], { works, mark: mark() }), block = specPage([g]).blocks.get("g")!;
   assert.deepEqual(block.listed.map(p => p.rows), [[a], [b]]);
   assert.deepEqual(block.rest, [loose]);
-  assert.deepEqual(works.map(w => workView(w, [], { group: g }).sentence), ["Reviewed: it matches.", "8 of 12 reviewed."]);
+  assert.deepEqual(works.map(w => workView(w, [], { group: g }).sentence), ["Reviewed: everything matches what you agreed.", "8 of 12 reviewed."]);
   assert.deepEqual(specPage([group([a, b, loose], { works: [work()] })]).blocks.get("g")!.listed.map(p => p.rows.length), [3], "one list speaks for the whole block");
   const plain = specPage([group([a], { works: [work({ agreed: { state: "none" } })] })]).blocks.get("g")!;
   assert.deepEqual([plain.listed, plain.unlisted, plain.rest], [[], [], [a]]);

@@ -8,8 +8,8 @@ import { after, test } from 'node:test';
 import type { SessionSpecDetail, SessionSpecView, SpecDraftStatus, SpecPart, SpecWork } from '../shared/session-spec';
 import type { AlignDocument } from '../pi-config/extensions/mode/align.ts';
 import type { AnswerItem, LedgerFact, LineBy } from '../shared/spec-ledger';
-import { rowWords } from '../src/lib/session-spec';
-import { newerWork } from '../src/lib/spec-work';
+import { needLine, needReporter, needTitle, rowWords } from '../src/lib/session-spec';
+import { differencePlace, newerWork, signOffWords } from '../src/lib/spec-work';
 import { liveSessionSpec, readSessionSpec } from './session-spec';
 import { ReviewedCode } from './session-spec-code';
 import { completeMark, prepareMark, saveSnapshot, undoMark } from './spec-work';
@@ -89,7 +89,7 @@ test('a review from its start to its end: owed, how far it is, and each promise 
   await it.ann.reviews('A2', { result: 'unchecked', why: 'No server here' });
   await it.ann.all();
   const done = await it.work(), { review } = done;
-  assert.deepEqual([review?.state, review?.done, review?.promises, review?.lines.open.map(l => [l.line, l.state]), review?.journey.state, done.was?.check], ['done', 5, { matches: 1, differs: 1, unchecked: 0 }, [['A2', 'unchecked']], 'matches', true]);
+  assert.deepEqual([review?.state, review?.done, review?.promises, review?.lines.open.map(l => [l.line, l.state]), review?.journey.state, done.was?.check], ['done', 5, { matches: 1, differs: 1, unchecked: 0, lines: 1 }, [['A2', 'unchecked']], 'matches', true]);
   const line = await it.part('review', review!.lines.open[0]!.key);
   assert.ok(line.read === 'ok' && line.part === 'review');
   assert.deepEqual(line.reviews.map(r => [r.verdict, r.why, r.reviewer, r.as]), [['unchecked', 'No server here', 'Ann', 'reviewer']]);
@@ -442,7 +442,7 @@ test('a follow-up that reuses the name: the first work keeps its own two steps a
   for (const there of [true, false]) {
     const now = await it.work(), [old] = now.earlier!;
     assert.deepEqual([now.steps, now.differing, now.landed, now.source], [undefined, undefined, undefined, there ? 'files' : 'kept'], 'the follow-up\u2019s own');
-    assert.deepEqual([old!.steps, old!.differing!.list.map(d => d.state), old!.landed?.commit, old!.was.check, old!.mark?.commit, old!.review?.promises], [before.steps, ['settled-changed'], 'aaaaaaa', true, 'aaaaaaa', { matches: 2, differs: 0, unchecked: 0 }]);
+    assert.deepEqual([old!.steps, old!.differing!.list.map(d => d.state), old!.landed?.commit, old!.was.check, old!.mark?.commit, old!.review?.promises], [before.steps, ['settled-changed'], 'aaaaaaa', true, 'aaaaaaa', { matches: 2, differs: 0, unchecked: 0, settled: true }]);
     const part = await readSessionSpec(it.path, it.deps(), { part: 'differing', work: old!.key });
     assert.ok(part.read === 'ok' && part.part === 'differing');
     assert.deepEqual([part.differences[0]!.topic, part.differences[0]!.rounds.map(r => [r.answer?.text, r.fixed?.worker, r.reviewed?.settled])], ['Topic 1', [['With numbers', 'Ben', true]]]);
@@ -498,7 +498,7 @@ test('a draft.json gone, emptied, cut short or unreadable: the block says so and
     try {
       assert.deepEqual(await own(), NOTHING, what);
       const [old, ...more] = (await it.work()).earlier!;
-      assert.deepEqual([more, old!.review?.state, old!.review?.promises, old!.was.check, old!.mark?.commit, old!.made], [[], 'done', { matches: 2, differs: 0, unchecked: 0 }, true, before.was && 'aaaaaaa', before.made], what);
+      assert.deepEqual([more, old!.review?.state, old!.review?.promises, old!.was.check, old!.mark?.commit, old!.made], [[], 'done', { matches: 2, differs: 0, unchecked: 0, all: true }, true, before.was && 'aaaaaaa', before.made], what);
     } finally { rmSync(file, { force: true }); writeFileSync(file, had); }
     assert.deepEqual(await it.work(), before, `${what}, and put back`);
   }
@@ -534,11 +534,44 @@ test('a difference no promise covers is kept on its area\u2019s heading: listed 
   await it.ann.reviews(pid('page.tax'));
   await it.ann.reviews('A1', { result: 'differs', found: [differs()] });
   await it.ann.all();
-  const says = async () => { const v = await it.view(), w = v.groups[0]!.works![0]!; return { list: w.differing!.list.map(d => [d.id, d.line, d.row, d.state]), needs: v.needs.map(n => [n.kind, n.id, n.row]), rows: v.groups[0]!.rows.map(r => r.drafts[0]!.open) }; };
+  const says = async () => { const v = await it.view(), w = v.groups[0]!.works![0]!; return { list: w.differing!.list.map(d => [d.id, d.line, d.row, d.state]), needs: v.needs.map(n => [n.kind, n.id, n.row, needLine(n)]), rows: v.groups[0]!.rows.map(r => r.drafts[0]!.open) }; };
   const area = pid('page');
   assert.deepEqual(await says(), { list: [[area, 'A1', undefined, 'found']], needs: [], rows: [undefined, undefined] });
   it.marks(1);
-  assert.deepEqual((await says()).needs, [['disagreement', area, undefined]]);
+  assert.deepEqual((await says()).needs, [['disagreement', area, undefined, 'What was built differs from A1 of your agreed list.']]);
+});
+test('one whose area has no heading yet goes by the agreed line it differs from, or as the journey\u2019s, and by no promise', async () => {
+  const it = await begun();
+  for (const p of [TOTAL, TAX]) await it.ann.reviews(p);
+  await it.ann.reviews('A1', { result: 'differs', found: [differs()] });
+  await it.ann.reviews('A2');
+  await it.ann.call({ op: 'take' });
+  await it.ann.reviews('journey', { result: 'differs', found: [differs()] });
+  it.marks(1);
+  const v = await it.view(), w = v.groups[0]!.works![0]!;
+  assert.deepEqual(w.differing!.list.map(d => [d.id, d.line, differencePlace(d, () => undefined)]), [[undefined, 'A1', 'A1 of your agreed list'], [undefined, undefined, 'The whole journey']]);
+  assert.deepEqual(v.needs.map(n => [n.id, n.row, needTitle(n), needLine(n)]), [[undefined, undefined, 'A1 of your agreed list', 'What was built differs from it.'], [undefined, undefined, 'The whole journey', 'It differs from what you agreed.']]);
+  assert.deepEqual([await it.words(), await it.words(TAX)], ['Matches', 'Matches']);
+  assert.equal(new Set(v.needs.map(n => n.key)).size, 2);
+});
+test('two chats on one work: an item for what the other\u2019s reviewer, or the other chat itself, found says who reported it, and the other chat is never this one', async () => {
+  const id = '01a2b3c4-bbbb-7bbb-8ccc-000000000077', seen = async (who: object) => {
+    const it = await begun();
+    it.on.endReview = false;
+    const far = new Hands({ kind: 'worker', session: 'far', chat: id, name: 'Cleo', worker: 'ag_9', roots: [it.s.root], ...who }, review);
+    await far.report(await far.begin(TOTAL, { draft: it.s.draft }), { result: 'differs', found: [differs({ kind: 'stale' })] });
+    const { needs } = await it.view();
+    return [needs.map(n => [needReporter(n), n.jump]), (await it.opened()).reviews!.map(r => signOffWords(r).who)];
+  };
+  assert.deepEqual(await seen({}), [[['Cleo', undefined]], ['Cleo \u00b7 Another worker']]);
+  assert.deepEqual(await seen({ kind: 'chat', session: id, name: 'Chat', worker: undefined }), [[['another chat', undefined]], ['Another chat']]);
+  assert.deepEqual((await seen({ name: 'Worker 2' }))[0], [['another chat', undefined]], 'the number it has there says nothing here');
+});
+test('a stopped worker whose question reached the chat in the team\u2019s own message has no button, whichever message came after it', async () => {
+  const it = await begun();
+  await result(it, [{ said: 'stopped', line: 'A1', question: 'Which paper?' }]);
+  it.entries.push({ type: 'custom_message', customType: 'team-question', display: true, timestamp: '2099-01-01T00:00:00Z', content: '[Team question from Ben (ag_2), team_01 \u2014 prices]\nMay I start the next part?' });
+  assert.deepEqual((await it.view()).needs.map(n => [n.kind, n.name, n.text, n.jump]), [['stopped', 'Ben', 'Which paper?', undefined]]);
 });
 test('a difference the promise lists and nothing here has a record of: open, its details not on this computer, and it asks nothing', async () => {
   const it = await begun(), find = 'find_00000000-0000-4000-8000-000000000001';

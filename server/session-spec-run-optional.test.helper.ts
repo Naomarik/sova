@@ -77,7 +77,7 @@ export async function noDifferences(t: Target): Promise<Left> {
   await tess.ends();
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(["light"]), work.done(), says("Fixed back to what you agreed: the light. All met.")]);
   const all: Partial<Now> = { block: null, left: null, entries: { "#1": "Fixed before you were asked" } };
-  await work.shows(tab, "nothing differs", { ...all, dots: `${START} M● L○`, sentence: "Reviewed: it matches.", chip: "Ready to land", closed: "Marked done · at #", rows: { light: "Matches" } });
+  await work.shows(tab, "nothing differs", { ...all, dots: `${START} M● L○`, sentence: "Reviewed. Nothing is left open.", chip: "Ready to land", closed: "Marked done · at #", rows: { light: "Matches" } });
   await work.lands(tab);
   const landed = { ...all, dots: `${START} M● L●`, closed: "Landed · master at #", rows: { light: "Landed" } };
   await work.shows(tab, "nothing differs, landed", { ...landed, sentence: LANDED, chip: "Landed" });
@@ -198,8 +198,8 @@ export async function changedElsewhere(t: Target): Promise<Left> {
   await tess.ends();
   await next.chat.say("Mark it.", [rv({ op: "write_open" }), ...next.notes(["winch"]), next.done(), says("The winch is right, and marked done.")]);
   const done: Partial<Now> = { dots: `${START} M● L● (D● F●)`, left: null, entries: { "The winch": RIGHT }, rows: { winch: "Landed" }, sentence: `${LANDED}${KEPT_WITH}${ONCE}` };
-  await work.shows(tab, "reviewed again there", done);
-  await next.shows(tab, "the follow-up, marked done", { entries: {}, chip: "Ready to land", dots: `${START} M● L○`, sentence: "Reviewed: it matches." });
+  await work.shows(tab, "reviewed again there, and not landed", { ...done, entries: { "The winch": `${RIGHT}, not landed yet` } });
+  await next.shows(tab, "the follow-up, marked done", { entries: {}, chip: "Ready to land", dots: `${START} M● L○`, sentence: "Reviewed: everything matches what you agreed." });
   await next.lands(tab);
   const over: Partial<Now> = { entries: {}, dots: `${START} M● L●`, rows: { winch: "Landed" } };
   await next.shows(tab, "the follow-up, landed", { ...over, chip: "Landed", sentence: LANDED });

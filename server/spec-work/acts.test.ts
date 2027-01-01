@@ -20,7 +20,7 @@ function shop(names: string[], o: ConstructorParameters<typeof Shop>[1] = {}) {
   shops.push(s);
   talk = [user("aaaa1111")];
   const people: Record<string, LedgerCaller> = { ann: s.worker(`${id}-ann`, { name: "Ann", worker: "ag_1" }), ben: s.worker(`${id}-ben`, { name: "Ben", worker: "ag_2" }) };
-  setSessions({ working: () => false, gone: () => false, workerOf: (chat, who) => { const p = Object.values(people).find((x) => x.worker === who || x.name === who); return p && chat === id ? { session: p.session, worker: p.worker!, name: p.name } : { refused: `${who} is no worker of this chat: give its ag_NN.` }; } });
+  setSessions({ working: () => false, ended: () => false, gone: () => false, workerOf: (chat, who) => { const p = Object.values(people).find((x) => x.worker === who || x.name === who); return p && chat === id ? { session: p.session, worker: p.worker!, name: p.name } : { refused: `${who} is no worker of this chat: give its ag_NN.` }; } });
   const now = async () => (await standing({ root: s.root, draft: s.draft }, { needed: true })) as Standing;
   return {
     s, now, id, chat: as(s.chat(id)), ann: as(people.ann!), ben: as(people.ben!), as, reviewer: as(s.seat(`${id}-r`)),

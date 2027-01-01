@@ -1,6 +1,7 @@
 // The done mark and what landed, as the record keeps them. A mark is written in two steps, so that a stop between the
 // record and the mark's own store is finished or undone at the next start; only a complete one counts.
 import { randomUUID } from "node:crypto";
+import type { HEntry } from "../../shared/harness";
 import type { LandedLine, LedgerCaller, LedgerUnread, MarkCounts, MarkLine, Standing, WorkId } from "../../shared/spec-ledger";
 import { approvedAt, readOpenLists } from "../spec-open-lists";
 import { nameOf, some } from "./answers";
@@ -24,30 +25,36 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
   if (!o.drafts.length) return { refused: "No draft here needs a review." };
   try {
     return await Desk.all(o.by, o.drafts.map((draft) => ({ root: o.root, draft })), async (desks) => {
-      const at: { d: Desk; s: Standing }[] = [], missing: MarkMissing[] = [];
+      const at: { d: Desk; plan: number; counts: MarkCounts }[] = [], missing: MarkMissing[] = [];
       for (const d of desks) {
         const s = await standingOf(ledgerOf(d), { ...d.now, needed: true }), lacks = [...s.missing];
         if (!lacks.length) lacks.push(...await listsLeft(d));
         if (lacks.length) missing.push({ draft: d.place.draft, missing: lacks });
-        at.push({ d, s });
+        const { done: _, of: _o, again: _a, ...counts } = s.counts;
+        at.push({ d, plan: s.plan?.seq ?? 0, counts });
       }
       if (missing.length) {
         const all = missing.flatMap((m) => m.missing.map((x) => `${missing.length > 1 || desks.length > 1 ? `${m.draft}, ` : ""}${x.subject ? `${nameOf(x.subject)}: ` : ""}${x.why}`));
         return { refused: `The review isn't complete: ${some(all)}.`, missing };
       }
       const id = randomUUID(), works = desks.map((d) => d.place.work), line = { kind: "mark" as const, id, root: o.root, branch: o.branch, commit: o.commit, works };
-      const sum = (k: keyof MarkCounts) => at.reduce((n, { s }) => n + s.counts[k], 0);
-      for (const { d, s } of at) {
-        const { matches, differs, unchecked, open } = s.counts, pins = d.held.promises.flatMap((p) => (p.pin ? [[p.id, p.pin] as const] : []));
-        d.add({ ...line, step: "prepared", plan: s.plan!.seq, pins: Object.fromEntries(pins), revs: Object.fromEntries(d.held.promises.map((p) => [p.id, p.rev])), counts: { matches, differs, unchecked, open } });
+      for (const { d, plan, counts } of at) {
+        const pins = d.held.promises.flatMap((p) => (p.pin ? [[p.id, p.pin] as const] : []));
+        d.add({ ...line, step: "prepared", plan, pins: Object.fromEntries(pins), revs: Object.fromEntries(d.held.promises.map((p) => [p.id, p.rev])), counts });
       }
-      return { id, covers: desks.map((d) => ({ draft: d.place.draft, work: d.place.work })), counts: { matches: sum("matches"), differs: sum("differs"), unchecked: sum("unchecked"), open: sum("open") } };
+      return { id, covers: desks.map((d) => ({ draft: d.place.draft, work: d.place.work })), counts: together(at.map((x) => x.counts)) };
     });
   } catch (e) {
     if (e instanceof Refused) return { refused: e.message };
     if (e instanceof LedgerBroken) return { refused: `Sova can't use the record of this work's review: ${unusable(e.unread)}.` };
     throw e;
   }
+}
+/** The counts of every draft one mark covers. */
+function together(all: readonly MarkCounts[]): MarkCounts {
+  const sum = (k: "matches" | "differs" | "unchecked" | "open" | "choices" | "lines") => all.reduce((n, c) => n + (c[k] ?? 0), 0), some = (k: "settled" | "stale" | "journey") => (all.some((c) => c[k]) ? { [k]: true as const } : {});
+  return { matches: sum("matches"), differs: sum("differs"), unchecked: sum("unchecked"), open: sum("open"), ...(all.every((c) => c.all) ? { all: true as const } : {}), ...some("settled"), ...some("stale"), ...some("journey"),
+    ...(sum("choices") ? { choices: sum("choices") } : {}), ...(sum("lines") ? { lines: sum("lines") } : {}) };
 }
 /** The promises whose list of open differences isn't what it should be. The mark writes none itself. */
 async function listsLeft(d: Desk): Promise<Standing["missing"]> {
@@ -120,15 +127,22 @@ export async function recordLanded(work: WorkId, landed: Omit<LandedLine, "kind"
   });
 }
 
-/** Ties a chat's mark, and the questions its reply put to the user, to that reply once it is there. */
-export async function linkReplies(session: string, entry: string): Promise<void> {
+/** The reply that ended the turn a call was made in. None when that turn was cut short, or ended with no words. */
+function replyTo(branch: readonly HEntry[], call: string): string | undefined {
+  const from = branch.findIndex((h) => h.kind === "assistant" && h.blocks.some((b) => b.type === "toolCall" && b.id === call));
+  const end = from < 0 ? undefined : branch.slice(from).find((h) => h.kind === "user" || (h.kind === "assistant" && !h.blocks.some((b) => b.type === "toolCall")));
+  return end?.kind === "assistant" && end.stop !== "aborted" && end.stop !== "error" && end.blocks.some((b) => b.type === "text" && b.text.trim()) ? end.id ?? undefined : undefined;
+}
+/** Ties a chat's mark, and the questions its reply put to the user, to the reply of that very turn, once it is there. */
+export async function linkReplies(session: string, branch: readonly HEntry[]): Promise<void> {
   for (const e of [...(await store.index()).values()].filter((x) => x.chats.get(session) === "chat" && !x.unread)) await store.locked([e.work], () => {
     const got = store.read(e.work);
     if (!got || isUnread(got)) return;
     const f = fold(got.lines);
     for (const l of got.lines) {
       const waits = l.by.session === session && !f.replies.has(l.seq) && ((l.kind === "mark" && l.step === "complete") || (l.kind === "answer" && l.items.some((i) => i.step === "asked" && i.source.from === "reply")));
-      if (waits) store.append(e.work, { kind: "reply", of: l.seq, session, entry }, SERVER, { draft: got.header.draft });
+      const entry = waits && l.by.call ? replyTo(branch, l.by.call) : undefined;
+      if (entry) store.append(e.work, { kind: "reply", of: l.seq, session, entry }, SERVER, { draft: got.header.draft });
     }
   });
 }

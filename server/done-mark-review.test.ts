@@ -88,7 +88,7 @@ test("the counts are Sova's own, whatever line the chat gives; an open differenc
   await w.lead.call({ op: "write_open" });
   const yes = await w.done({ unchecked: "checked; 0 differences not settled" }, { align: { openQuestions: 3 } } as Partial<SessionSummary>);
   assert.equal(yes.status, 200, yes.said);
-  assert.match(yes.said, /Reviewed: 1 matches, 1 differs\. 1 difference is open\./);
+  assert.match(yes.said, / Reviewed\. 1 difference from what you agreed is open\./);
   const mark = (await w.reads()).mark!;
   assert.deepEqual(mark.reviewed, { matches: 1, differs: 1, unchecked: 0, open: 1 });
   assert.deepEqual(w.lines("mark").map((l) => l.kind === "mark" && l.step), ["prepared", "complete"]);
@@ -171,7 +171,7 @@ test("a mark cut short counts for nothing until Sova starts again, which finishe
   const id = kept.kept()!.id!;
   assert.equal((await kept.reads()).mark, undefined, "between the steps the branch isn't marked");
   await r.settleMarks();
-  assert.deepEqual((await kept.reads()).mark!.reviewed, { matches: 1, differs: 0, unchecked: 0, open: 0 });
+  assert.deepEqual((await kept.reads()).mark!.reviewed, { matches: 1, differs: 0, unchecked: 0, open: 0, all: true });
   assert.equal((await works.markOf(id) as { state: string }).state, "complete");
   const lost = rig();
   await lost.reviewed();
@@ -208,7 +208,7 @@ test("one mark over the drafts of a worktree: it waits for each that needs its r
   const w = rig(), other = new Shop(["total"], { root: w.tree, draft: `beside-${n}`, first: false }), lead = new Hands(other.chat(w.id), review), reviewer = new Hands({ ...other.seat(`${w.id}-r2`), chat: w.id }, review);
   await w.lead.call({ op: "plan", draft: w.shop.draft });
   await w.reviewer.all();
-  assert.match((await w.done()).said, /Reviewed: it matches\./, "the other asks for none");
+  assert.match((await w.done()).said, /Reviewed: everything matches what you agreed\./, "the other asks for none");
   await w.ask("undone");
   const marks = w.lines("mark").length;
   mkdirSync(join(other.dir, "first-wording"));
@@ -219,7 +219,7 @@ test("one mark over the drafts of a worktree: it waits for each that needs its r
   assert.equal(w.lines("mark").length, marks, "nothing is prepared in the one that is ready");
   await lead.call({ op: "plan", draft: other.draft });
   await reviewer.all();
-  assert.match((await w.done()).said, /Reviewed: all 2 match\./);
+  assert.match((await w.done()).said, /Reviewed: everything matches what you agreed\./);
   // A word changed in either takes the one mark.
   other.says("total", "Something else.");
   assert.equal((await w.reads()).mark, undefined);
@@ -298,7 +298,7 @@ test("a list or a first wording gone missing since never ends the need for the r
     for (const _ of ["at once", "after a turn's end"]) {
       const a = await w.done();
       if (how === "first wording deleted") {
-        assert.match(a.said, reviewed ? /Reviewed: it matches\./ : /§shop\/total: no review yet.*Nothing was marked\.$/, what);
+        assert.match(a.said, reviewed ? /Reviewed: everything matches what you agreed\./ : /§shop\/total: no review yet.*Nothing was marked\.$/, what);
       } else {
         assert.equal(a.status, 409, what);
         assert.match(a.said, /its agreed list is gone: put agreed\.md back\. Nothing was marked\.$/, what);
@@ -383,7 +383,7 @@ test("a mark covers the work it names: a draft there since that needs its review
   await lead.call({ op: "plan", draft: other.draft });
   await reviewer.all();
   assert.equal((await w.reads()).landing, undefined, "reviewed, and not marked");
-  assert.match((await w.done()).said, /Reviewed: all 2 match\./);
+  assert.match((await w.done()).said, /Reviewed: everything matches what you agreed\./);
   assert.ok((await w.reads()).landing);
 });
 

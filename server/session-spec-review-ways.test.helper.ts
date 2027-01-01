@@ -62,7 +62,7 @@ export async function takenOver(t: Target) {
   assert.equal(one.of("review").length - had, 2, "more was reviewed again than what is new");
   // What another chat does is on the page once it is read again.
   await tabs[0].refresh();
-  for (const [i, w] of ([one, two] as const).entries()) await w.shows(tabs[i]!, `reviewed by the second chat's reviewer, chat ${i + 1}`, { sentence: "Reviewed: all 2 match. 2 differences from what you agreed are open.", rows: want.rows });
+  for (const [i, w] of ([one, two] as const).entries()) await w.shows(tabs[i]!, `reviewed by the second chat's reviewer, chat ${i + 1}`, { sentence: "Reviewed. 2 differences from what you agreed are open.", rows: want.rows });
   // The first chat's card still takes its answers, and the second says it at once.
   await one.chat.say("al_1: 1a. Go ahead with that.", [one.align(one.decide("q1", "accept"), { op: "status", to: "implementing" }), () => one.recorded("q1"), says("It stays.")]);
   await tabs[1].refresh();
@@ -87,7 +87,7 @@ export async function rewound(t: Target) {
   const back = await work.chat.say("Wait.", [says("I wait.")]), [sound, swell] = (await work.allDiffer()) as [string, string];
   await work.recorded_("Ann", [{ id: "sound", result: "met" }]);
   await work.chat.say("Show me.", [work.asks([{ topic: "The sound", promise: "sound", finding: sound }, { topic: "The swell", promise: "swell", finding: swell }]), rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("2 differ. They are on the card.")]);
-  const tab = await Tab.open(t, work.chat.path), ROWS = { sound: "Matches · 1 difference open", swell: "Matches · 1 difference open" }, SENTENCE = "Reviewed: all 2 match. 2 differences from what you agreed are open.";
+  const tab = await Tab.open(t, work.chat.path), ROWS = { sound: "Matches · 1 difference open", swell: "Matches · 1 difference open" }, SENTENCE = "Reviewed. 2 differences from what you agreed are open.";
   await work.shows(tab, "before", { dots: `${START} M● L○ (D○ F○)`, rows: ROWS, entries: { "The sound": NOT, "The swell": NOT }, sentence: SENTENCE });
   const record = readFileSync(work.recordFile, "utf8");
   await act(work, { type: "rewind", entryId: back });
@@ -114,7 +114,7 @@ export async function rewound(t: Target) {
 export async function brokenRecord(t: Target, restart: () => Promise<void>) {
   const work = await begin(t, "broken-record", ["fare", "gear"]), [fare, gear] = (await work.allDiffer()) as [string, string];
   await work.chat.say("Show me.", [work.asks([{ topic: "The fare", promise: "fare", finding: fare }, { topic: "The gear", promise: "gear", finding: gear }]), rv({ op: "write_open" }), ...work.notes(work.names), says("2 differ. They are on the card.")]);
-  const tab = await Tab.open(t, work.chat.path), whole = { dots: `${START} M○ L○ (D○ F○)`, entries: { "The fare": NOT, "The gear": NOT }, sentence: "Reviewed: all 2 match. 2 differences from what you agreed are open." };
+  const tab = await Tab.open(t, work.chat.path), whole = { dots: `${START} M○ L○ (D○ F○)`, entries: { "The fare": NOT, "The gear": NOT }, sentence: "Reviewed. 2 differences from what you agreed are open." };
   await work.shows(tab, "whole", whole);
   // Its last line cut short, as a stop in the middle of a write leaves it: only that is lost.
   appendFileSync(work.recordFile, '{"seq":9999,"kind":"revi');
@@ -148,7 +148,7 @@ export async function brokenRecord(t: Target, restart: () => Promise<void>) {
   await torn.close();
   const again = await Tab.open(t, work.chat.path);
   await work.chat.say("Once more: 1a.", [work.align({ op: "edit_doc", summary: "Matches 0 of 2 agreed promises. One is answered." }), () => work.recorded("q1"), says("It is on its promise.")]);
-  await work.shows(again, "put right", { entries: { "The fare": "Accepted. On the promise's record.", "The gear": NOT }, sentence: "Reviewed: all 2 match. 1 difference from what you agreed is open." });
+  await work.shows(again, "put right", { entries: { "The fare": "Accepted. On the promise's record.", "The gear": NOT }, sentence: "Reviewed. 1 difference from what you agreed is open." });
   await again.close();
 }
 
@@ -186,7 +186,7 @@ export async function stopsAndForgets(t: Target) {
   await work.rest(rita, ["chart", "stove", "A1", "A2", "journey"]);
   await rita.ends();
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("Marked done.")]);
-  await work.shows(tab, "marked with a question open", { dots: `${START} M● L○`, needs: [both[1]!], sentence: "Reviewed: all 2 match." });
+  await work.shows(tab, "marked with a question open", { dots: `${START} M● L○`, needs: [both[1]!], sentence: "Reviewed: everything matches what you agreed." });
   await work.lands(tab);
   await work.shows(tab, "landed with a question open", { dots: `${START} M● L●`, needs: [both[1]!], sentence: OFFICIAL });
   const second = work.of("result").filter((r) => r.items.some((i) => i.said === "stopped")).map((r) => `${r.seq}.0`)[1]!;
@@ -216,6 +216,6 @@ export async function reloaded(t: Target, restart: () => Promise<void>) {
   await work.rest(sam, ["radio", "journey"]);
   await sam.ends();
   assert.equal(work.of("review").length - had, 5, "something was reviewed twice, or not at all");
-  await work.shows(later, "the next one did the rest", { bar: null, sentence: "Reviewed: all 3 match." });
+  await work.shows(later, "the next one did the rest", { bar: null, sentence: "Reviewed: everything matches what you agreed." });
   await later.close();
 }

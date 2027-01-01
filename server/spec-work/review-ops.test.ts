@@ -11,9 +11,9 @@ import { store } from "./works";
 import { review } from "./tool";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
 
-const shops: Shop[] = [], running = new Set<string>();
+const shops: Shop[] = [], running = new Set<string>(), over = new Set<string>();
 after(() => { for (const s of shops) s.drop(); dropScratchAgentDir(); });
-setSessions({ working: (s) => running.has(s), gone: () => false, workerOf: () => ({ refused: "nobody" }) });
+setSessions({ working: (s) => running.has(s), ended: (s) => over.has(s), gone: () => false, workerOf: () => ({ refused: "nobody" }) });
 let n = 0;
 function shop(names: string[], o: ConstructorParameters<typeof Shop>[1] = {}) {
   const s = new Shop(names, { draft: `prices-${++n}`, ...o }), as = (c: LedgerCaller) => new Hands(c, review), id = `c${n}`;
@@ -181,7 +181,13 @@ test("a reviewer that ends: what it reported stays, the rest goes to the next, a
   await refused(w.alone.report(v), /taken back from you/);
   assert.equal(await w.state(TOTAL), "matches");
   assert.deepEqual([await worksOf(w.alone.who.session, []), await worksOf(w.chat.who.session, []), await worksOf("a-stranger", [])].map((x) => x.map((r) => r.wrote)), [["worker"], ["chat"], []]);
-  assert.deepEqual((await w.now()).groups[0]!.reviewers.map((r) => [r.name, r.holds]), [[w.alone.who.name, false], ["r2", true]]);
+  const line = async () => { const g = (await w.now()).groups[0]!; return [g.reviewers.map((r) => [r.name, r.holds, r.working, r.ended]), g.waits]; };
+  assert.deepEqual(await line(), [[[w.alone.who.name, false, false, false], ["r2", true, false, false]], undefined], "between two turns it still has its part");
+  over.add(next.who.session);
+  assert.deepEqual(await line(), [[[w.alone.who.name, false, false, false], ["r2", true, false, true]], true], "one that is over has nothing any more: it waits for a reviewer");
+  over.clear();
+  await next.all();
+  assert.equal((await w.now()).groups[0]!.waits, undefined, "nothing is left to review");
 });
 
 test("work is taken back when the chat asks, by name or number, and when a successor starts", async () => {

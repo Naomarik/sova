@@ -6,7 +6,7 @@ import { Reviewed, rv } from "./session-spec-review-work.test.helper";
 import { call, LiveChat, says, Tab, type Target, text, until } from "./session-spec-run.test.helper";
 
 const LOST = "This draft's own file is missing or can't be read, so its review can't be shown. Put draft.json back.";
-const START = "A● P● B● C●", MATCHES = "Reviewed: it matches.";
+const START = "A● P● B● C●", MATCHES = "Reviewed: everything matches what you agreed.";
 /** One promise, built and reviewed: it matches. */
 async function whole(t: Target, name: string, promise: string) {
   const work = new Reviewed(await LiveChat.start(t, t.project, ["spec", "align"]), name, [promise]);
@@ -64,7 +64,7 @@ export async function filesGone(t: Target) {
     await work.refusedMark(refused);
     await tab.refresh();
     if (file === list) {
-      await work.shows(tab, what, { ...open, check: "Reviewed · 1 matches", bar: null, chip: "Not marked done" });
+      await work.shows(tab, what, { ...open, check: "Reviewed · 1 promise matches the code", bar: null, chip: "Not marked done" });
       assert.match(await text(tab.section("agreed")), /Kept with this chat/, "nothing says that this is the kept list");
     } else {
       await work.shows(tab, what, { dots: "", sentence: LOST, rows: { depth: "Draft unavailable" }, chip: "Not marked done", bar: null, check: null });

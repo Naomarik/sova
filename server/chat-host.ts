@@ -359,6 +359,8 @@ export class ChatHostRouter {
         const m = this.handleOf(id)?.mirror;
         return !!m && !m.closed && (m.running || m.starting || m.compacting);
       },
+      // One nobody has a record of is over: a kept record goes with its chat.
+      ended: (id) => (this.workers.record(id)?.state ?? "ended") === "ended",
       // Only a chat seen to be gone: a listing that finds nothing at all says nothing about one chat.
       gone: async (id) => isArchived(id) || ((await sessionPathOfId(id)) === undefined && (await listSessionFiles()).length > 0),
       workerOf: (chat, who) => workerNamed(chat, who, this.workers.recordsOf(chat), (id) => callers.workerName(chat, id)),
@@ -372,10 +374,9 @@ export class ChatHostRouter {
         .then(async (c) => {
           if ("refused" in c) return;
           const { ctx } = await fileSnapshot(e.chatId, { sessionId: "" }), branch = ctx.branch();
-          const reply = branch.slice(branch.map((h) => h.kind).lastIndexOf("user") + 1).filter((h) => h.kind === "assistant" && h.blocks.some((b) => b.type === "text" && b.text.trim())).at(-1);
           // What the chat's own record says it changed: a draft whose list names other chats only is kept for it too.
           await saveSnapshot(c, "turn-end", readSpecHistory(ctx.state()).map(({ root, draft, at }) => ({ root, draft, at }))).catch(failed("its drafts were not saved"));
-          if (reply?.id) await linkReplies(c.session, reply.id);
+          await linkReplies(c.session, branch);
         })
         .catch(failed("its reply was not tied to what it marked or asked"));
     });

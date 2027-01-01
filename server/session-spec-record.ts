@@ -24,6 +24,8 @@ export interface ChatSide {
   finish(by: LineBy, from: string): SpecJump | undefined;
   /** A message by its id. */
   message(at: { session: string; entry: string }): SpecJump | undefined;
+  /** Who reported it, where this chat has no place to show it: none when it was this chat, or nobody can tell. */
+  reporter(by: LineBy): string | undefined;
   /** The name to show for a worker an old card names; none where it isn't one linked worker's. */
   worker(name: string): string | undefined;
 }
@@ -85,11 +87,11 @@ function roundText(r: RoundStanding, q: AlignQuestion | undefined): SpecDifferen
 /** One recorded difference, whole. */
 export function placed(f: FindingStanding, side: ChatSide, landed: boolean): Placed {
   const card = last(side.cards, c => questionsOf(c).some(q => q.finding === f.id)), q = card && questionsOf(card).find(x => x.finding === f.id);
-  const key = keyOf(side.key, f), id = f.home, row = id && side.row(id), worker = who(f.rounds.at(-1)), jump = placeOf(f, card, side);
+  const key = keyOf(side.key, f), id = f.noHeading ? undefined : f.home, row = id && side.row(id), worker = who(f.rounds.at(-1)), jump = placeOf(f, card, side);
   const dropped = f.dropped || f.state === 'dropped' ? last(f.rounds, r => r.dropped)?.dropped?.why ?? '' : undefined;
   return {
     entry: { key, ...(q ? { q: q.id } : {}), ...(id ? { id } : {}), ...(f.line ? { line: f.line } : {}), ...(row ? { row } : {}), state: stateNow(f, landed), round: f.round,
-      ...(wasPut(f) ? { put: true as const } : {}), ...(f.kind === 'stale' ? { stale: true as const } : {}), ...(worker ? { worker } : {}) },
+      ...(wasPut(f) ? { put: true as const } : {}), ...(f.kind === 'stale' ? { stale: true as const } : {}), ...(f.unlanded ? { unlanded: true as const } : {}), ...(worker ? { worker } : {}) },
     text: { key, ...(q ? questionOf(q) : {}), ...(f.kind === 'choice' ? { choice: true as const } : {}), agreed: f.agreed, built: f.built, why: f.why, ...(f.cost ? { cost: f.cost } : {}),
       ...(dropped === undefined ? {} : { dropped }), ...(jump ? { jump } : {}), rounds: f.rounds.map(r => roundText(r, q)) },
   };
@@ -168,37 +170,39 @@ export function progressOf(st: Standing, key: Key, o: { needed: boolean; gone: b
   const { counts, plan } = st, begun = st.subjects.some(s => s.reviews.some(r => r.counts)) || st.groups.some(g => g.reviewers.length > 0);
   if (!plan && !o.needed) return;
   const kept = o.gone ? st.mark?.counts ?? st.completed?.counts : undefined, finished = !!kept && (!!st.completed || !!st.mark);
+  const { open: _, stale: _s, done: _d, of: _o, again: _a, ...came } = { ...counts, ...kept };
   const lines = st.subjects.filter(s => s.kind === 'line'), journey = st.subjects.find(s => s.kind === 'journey'), whole = !!counts.of && counts.done === counts.of && plan?.covers !== false;
   // With nothing left to compare with, what its newest counting review said is what stands.
   const verdict = (s: SubjectStanding) => { const last = finished ? s.reviews.find(r => r.counts) : undefined; return last ? LINE[last.verdict] : looked(s); };
-  const person = (r: Standing['groups'][number]['reviewers'][number]) => ({ name: r.name, state: r.working ? 'running' as const : 'ended' as const });
+  const person = (r: Standing['groups'][number]['reviewers'][number]) => ({ name: r.name, state: r.ended ? 'ended' as const : r.working ? 'running' as const : 'between' as const });
   const one = st.groups.length === 1 ? st.groups[0]!.reviewers.at(-1) : undefined, newest = st.subjects.flatMap(s => s.reviews.filter(r => r.counts)).reduce<ReviewStanding | undefined>((a, b) => (!a || b.seq > a.seq ? b : a), undefined);
   return {
     state: finished || whole ? 'done' : st.groups.some(g => g.reviewers.some(r => r.working)) ? 'running' : 'owed', ...(begun || plan ? { begun: true as const } : {}), ...(st.completed ? { once: true as const } : {}),
     done: finished ? counts.of : counts.done, of: counts.of,
-    promises: kept ? { matches: kept.matches, differs: kept.differs, unchecked: kept.unchecked } : { matches: counts.matches, differs: counts.differs, unchecked: counts.unchecked },
+    promises: came,
     again: finished ? 0 : counts.again,
-    ...(st.groups.length > 1 ? { groups: st.groups.map(g => ({ n: Number(/\d+/.exec(g.g)?.[0] ?? 0), promises: g.promises, reviewed: g.reviewed, reviewers: g.reviewers.map(person), ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}) })) } : {}),
+    ...(st.groups.length > 1 ? { groups: st.groups.map(g => ({ n: Number(/\d+/.exec(g.g)?.[0] ?? 0), promises: g.promises, reviewed: g.reviewed, reviewers: g.reviewers.map(person), ...(g.waits && !o.gone ? { waits: true as const } : {}), ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}) })) } : {}),
     ...(one ? { reviewer: person(one) } : {}),
     lines: { done: lines.filter(s => s.current || (finished && s.reviews.some(r => r.counts))).length, of: lines.length,
       // One whose every difference is settled has nothing left to show here.
       open: lines.flatMap(s => { const state = verdict(s); return state === 'matches' || (state === 'differs' && s.settledSince) ? [] : [{ line: s.subject, key: subjectKey(key, st, s.subject), state }]; }) },
     ...(st.links.of.length ? { links: { done: st.links.checked, of: st.links.of.length } } : {}),
     journey: { state: journey ? verdict(journey) : 'never', ...(journey?.reviews.length ? { key: subjectKey(key, st, JOURNEY) } : {}) },
-    ...(o.summary ? { summary: true as const } : {}), ...(newest ? { at: newest.at } : {}),
+    ...(st.newer ? { newer: true as const } : {}), ...(o.summary ? { summary: true as const } : {}), ...(newest ? { at: newest.at } : {}),
   };
 }
 
 // ---------------------------------------------------------------- signed off
-const asOf = (by: LineBy): SpecSignOff['as'] => (by.role === 'chat' ? 'chat' : by.duty === 'alone' ? 'reviewer' : by.duty ? 'team' : 'worker');
+/** `session`: the chat whose tab it is. */
+const asOf = (by: LineBy, session: string | undefined): SpecSignOff['as'] => (by.role === 'chat' ? session !== undefined && by.session !== session ? 'another-chat' : 'chat' : by.duty === 'alone' ? 'reviewer' : by.duty ? 'team' : 'worker');
 /** A subject's reviews, newest first. `words`: what a promise says now
  * (SubjectVersion.words); a line or the journey goes by whether its newest review is current, or with
  * the checkout gone by that review alone. */
-export function signOffs(st: Pick<Standing, 'work'> | undefined, s: SubjectStanding, key: Key, o: { words?: string; gone?: boolean } = {}): SpecSignOff[] {
+export function signOffs(st: Pick<Standing, 'work'> | undefined, s: SubjectStanding, key: Key, o: { words?: string; gone?: boolean; session?: string } = {}): SpecSignOff[] {
   return s.reviews.map((r, i): SpecSignOff => {
     const now = o.words !== undefined && r.version.words !== undefined ? r.version.words === o.words : s.kind !== 'promise' && (i === 0 || r.version.rev === s.reviews[0]!.version.rev) && (s.current || !!o.gone);
     return {
-      key: key('review', r.work ?? st?.work ?? '', String(r.seq)), at: r.at, ...(r.by.role !== 'chat' && r.by.name ? { reviewer: r.by.name } : {}), as: asOf(r.by), verdict: r.verdict,
+      key: key('review', r.work ?? st?.work ?? '', String(r.seq)), at: r.at, ...(r.by.role !== 'chat' && r.by.name ? { reviewer: r.by.name } : {}), as: asOf(r.by, o.session), verdict: r.verdict,
       ...(s.kind === 'promise' && r.version.words === undefined ? {} : { words: now ? 'now' as const : 'earlier' as const }), tried: r.tried, ...(r.why ? { why: r.why } : {}),
       ...(r.counts ? {} : { counts: false as const }), found: [...new Set([...r.found, ...r.still.map(x => x.find)])].map(id => keyOf(key, { id })),
     };
@@ -226,12 +230,13 @@ export function countResults(of: readonly (readonly SpecResultSaid[])[]): SpecRe
 
 // ---------------------------------------------------------------- what needs the user
 /** One item for all the differences of one promise that ask. */
-export function differenceNeed(asking: readonly FindingStanding[], side: ChatSide): Pick<SpecNeed, 'kind' | 'both' | 'dropped' | 'jump' | 'name'> | undefined {
+export function differenceNeed(asking: readonly FindingStanding[], side: ChatSide): Pick<SpecNeed, 'kind' | 'both' | 'dropped' | 'from' | 'jump' | 'name'> | undefined {
   const lead = asking.find(f => f.kind === 'stale') ?? asking[0];
   if (!lead) return;
-  const { text } = placed(lead, side, false), stale = asking.some(f => f.kind === 'stale');
-  return { kind: stale ? 'stale' : 'disagreement', ...(stale && asking.some(f => f.kind === 'differs') ? { both: true as const } : {}), ...(asking.some(f => f.dropped) ? { dropped: true as const } : {}),
-    ...(text.jump ? { jump: text.jump } : lead.by.role !== 'chat' && lead.by.name ? { name: lead.by.name } : {}) };
+  const { text } = placed(lead, side, false), name = side.reporter(lead.by), stale = asking.some(f => f.kind === 'stale');
+  const from = [...new Set(asking.filter(f => f.kind !== 'stale').map(f => f.line ?? (f.about || f.subject !== JOURNEY ? 'promise' : 'journey')))];
+  return { kind: stale ? 'stale' : 'disagreement', ...(stale && asking.some(f => f.kind === 'differs') ? { both: true as const } : {}), ...(asking.some(f => f.dropped) ? { dropped: true as const } : {}), ...(from.some(x => x !== 'promise') ? { from } : {}),
+    ...(text.jump ? { jump: text.jump } : name ? { name } : {}) };
 }
 
 // ---------------------------------------------------------------- landed

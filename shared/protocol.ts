@@ -11,6 +11,7 @@ import type { LinkMessageInfo } from "./link-message";
 import type { TopicBatchInfo } from "./topic-message";
 import type { LookbookRow } from "./lookbook-words";
 import type { LinkedAgentInfo } from "./mesh-links";
+import type { MarkCounts } from "./spec-ledger";
 import type { Permit } from "./overseer-grants";
 import type { OverseerCard } from "./overseer-card";
 import type { PlaybookSpec } from "./playbook-format";
@@ -5874,7 +5875,7 @@ export interface WorktreeReadiness {
       only catch-up merges of the target since (`carried`). A commit of real work takes it back. Additive. */
   mark?: { commit: string; at: number; unchecked?: string; carried?: true;
     /** Sova's own counts of the review the mark needed: promises, and how many differences were open. Absent: a mark with no review. */
-    reviewed?: { matches: number; differs: number; unchecked: number; open: number } };
+    reviewed?: MarkCounts };
   /** Marked, its own facts hold, and no merge queue serves the repo (or it is switched off): "Done", with no Land.
       Additive. */
   done?: true;

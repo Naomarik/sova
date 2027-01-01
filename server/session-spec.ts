@@ -28,7 +28,7 @@ import { cleanAll, cleanWork, readDrafted, readKeptList, readWorkPart, rowFacts,
 import { branchFacts } from './session-spec-branch';
 import { ReviewedCode } from './session-spec-code';
 import { type AlignCard, alignCards, differenceCards, doneMarks, type SaidMark } from './session-spec-differences';
-import { needsOf, nameWorkers, oneNamed, openPromiseQuestions, questionNeeds, shownActors, teamQuestions, workerNames, workNeeds, type DecisionReview, type WorkAsks, type WorkerRecord } from './session-spec-needs';
+import { needsOf, nameWorkers, oneNamed, openPromiseQuestions, questionNeeds, shownActors, workerNames, workNeeds, type DecisionReview, type WorkAsks, type WorkerRecord } from './session-spec-needs';
 import { object, passageReader, promiseId } from './session-spec-reads';
 import { asksUser, type ChatSide, countResults, differenceNeed, type Differing, differing, factsOf, metWhole, namedIn, openOf, optionalSteps, type Owed, placed, progressOf, resultsOf, signOffs, subjectKey } from './session-spec-record';
 import { cut, draftPath, draftThere, iso, namedFirst, scrub, unlistedWork, type Drafted, type DraftedRow, type WorkFacts, type WorkRecord } from './session-spec-work';
@@ -727,16 +727,16 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     const rowId = by.session === session && by.call ? callRows.get(by.call) : undefined;
     return rowId ? { rowId, callId: by.call! } : undefined;
   };
-  const teamAsked = teamQuestions(own.branch), oneOf = oneNamed(names);
-  const askedAt = (by: LineBy, from: string): SpecJump | undefined => {
-    const rowId = teamAsked.find(q => q.worker === by.worker && (q.at ?? '') >= from)?.rowId;
-    return callOf(by) ?? (rowId ? { rowId } : finishOf(labels.get(by.session ?? ''), from));
-  };
+  const oneOf = oneNamed(names);
+  /** A team's question in the chat names nothing it was recorded as, so it is no place to go: a later one would read the same. */
+  const askedAt = (by: LineBy, from: string): SpecJump | undefined => callOf(by) ?? finishOf(labels.get(by.session ?? ''), from);
   /** Whether a promise is one of a work's: the draft has it, or something on record is of that very draft. */
   const isIn = (group: Group, w: WorkFacts, id: string): boolean => !!w.drafted && (w.drafted.rows.has(id) || w.drafted.undone.has(id) || !!w.drafted.lost?.has(id))
     || [...group.rows.get(id)?.facts.values() ?? []].some(f => f.event.draft === w.draft && ofDraft(f.event.at, w.made)) || !!w.record?.st?.subjects.some(s => s.subject === id && s.reviews.length);
   const sideOf = (group: Group, cards: readonly AlignCard[], work?: WorkFacts): ChatSide => ({
     key, cards, row: id => work && !isIn(group, work, id) ? undefined : group.rows.get(id)?.wire.key, call: callOf, finish: (by, from) => finishOf(labels.get(by.session ?? ''), from),
+    // A number is one this chat never gave: with no name of its own it goes by whose it was.
+    reporter: by => by.session === session ? undefined : by.role !== 'chat' && by.name && !/^worker(?: \d+)?$/i.test(by.name) ? by.name : by.chat === session ? undefined : 'another chat',
     message: at => at.session === session && here.has(at.entry) ? { rowId: at.entry } : undefined, worker: oneOf,
   });
 
@@ -824,12 +824,12 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     }
     const at = known.get(part.work), st = at?.work.record?.st, subject = st?.subjects.find(s => s.kind !== 'promise' && subjectKey(key, st, s.subject) === part.subject);
     if (!at || !st || !subject) return { read: 'not-read', why: 'no review of it is on record' };
-    return { read: 'ok', part: 'review', ...revision, reviews: cleanAll(signOffs(st, subject, key, { gone: at.work.wire.source === 'kept' }), cleanText), differences: cleanAll(wholeOf(namedIn(st, subject), side(at), !!at.landed), cleanText) };
+    return { read: 'ok', part: 'review', ...revision, reviews: cleanAll(signOffs(st, subject, key, { gone: at.work.wire.source === 'kept', session }), cleanText), differences: cleanAll(wholeOf(namedIn(st, subject), side(at), !!at.landed), cleanText) };
   }
 
   const reviews: DecisionReview[] = [];
   const output: SessionSpecGroup[] = [];
-  const headings: { group: Group; work?: WorkFacts; id: string; asking: FindingStanding[]; side: ChatSide }[] = [];
+  const headings: { group: Group; work?: WorkFacts; at: string; id?: string; asking: FindingStanding[]; side: ChatSide }[] = [];
   /** In a worker's own tab only what it found itself is asked. */
   const mine = (f: FindingStanding) => !isWorker || f.by.session === session;
   for (const group of groups.values()) {
@@ -893,7 +893,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         const { wire: d, review, outcome, now, said, lists } = answer;
         const record = recordAt(draft), st = record?.st, at = workAt(group, draft), spoken = subject?.reviews.some(r => r.counts);
         if (detail !== undefined && st && subject) {
-          signed.push(...signOffs(st, subject, key, { words: said ?? wordsOnly(row.id, now) }));
+          signed.push(...signOffs(st, subject, key, { words: said ?? wordsOnly(row.id, now), session }));
           whole.set(key('of', draft ?? ''), wholeOf(namedIn(st, subject), sideAt(draft), !!at?.landed));
         }
         if (draft === undefined && answered) continue;
@@ -957,15 +957,17 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
       if (need || decision?.event.kind === 'review') {
         const old = decision?.event.kind === 'review' ? decision.event.outcome as DecisionReview['outcome'] : undefined, jump = need ? need.jump : placeOf(decision!);
         const stale = need?.kind === 'stale' || old === 'stale', built = need?.kind === 'disagreement' || !!need?.both || old === 'disagreement';
-        reviews.push({ id: row.id, title: row.title, row: row.key, group: wire.key, outcome: stale ? 'stale' : 'disagreement', ...(stale && built ? { both: true } : {}), ...(need?.dropped ? { dropped: true } : {}),
+        reviews.push({ id: row.id, title: row.title, row: row.key, group: wire.key, outcome: stale ? 'stale' : 'disagreement', ...(stale && built ? { both: true } : {}), ...(need?.dropped ? { dropped: true } : {}), ...(need?.from ? { from: need.from } : {}),
           ...(jump ? { jump } : {}), ...(need?.name ? { name: cleanText(need.name) } : {}), ...(need || decision!.actor === 'Chat' ? {} : { worker: decision!.actor }) });
       }
     }
     // What asks and is kept on the heading of an area, which is no row.
     for (const { work, side, owed } of known.values()) if (work.root === group.root && group.works.includes(work)) for (const f of work.record?.st?.findings ?? []) {
-      if (!f.home || group.rows.has(f.home) || !mine(f) || !asksUser(f, owed(f))) continue;
-      const had = headings.find(h => h.group === group && h.id === f.home);
-      if (had) had.asking.push(f); else headings.push({ group, work, id: f.home, asking: [f], side });
+      // One no promise covers, whose area has no heading yet, goes by what it differs from.
+      const home = f.noHeading ? undefined : f.home;
+      if (group.rows.has(home ?? f.subject) || !mine(f) || !asksUser(f, owed(f))) continue;
+      const at = home ?? f.line ?? f.subject, had = headings.find(h => h.group === group && h.at === at && (home || h.work === work));
+      if (had) had.asking.push(f); else headings.push({ group, work, at, ...(home ? { id: home } : {}), asking: [f], side });
     }
     // A cleaned-up worktree whose every change landed is missing nothing.
     if (wire.rows.some(row => row.drafts.some(d => d.landing !== 'landed'))) for (const actor of group.refused) gaps.add(`${actor}: ${UNAVAILABLE}`);
@@ -973,8 +975,8 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   }
   if (detail !== undefined) return { read: 'not-read', why: 'This promise is not in the saved history.' };
   for (const { group, work, id, asking, side } of headings) {
-    const need = differenceNeed(asking, side)!, title = compareVersion(group.root, group.readable ? work?.draft : undefined, id, undefined, memo)?.title;
-    reviews.push({ id, ...(title ? { title: cleanWords(title) } : {}), group: group.wire.key, work: work?.wire.key, outcome: need.kind as DecisionReview['outcome'], ...(need.both ? { both: true } : {}), ...(need.dropped ? { dropped: true } : {}), ...(need.jump ? { jump: need.jump } : {}), ...(need.name ? { name: cleanText(need.name) } : {}) });
+    const need = differenceNeed(asking, side)!, title = id && compareVersion(group.root, group.readable ? work?.draft : undefined, id, undefined, memo)?.title;
+    reviews.push({ ...(id ? { id } : {}), ...(need.from ? { from: need.from } : {}), ...(title ? { title: cleanWords(title) } : {}), group: group.wire.key, work: work?.wire.key, outcome: need.kind as DecisionReview['outcome'], ...(need.both ? { both: true } : {}), ...(need.dropped ? { dropped: true } : {}), ...(need.jump ? { jump: need.jump } : {}), ...(need.name ? { name: cleanText(need.name) } : {}) });
   }
   const questions = openPromiseQuestions(own.branch, differenceCards(own.branch));
   const home = questions.length && own.header?.cwd ? projectAt(own.header.cwd) : undefined;

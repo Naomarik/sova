@@ -23,7 +23,7 @@ class Book {
   get held() { return holds(this.shop.root, this.shop.draft)!; }
   snapshot() { return this.add({ kind: "snapshot", root: this.shop.root, rows: rowsOf(this.held) }); }
   plan() { const h = this.held; return this.add({ kind: "plan", ...divide(this.shop.root, { promises: h.promises.map((p) => ({ ...p, words: p.size.words, changed: p.size.changed })), lines: h.lines, listers: h.listers }, []) }); }
-  now(o: Partial<Now> = {}): Now { return { root: this.shop.root, held: holds(this.shop.root, this.shop.draft), there: true, commit: "c1", code: new ReviewedCode(), needed: true, foreign: new Map(), working: () => false, ...o }; }
+  now(o: Partial<Now> = {}): Now { return { root: this.shop.root, held: holds(this.shop.root, this.shop.draft), there: true, commit: "c1", code: new ReviewedCode(), needed: true, foreign: new Map(), working: () => false, ended: () => false, ...o }; }
   async review(subject: string, verdict: Verdict, o: { given?: boolean; by?: LineBy; found?: Partial<Finding>[]; still?: string[]; settled?: string[]; links?: [string, string][]; commit?: string } = {}) {
     const given = o.given ?? true, assign = given ? this.add({ kind: "assign", root: this.shop.root, plan: 2, to: "rev", seat: "seat", job: { why: "last" }, subjects: [subject] }, REVIEWER) : undefined;
     const f = fold(this.lines), code = new ReviewedCode(), files = Object.fromEntries(await Promise.all((this.held.promises.find((p) => p.id === subject)?.code ?? []).map(async (x) => [x, await code.file(this.shop.root, x)] as const))), fh = sha(JSON.stringify(files));

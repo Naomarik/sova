@@ -4,7 +4,7 @@ import type { SpecDifferenceEntry, SpecDifferenceList, SpecDifferenceState, Spec
 import { optionLetter } from "../lib/align";
 import { stampTime } from "../lib/format";
 import { asWritten } from "../lib/spec-prose";
-import { type CheckLine, checkLines, differenceState, roundsOf, signOffWords, unreadLine, type WorkView } from "../lib/spec-work";
+import { type CheckLine, checkLines, differencePlace, differenceState, roundsOf, signOffWords, unreadLine, type WorkView } from "../lib/spec-work";
 import { Doc, Part, Prose, type SpecTab, Title } from "./SessionSpecParts";
 import { Icon } from "./ui";
 
@@ -49,7 +49,7 @@ export function Differences(props: { tab: SpecTab; work: string; differing: Spec
       const words = () => answer().differences.find(d => d.key === p.name);
       /** With no question on a card it has no topic: what was built names it, cut to its line. With no words here at all, its place does. */
       const built = () => (words()?.topic ? undefined : words()?.built);
-      const place = () => (entry().id ? props.titleOf(entry().id!) ?? entry().id : entry().line);
+      const place = () => differencePlace(entry(), props.titleOf);
       const id = createUniqueId(), key = `difference:${props.work}:${p.name}`, shown = () => props.tab.open(key, few());
       return <li class="spec-difference" data-difference={entry().key} data-difference-state={entry().state} data-question={entry().q}>
         <button type="button" class="spec-difference-head" aria-expanded={shown()} aria-controls={id} onClick={() => { props.onOpen?.(); props.tab.setOpen(key, !shown()); }}>
@@ -155,6 +155,7 @@ export function Check(props: { tab: SpecTab; work: SpecWork; view: WorkView }) {
       }}</For></ul></Match>
       <Match when={review()}><p class="spec-note">No review on record yet.</p></Match>
     </Switch>
+    <Show when={review()?.newer}><p class="spec-note">A newer version of Sova wrote part of this record. That part isn't shown.</p></Show>
     <Show when={review()?.summary}>
       <Opens id={`summary:${key()}`} tab={props.tab} label="Read Summary"><Part tab={props.tab} work={key()} part="summary">{answer => <Doc text={answer().text} />}</Part></Opens>
     </Show>

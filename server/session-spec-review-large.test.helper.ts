@@ -149,7 +149,7 @@ export async function large(t: Target, restart: () => Promise<void>) {
     ...reviewed("journey", { result: "differs", links: ids, found: [{ about: pid(ONE), with: pid(OTHER), what: "both can't hold: the one says words, the other numbers alone" }], tried: [{ how: "ran", what: "the page from end to end" }] })]));
   await last.end("The last part is done.");
   const [clash] = work.found("journey") as [string], [print] = work.found(UNCOVERED) as [string];
-  await work.shows(tab, "all of it", { bar: null, sentence: `Reviewed: 23 match, 1 couldn't be checked. 2 differences from what you agreed are open.`, needs: [] });
+  await work.shows(tab, "all of it", { bar: null, sentence: "Reviewed. 2 differences from what you agreed are open. 1 couldn't be checked.", needs: [] });
   const opened = await text(check);
   assert.match(opened, new RegExp(`${cross.length} of ${cross.length} links between groups checked`));
   assert.match(opened, new RegExp(`${UNCOVERED}: Differs`));
@@ -162,7 +162,7 @@ export async function large(t: Target, restart: () => Promise<void>) {
   await tab.refresh();
   await check.getByRole("button", { name: "Read Summary" }).click();
   await until("the summary is read", async () => /Matches 999 of 24/.test(await text(check)));
-  await work.shows(tab, "beside a wrong summary", { sentence: `Reviewed: 23 match, 1 couldn't be checked. 2 differences from what you agreed are open.` });
+  await work.shows(tab, "beside a wrong summary", { sentence: "Reviewed. 2 differences from what you agreed are open. 1 couldn't be checked." });
   await tab.shot("71-large-reviewed");
 
   // A new commit that touches no promise's code: only what couldn't be checked is owed again, and the journey with it.
@@ -213,7 +213,7 @@ export async function contradiction(t: Target) {
   // Said of both, open on one.
   const found = work.of("review").flatMap((r) => r.found).find((f) => f.id === clash)!;
   assert.deepEqual([found.about, found.with, found.home], [pid(ONE), pid(OTHER), pid(ONE)]);
-  const seen = await work.shows(tab, "found across the groups", { sentence: "Reviewed: all 12 match. 1 difference from what you agreed is open.", needs: [] });
+  const seen = await work.shows(tab, "found across the groups", { sentence: "Reviewed. 1 difference from what you agreed is open.", needs: [] });
   assert.deepEqual([seen.rows[ONE], seen.rows[OTHER]], ["Matches · 1 difference open", "Matches"]);
   await chat.say("Show me.", [work.asks([{ topic: "Which of the two", promise: ONE, finding: clash }]), rv({ op: "write_open" }), ...work.notes(names), work.done(), says("1 differs. It is on the card.")]);
   await chat.say("al_1: 1b.", [work.align(work.decide("q1", "change"), { op: "status", to: "implementing" }), says("I have the other one changed.")]);
@@ -228,7 +228,7 @@ export async function contradiction(t: Target) {
   // It is shown on the promise that was changed, too: who reviews that one says that it is settled.
   await work.rest(zoe, [OTHER, "journey"], { [OTHER]: { settled: [clash] }, journey: { links: [link] } });
   await zoe.ends();
-  await work.shows(tab, "both can hold now", { entries: { "Which of the two": "Changed and reviewed again" }, sentence: "Reviewed: all 12 match. 1 changed and reviewed again.", needs: [] });
+  await work.shows(tab, "both can hold now", { entries: { "Which of the two": "Changed and reviewed again" }, sentence: "Reviewed. Nothing is left open. 1 changed and reviewed again.", needs: [] });
   await tab.shot("73-contradiction");
   await tab.close();
 }

@@ -1,6 +1,8 @@
 // Local-only, read in place. Keys are opaque; never paths, session IDs or tool call IDs. A tool call ID is in a SpecJump alone.
 // The server sends facts. Words, a row's state, order and counts are derived once, in src/lib/session-spec.ts.
 
+import type { MarkCounts } from './spec-ledger';
+
 export type SpecChange = 'added' | 'removed' | 'rewritten' | 'details' | 'reverted' | 'unknown';
 export type SpecOutcome = 'unchanged' | 'updated' | 'stale' | 'disagreement';
 export type SpecRead = 'read' | 'partial' | 'match' | 'failed' | 'missing' | 'unreadable' | 'no-spec';
@@ -158,7 +160,7 @@ export interface SpecNeed {
   // A question wins; see `review`. A question on a card of differences is never here.
   // stopped: a worker waits for an answer. waiting: the agreed list's Needs you. nobody: no worker can take a promise.
   kind: 'stale' | 'disagreement' | 'question' | 'stopped' | 'waiting' | 'nobody';
-  id?: string; // the promise. Absent: waiting, and a worker stopped on an agreed line
+  id?: string; // the promise, or an area's heading. Absent: waiting, a worker stopped on an agreed line, and a difference no promise covers whose area has no heading yet
   title?: string;
   line?: string; // stopped only: the agreed line, A3, when it isn't a promise
   name?: string; // shown in place of `worker`: the team role that asked, or the name the chat's record gives a worker that stopped, or whose review has no `jump`
@@ -169,6 +171,7 @@ export interface SpecNeed {
   review?: 'stale' | 'disagreement'; // question only: the same promise's review also asks for a decision
   both?: true; // stale only: another difference on the promise says that what was built differs
   dropped?: true; // stale and disagreement: the chat dropped the question about it
+  from?: string[]; // stale and disagreement: what was built differs from these: 'promise', an agreed line (A3) or 'journey'. Absent: the promise
   card?: string; // question only: al_1
   question?: string; // question only: q3. Never its wording
   worker?: string; // Worker or Worker N, when a worker filed the review or stopped
@@ -264,7 +267,7 @@ export interface SpecSignOff {
   key: string;
   at?: string;
   reviewer?: string; // absent: it can't be told
-  as: 'team' | 'reviewer' | 'chat' | 'worker';
+  as: 'team' | 'reviewer' | 'chat' | 'another-chat' | 'worker';
   verdict: 'matches' | 'differs' | 'unchecked';
   words?: 'now' | 'earlier'; // which wording it read. Absent: not recorded
   tried?: { how: 'test' | 'ran' | 'read'; what: string }[]; // absent: not recorded
@@ -285,6 +288,7 @@ export interface SpecDifferenceEntry {
   put?: true; // it was put to the user and its question wasn't dropped
   older?: true; // a question from before differences had an identity: never counted as open
   stale?: true; // found as wording that is out of date, not as something built otherwise than agreed
+  unlanded?: true; // settled by later work that hasn't landed
   worker?: string; // who has the change, or fixed it
 }
 /** The differences of a work, on its cards or on none. */
@@ -321,21 +325,22 @@ export interface SpecDifferingPart { read: 'ok'; part: 'differing'; revision?: s
 export interface SpecReviewPart { read: 'ok'; part: 'review'; revision?: string; reviews: SpecSignOff[]; differences: SpecDifferenceWhole[] }
 /** &part=summary: what the review's coordinator wrote. Nothing is read from it. */
 export interface SpecSummaryPart { read: 'ok'; part: 'summary'; revision?: string; text: string; at?: string }
-type SpecReviewer = { name: string; state: 'running' | 'ended' };
+type SpecReviewer = { name: string; state: 'running' | 'between' | 'ended' }; // between: it is there, and has no turn running
 /** SpecWork.review: the end check. Absent: this work needs none and has none. */
 export interface SpecReviewProgress {
   state: 'owed' | 'running' | 'done' | 'older' | 'unreadable'; // as it stands now, so it can go back. older: a report from before the record, and nothing else
   begun?: true; // owed: something is on record
   done: number; // promises, agreed lines and the journey: the bar, the step and the sentence
   of: number;
-  promises: { matches: number; differs: number; unchecked: number }; // current ones; the mark's three counts
+  promises: Omit<MarkCounts, 'open' | 'stale'>; // what it came to, current results alone; the open differences are counted from `differing`
   again: number; // of `of`: reviewed once, out of date now
   once?: true; // every result was there at one time, whatever a fix put out of date since: the step stays ticked
-  groups?: { n: number; promises: number; reviewed: number; reviewers: SpecReviewer[]; area?: string; tooLarge?: string }[]; // absent: one reviewer. n: its own for good, so one that goes leaves a gap
+  groups?: { n: number; promises: number; reviewed: number; reviewers: SpecReviewer[]; waits?: true; area?: string; tooLarge?: string }[]; // absent: one reviewer. n: its own for good, so one that goes leaves a gap. waits: something in it has no result yet and nobody who is there has it
   reviewer?: SpecReviewer;
   lines: { done: number; of: number; open: { line: string; key: string; state: 'differs' | 'unchecked' | 'never' | 'again' }[] };
   links?: { done: number; of: number };
   journey: { state: 'matches' | 'differs' | 'unchecked' | 'never' | 'again'; key?: string };
+  newer?: true; // a newer Sova wrote in the record: there is more on it than is said here
   summary?: true; // the coordinator wrote one: &part=summary
   report?: SpecBeside; // older only
   unread?: SpecUnread;

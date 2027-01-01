@@ -381,7 +381,7 @@ test("earlier work of the same folder and name is one closed line above, its lis
   await head.click();
   await until("its list", async () => (await line.locator("[data-line]").count()) === 5);
   assert.deepEqual(await line.locator(".spec-step-list li").evaluateAll(els => els.map(el => `${el.getAttribute("data-step")} ${el.getAttribute("data-step-state")}: ${(el.querySelector(".spec-step-fact") as HTMLElement).innerText}`)),
-    ["agreed done: 5 lines · 1 replaced", "promises done: 6 promises · first wording not kept", "divided done: Not kept", "built done: ", "check done: 6 match", "marked done: at 77aa001", "differences done: 3 answered", "fixes done: 1 changed and reviewed again", "landed done: main at 9c41e07"]);
+    ["agreed done: 5 lines · 1 replaced", "promises done: 6 promises · first wording not kept", "divided done: Not kept", "built done: ", "check done: 6 promises match the code", "marked done: at 77aa001", "differences done: 3 answered", "fixes done: 1 changed and reviewed again", "landed done: main at 9c41e07"]);
   await until("how each of its differences ended", async () => (await line.locator("[data-question]").evaluateAll(els => els.map(e => e.getAttribute("data-difference-state")))).join() === "settled-accepted,settled-changed,settled-accepted");
   assert.equal(await line.locator("article").count(), 0, "its promises aren't listed a second time");
   assert.equal(await spec(o.page).locator(".spec-steps:not([data-earlier]) [data-optional], .spec-optional, [data-section=differences]").count(), 0, "the later work has only differences of its own, and it has none");
@@ -477,16 +477,16 @@ for (const width of [1440, 390]) test(`${width}px: the closed step line is one l
     }
   }
   // A short fact has nothing to cut.
-  o.say(STATES.check);
+  o.say(STATES["all-match"]);
   await h.refresh(o);
-  await until("a short fact", async () => (await now.textContent()) === "End check · 5 match, 1 couldn't be checked");
+  await until("a short fact", async () => (await now.textContent()) === "End check · 6 promises match the code");
   assert.deepEqual(await shape(), { ...cut, cut: false });
   await h.close(o);
 });
 
 test("the chat's own line on its mark is said as its own under End check, and nothing is counted from it", async () => {
   const o = await show("marked-long"), note = STATES["marked-long"].view.groups[0]!.mark!.note!;
-  assert.deepEqual([await seen(spec(o.page).locator(".spec-say").first()), await seen(spec(o.page).locator(".spec-steps-now").first())], ["Reviewed: all 6 match.", "Marked done · at 3f2a9c1"]);
+  assert.deepEqual([await seen(spec(o.page).locator(".spec-say").first()), await seen(spec(o.page).locator(".spec-steps-now").first())], ["Reviewed: everything matches what you agreed.", "Marked done · at 3f2a9c1"]);
   assert.equal((await seen(spec(o.page))).includes(note), false);
   await head(o.page, "check").click();
   assert.equal(await seen(section(o.page, "check").locator(".spec-check > .spec-note")), `Not checked: ${note}`);
@@ -503,8 +503,8 @@ test("the end check: one bar while a review is under way, with the very numbers 
   await head(o.page, "check").click();
   const lines = () => section(o.page, "check").locator(".spec-check-lines > li").evaluateAll(all => all.map(l => (l as HTMLElement).innerText.replace(/\s+/g, " ").trim()));
   assert.deepEqual(await lines(), [
-    "3 match · 1 differs",
-    "Group 1 · 2 promises · 2 reviewed · Alerts reviewer · ended · Large area, 2 reviewers",
+    "3 promises match the code · 1 differs",
+    "Group 1 · 2 promises · 2 reviewed · Alerts reviewer · between turns · Large area, 2 reviewers",
     "Group 2 · 2 promises · 2 reviewed · Second alerts reviewer · running · Large area, 2 reviewers · Flagged as too large: one promise rests on the whole notification code, and reading it takes more than one reviewer has room for",
     "Group 4 · 2 promises · 0 reviewed · waiting for a reviewer",
     "2 of 5 agreed lines reviewed", "A2: Differs", "A3: Not reviewed yet", "A4: Not reviewed yet", "A5: Not reviewed yet",
@@ -518,13 +518,13 @@ test("the end check: one bar while a review is under way, with the very numbers 
   o.say(STATES.check);
   await h.refresh(o);
   await until("the bar is gone", async () => (await bar.count()) === 0);
-  assert.equal(await seen(head(o.page, "check")), "End check Reviewed · 5 match, 1 couldn't be checked");
+  assert.equal(await seen(head(o.page, "check")), "End check Reviewed · 5 promises match the code, 1 couldn't be checked");
   await button(o.page, "The whole journey: Matches").click();
   await until("the journey's reviews", async () => (await section(o.page, "check").locator("[data-journey] [data-sign-off]").count()) === 2);
   await button(o.page, "Read Summary").click();
   await until("the summary, as written", async () => /The alerts match, but for the screen at night\./.test(await seen(section(o.page, "check"))));
   // A fix that is reviewed again after the mark moves no bar; nor is there one before the first review.
-  for (const [name, said] of [["not-reviewed-again", "End check 11 of 12 reviewed"], ["owed", "End check None on record yet"], ["landed", "End check Reviewed · 4 match, 2 differ"]] as const) {
+  for (const [name, said] of [["not-reviewed-again", "End check 11 of 12 reviewed"], ["owed", "End check None on record yet"], ["landed", "End check Reviewed · 4 promises match the code, 2 differ"]] as const) {
     o.say(STATES[name]);
     await h.refresh(o);
     await until(`${name}: ${said}, not ${await seen(head(o.page, "check"))}`, async () => (await seen(head(o.page, "check"))) === said);
@@ -630,7 +630,7 @@ test("the optional steps stand apart in a colour of their own, in front of Lande
   await at("landed-no-mark", "●·●·●·●·●·●L | ○d○f", "Landed · main at 9c41e07 · Differences: 3 left open");
   // With alignment cards off, the same.
   await at("align-off-marked", `${main} | ○d○f | ○L`, "Marked done · at 3f2a9c1 · Fixes: 1 changed and reviewed again");
-  await at("check", `●·●·●·●·●·○M○L`, "End check · 5 match, 1 couldn't be checked");
+  await at("check", `●·●·●·●·●·○M○L`, "End check · 5 promises match the code, 1 couldn't be checked");
   // Its own colour, no line across the gap, and a head of its own once opened. Never amber.
   o.say(STATES.changed);
   await h.refresh(o);

@@ -44,7 +44,7 @@ export async function partsGone(t: Target): Promise<Left> {
   await work.rest(rita, [...NAMES, "A1", "A2", "journey"]);
   await rita.ends();
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(NAMES), work.done(), says("Marked done.")]);
-  const tab = await Tab.open(t, work.chat.path), dots = "A● P● V● B● C● M● L○", sentence = "Reviewed: all 2 match.", check = "Reviewed · 2 match";
+  const tab = await Tab.open(t, work.chat.path), dots = "A● P● V● B● C● M● L○", sentence = "Reviewed: everything matches what you agreed.", check = "Reviewed · 2 promises match the code";
   const { facts } = await work.shows(tab, "all of it there", { dots, sentence, check }), same: Partial<Now> = { dots, sentence, check, facts };
   assert.equal(await keptLine(tab), 0);
   const REPORTS = ["reports/Ferry-builder.md", "reports/Canoe-builder.md"], DIVISION = ["reports/division.md"], LIST = ["agreed.md"];

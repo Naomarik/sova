@@ -170,7 +170,25 @@ export interface AnswerItem extends FindingRound {
   ask?: string;
   source: AnswerSource;
 }
-export interface MarkCounts { matches: number; differs: number; unchecked: number; open: number }
+/** What a review came to: the promises by their result, and how many differences are open. The rest only where so. */
+export interface MarkCounts {
+  matches: number;
+  differs: number;
+  unchecked: number;
+  open: number;
+  /** Every promise, every agreed line and the journey match, and nothing was ever different. */
+  all?: true;
+  /** A difference was there and is settled. */
+  settled?: true;
+  /** One that is open is only about wording that is out of date. */
+  stale?: true;
+  /** Choices left to the chat that came out otherwise than the promise says. */
+  choices?: number;
+  /** Agreed lines that couldn't be checked. */
+  lines?: number;
+  /** The journey as a whole couldn't be checked. */
+  journey?: true;
+}
 
 // ── The lines ────────────────────────────────────────────────────────────────
 
@@ -403,8 +421,10 @@ export interface GroupStanding {
   reviewed: number;
   area?: string;
   tooLarge?: string;
-  /** Everyone given any of it, the newest last. holds: it has work of it now. working: its turn is running, asked of the server, never read from the record. */
-  reviewers: { session: string; name: string; holds: boolean; working: boolean }[];
+  /** Something in it has no result that stands, and nobody who is still there has it. */
+  waits?: true;
+  /** Everyone given any of it, the newest last. holds: it has work of it now. working: its turn is running; ended: it is no more. Both asked of the server, never read from the record. */
+  reviewers: { session: string; name: string; holds: boolean; working: boolean; ended: boolean }[];
 }
 export interface QuestionStanding {
   id: string;

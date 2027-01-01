@@ -38,6 +38,17 @@ test("six small promises are one reviewer's work, also where four of them share 
   assert.deepEqual(propose([...full, plain("x")], () => 10).map((g) => g.promises.length), [10, 1], "never beyond the sizes");
 });
 
+test("a heading with no words of its own takes no promise's place, however many there are; it has one place all the same", () => {
+  const ten = Array.from({ length: 10 }, (_, i) => plain(`p${i}`, i % 3 ? { code: [`f${i % 3}`] } : {})), heads = Array.from({ length: 12 }, (_, i) => plain(`h${i}`, { words: 8, changed: 8, bare: true }));
+  const got = propose([...heads, ...ten], () => 4);
+  assert.deepEqual([got.length, got[0]!.promises.length], [1, 22]);
+  assert.equal(propose([...heads, ...ten, plain("x")], () => 4).length, 2, "an eleventh promise is one too many, as before");
+  assert.equal(propose(heads, () => 1).length, 1, "headings alone");
+  const settled = divide("/r", of(ten), []), more = divide("/r", of([...ten, ...heads]), ["g1"], settled);
+  assert.deepEqual([settled.groups.length, more.groups.map((g) => g.promises.length)], [1, [22]], "also where they come later");
+  assert.equal(divide("/r", of([...ten, ...heads, plain("x")]), ["g1"], more).groups.length, 2);
+});
+
 const lines = [{ id: "A1", rev: "r1" }, { id: "A2", rev: "r2" }];
 const of = (promises: DivisionPromise[], l = lines) => ({ promises, lines: l, listers: alone });
 const long = (id: string) => plain(id, { words: 9000 });

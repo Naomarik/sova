@@ -40,6 +40,8 @@ export interface HeldPromise {
   decides: boolean;
   /** How many words it has, and how many of them the draft added or took out. */
   size: { words: number; changed: number };
+  /** A title and nothing under it, before and now. */
+  bare: boolean;
 }
 export interface HeldLine { id: string; text: string; rev: string }
 export interface HeldDraft {
@@ -152,6 +154,7 @@ function read(root: string, draft: string, dir: string): HeldDraft | null {
       decisions: (Array.isArray(record?.decisions) ? record.decisions : []).flatMap((d: { id?: unknown }) => (typeof d?.id === "string" ? [d.id] : [])),
       decides: record?.kind === "behavior" || record?.kind === "surface",
       size: { words: count(gone ? row.before ?? "" : row.after ?? ""), changed: wordsChanged(row.before ?? "", gone ? "" : row.after ?? "") },
+      bare: [row.before, row.after].every((t) => !(t ?? "").trim().split("\n").slice(1).join("").trim()),
     };
   });
   let lists: Map<string, number> | undefined;

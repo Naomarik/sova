@@ -72,7 +72,16 @@ test("the same call again answers what was saved; another result for one version
   const said = { result: "differs" as const, found: [differs()] }, first = await w.alone.report(v, said), had = w.lines().length;
   assert.equal(await w.alone.report(v, said), first, "with the same ids");
   assert.equal(w.lines().length, had);
-  await refused(w.alone.report(v), /has a result already/);
+  await refused(w.alone.report(v), /This result stands/);
+  assert.match(await w.alone.call({ op: "begin", id: TOTAL }), /has your result already/, "so it isn't told to begin that one again");
+  // Another one reported with that version: the refusal says whose it is, and the one meant is still without a result.
+  const line = await w.alone.begin("A1");
+  await refused(w.alone.report(v), new RegExp(`Version ${v} is of ${TOTAL}, which has its result: differs\\. To report another one, use the version its own begin gave you`));
+  assert.equal(await w.state("A1"), "never");
+  assert.match(await w.alone.report(line), /Saved: A1 matches/);
+  const own = await w.chat.begin(TOTAL, { draft: w.s.draft });
+  await w.chat.report(own);
+  await refused(w.chat.report(own, said), new RegExp(`To change this result, begin ${TOTAL} again`));
   const twice = await Promise.all([w.alone.call({ op: "begin", id: "A1" }), w.alone.call({ op: "begin", id: "A1" })]);
   assert.equal(twice[0], twice[1]);
 });
@@ -472,4 +481,18 @@ test("the agreed list alone is gone or emptied: its lines are held against the k
   rmSync(join(never.s.dir, "agreed.md"));
   await never.chat.call({ op: "plan", draft: never.s.draft });
   assert.deepEqual((await never.now()).subjects.map((x) => x.subject), [TAX, "journey"]);
+});
+
+test("ten short promises in three new areas are one reviewer's work: their headings are only titles, and are reviewed with them", async () => {
+  const names = ["date.set", "list.order", "list.used", "used.hide", "used.back", "week.apart", "week.window", "week.order", "week.undated", "week.used"];
+  const w = shop(names, { lines: ["it is quick"], bare: ["date", "used", "week"] });
+  assert.match(await w.chat.call({ op: "plan" }), /Settled: 1 group/);
+  const s = await w.now(), heads = ["date", "used", "week"].map(pid);
+  assert.equal(s.subjects.filter((x) => x.kind === "promise").length, 13);
+  for (const h of heads) assert.ok(s.plan!.groups[0]!.promises.includes(h), h);
+  await w.alone.all();
+  assert.deepEqual((await w.now()).missing, []);
+  // One with words of its own counts as any promise does.
+  const full = shop([...names, "list"], { lines: ["it is quick"] });
+  assert.match(await full.chat.call({ op: "plan" }), /Proposed, not settled: 2 groups/);
 });

@@ -18,7 +18,8 @@ export class Shop {
   readonly root: string;
   readonly draft: string;
   readonly words = new Map<string, { was: string; now: string | null; rec: Rec; recWas?: Rec }>();
-  constructor(readonly names: string[], o: { draft?: string; lines?: string[]; work?: string | null; rec?: Record<string, Rec>; first?: boolean; root?: string } = {}) {
+  constructor(readonly names: string[], o: { draft?: string; lines?: string[]; work?: string | null; rec?: Record<string, Rec>; first?: boolean; root?: string; bare?: string[] } = {}) {
+    this.bare = o.bare ?? [];
     this.root = o.root ?? scratchRoot("spec-work-shop-");
     this.draft = o.draft ?? "prices";
     for (const n of names) {
@@ -39,6 +40,8 @@ export class Shop {
   code(n: string, version: number | string) { this.put(`src/${n}.ts`, `export const v = "${version}";\n`); }
   list(lines: string[]) { this.lines = lines; this.put(`${this.dir}/agreed.md`, `Replies are message ids in chat 01a2b3c4-aaaa-7bbb-8ccc-000000000001.\n\n${lines.map((l, i) => `- A${i + 1}. You said (bbbb2222): "${l}".`).join("\n")}\n`); }
   lines: string[] = [];
+  /** Areas whose heading the draft adds, with a title and no words. */
+  private readonly bare: string[];
   private bodies: Record<string, string> = {};
   /** The spec and the draft as `words` has them now. */
   writes() {
@@ -46,7 +49,8 @@ export class Shop {
       const md = new Map<string, string>(), json = new Map<string, Record<string, object>>();
       for (const [n, w] of this.words) {
         const words = side === "was" ? w.was : w.now, at = fileOf(n), id = pid(n), sub = n.includes("."), head = n.split(".")[0]!;
-        if (sub && !md.has(at)) { md.set(at, `# §shop/${head} — ${head}\n\nThe area.\n`); json.set(at, { [`§shop/${head}`]: { kind: "behavior", code: [] } }); }
+        if (sub && this.bare.includes(head) && side === "now" && !md.has(at)) { md.set(at, `# §shop/${head} — The ${head}\n`); json.set(at, { [`§shop/${head}`]: { kind: "behavior", code: [] } }); }
+        if (sub && !this.bare.includes(head) && !md.has(at)) { md.set(at, `# §shop/${head} — ${head}\n\nThe area.\n`); json.set(at, { [`§shop/${head}`]: { kind: "behavior", code: [] } }); }
         if (words === null || !words) continue;
         md.set(at, `${md.get(at) ?? ""}${md.has(at) ? "\n" : ""}${sub ? "##" : "#"} ${id} — ${n}\n\n${words}\n`);
         json.set(at, { ...json.get(at), [id]: { kind: "behavior", ...(side === "was" ? w.recWas ?? this.plain(w.rec) : w.rec) } });

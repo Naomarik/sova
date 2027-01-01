@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import type { PlanGroup, PlanLine } from "../../shared/spec-ledger";
 
-/** A group holds at most this many promises, */
+/** A group holds at most this many promises, those not counted that are a heading with no words of its own, */
 export const GROUP_PROMISES = 10;
 /** and at most this much to read: a promise weighs its words, and its changed words three times more. */
 export const GROUP_WEIGHT = 16_000;
@@ -17,6 +17,8 @@ export interface DivisionPromise {
   changed: number;
   requires: readonly string[];
   code: readonly string[];
+  /** A title and nothing under it, before and now: it has its place and its review, and takes no promise's room. */
+  bare?: boolean;
 }
 export interface ProposedGroup { promises: string[]; weight: number }
 
@@ -62,7 +64,9 @@ export function propose(promises: readonly DivisionPromise[], listers: (file: st
   const links = strengths(promises, listers);
   // Group by its first promise; a joined one is empty.
   const groups = promises.map((_, i) => ({ has: [i], weight: weights[i]!, to: new Map(links.get(i) ?? []) }));
-  const fits = (a: (typeof groups)[number], b: (typeof groups)[number]) => a.has.length + b.has.length <= max.promises && a.weight + b.weight <= max.weight;
+  type Group = { has: number[]; weight: number };
+  const full = (g: Group) => g.has.filter((i) => !promises[i]!.bare).length;
+  const fits = (a: Group, b: Group) => full(a) + full(b) <= max.promises && a.weight + b.weight <= max.weight;
   for (;;) {
     let best: { a: number; b: number; s: number } | undefined;
     for (const [a, g] of groups.entries()) for (const [b, w] of g.to) {
@@ -84,17 +88,17 @@ export function propose(promises: readonly DivisionPromise[], listers: (file: st
     into.to.delete(best.b);
     Object.assign(from, { has: [], weight: 0, to: new Map() });
   }
-  const left = groups.filter((g) => g.has.length), small = (g: { has: number[]; weight: number }) => g.weight < max.weight / 3 && g.has.length <= 3;
-  const packed: { has: number[]; weight: number }[] = [];
+  const left = groups.filter((g) => g.has.length), small = (g: Group) => g.weight < max.weight / 3 && full(g) <= 3;
+  const packed: Group[] = [];
   for (const g of left.filter(small)) {
-    const into = packed.find((p) => p.has.length + g.has.length <= max.promises && p.weight + g.weight <= max.weight);
+    const into = packed.find((p) => fits(p, g));
     if (into) { into.has.push(...g.has); into.weight += g.weight; }
     else packed.push({ has: [...g.has], weight: g.weight });
   }
   // What is small still goes where there is room, or a handful of promises would ask for a team.
   const out = left.filter((g) => !small(g)).map(({ has, weight }) => ({ has: [...has], weight }));
   for (const g of packed) {
-    const into = small(g) ? out.filter((p) => p.has.length + g.has.length <= max.promises && p.weight + g.weight <= max.weight).sort((a, b) => a.weight - b.weight)[0] : undefined;
+    const into = small(g) ? out.filter((p) => fits(p, g)).sort((a, b) => a.weight - b.weight)[0] : undefined;
     if (into) { into.has.push(...g.has); into.weight += g.weight; } else out.push(g);
   }
   return out
@@ -144,7 +148,8 @@ export function divide(root: string, d: Divided, used: Iterable<string>, before?
   const index = new Map(d.promises.map((p, i) => [p.id, i])), links = strengths(d.promises, d.listers), fresh = d.promises.filter((p) => !placed.has(p.id));
   for (const p of fresh) {
     const to = links.get(index.get(p.id)!), pull = (g: PlanGroup) => g.promises.reduce((n, id) => n + (to?.get(index.get(id)!) ?? 0), 0), weight = weightOf(p);
-    const best = groups.filter((g) => g.promises.length && g.promises.length < GROUP_PROMISES && g.weight + weight <= GROUP_WEIGHT).sort((a, b) => pull(b) - pull(a) || a.weight - b.weight)[0];
+    const room = (g: PlanGroup) => p.bare || g.promises.filter((id) => !there.get(id)!.bare).length < GROUP_PROMISES;
+    const best = groups.filter((g) => g.promises.length && room(g) && g.weight + weight <= GROUP_WEIGHT).sort((a, b) => pull(b) - pull(a) || a.weight - b.weight)[0];
     if (best) { best.promises.push(p.id); best.weight += weight; }
     else groups.push({ g: `g${next++}`, promises: [p.id], lines: [], weight });
   }

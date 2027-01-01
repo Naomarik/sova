@@ -374,7 +374,7 @@ async function opens(r: Reviewed, add: Desk["add"], caller: LedgerCaller, o: { s
 }
 function begun(work: WorkId, seq: number, b: LineOf<"begin">, files: string[], shown: string[], note?: string): string {
   return [
-    `Compare ${nameOf(b.subject)} with what was built now, then report with version ${versionId(work, seq)}.`,
+    `Compare ${nameOf(b.subject)} with what was built now, then report with version ${versionId(work, seq)}, which is for this one alone.`,
     ...(b.version.unreadable ? [`${b.version.unreadable} can't be read, so only unchecked can be reported.`] : []),
     ...(note ? [note] : []),
     ...(b.subject === JOURNEY || isLine(b.subject) ? [] : [files.length ? `Its code: ${files.join(", ")}` : "It lists no code. Name in files what you read for it, or say in tried what you read."]),
@@ -454,7 +454,7 @@ async function saves(o: Saving): Promise<string> {
   const says = (l: Pick<LineOf<"review">, "verdict" | "why" | "tried" | "links"> & { found: readonly Omit<Finding, "id">[]; still: readonly string[]; settled: readonly string[]; never: readonly { find: string; why: string }[] }) => JSON.stringify([l.verdict, l.why ?? "", l.tried, l.found.map(bare), [...l.still].sort(), [...l.settled].sort(), l.links ?? [], l.never.map((x) => [x.find, x.why]).sort()]);
   if (before !== undefined) {
     const l = f.reviews.find((x) => x.line.seq === before)!.line;
-    if (says({ ...l, still: l.still.map((x) => x.find), settled: l.settled.map((x) => x.find), never: l.mistaken ?? [] }) !== says({ verdict, ...(call.why?.trim() ? { why: call.why.trim() } : {}), tried: call.tried, found, still, settled: gone, never, links })) refuse(`That version has a result already: ${SAID[l.verdict]}. To say something else, begin again.`);
+    if (says({ ...l, still: l.still.map((x) => x.find), settled: l.settled.map((x) => x.find), never: l.mistaken ?? [] }) !== says({ verdict, ...(call.why?.trim() ? { why: call.why.trim() } : {}), tried: call.tried, found, still, settled: gone, never, links })) refuse(`Version ${call.version.trim()} is of ${nameOf(subject)}, which has its result: ${SAID[l.verdict]}. To report another one, use the version its own begin gave you. ${caller.seat ? "This result stands." : `To change this result, begin ${nameOf(subject)} again.`}`);
     return savedWords(o, l);
   }
   // What it compared has to be what is there.

@@ -166,7 +166,8 @@ sections that fold, in this order:
 - **Team**: how the work was divided, what each worker finished, and its report to read whole.
 - **End check**: a progress bar from when the review begins until nothing is missing ("31 of 43 reviewed"), also
   when new work took the done mark back, and none once the work is marked done or landed. Then how many promises match
-  the code, differ and couldn't be checked. Opened, it shows each group of promises with its reviewer and whether that
+  the code, differ and couldn't be checked. After a landing it goes on showing what landed, where
+  that is on record, until the next done mark needs a review. Opened, it shows each group of promises with its reviewer and whether that
   one is running, between turns or ended, the lines you agreed, the
   links between groups and the whole journey, what the chat said wasn't checked, and a summary when the
   reviewers wrote one. An agreed line or the journey whose review is out of date reads **To review again**.

@@ -57,8 +57,12 @@ export function division(s: Standing): string {
 
 /** Those there is something to say of: one whose promises all landed, and that waits for nothing, is over. */
 export const groupsLeft = (s: Standing): Standing["groups"] => s.groups.filter((g) => g.promises || g.waits || g.reviewers.some((r) => r.holds));
-/** How far it all is. `number`: how a question is named to who asks. */
-export function progress(s: Standing, whole: boolean, number: (id: string) => string): string {
+/** What was reviewed before is given out only once the chat asks. `who`: how the one who reads it is told that the chat does. */
+export const againFirst = (them: readonly Subject[], who: "Call" | "The chat has to call"): string =>
+  them.length ? `${who} spec_review with op "again" first: until then no reviewer is given ${some(them.map(nameOf), 40)}, which ${them.length > 1 ? "have" : "has"} to be reviewed again.` : "";
+/** How far it all is. `number`: how a question is named to who asks. `first`: what has to be called before a reviewer gets what is
+ * to be reviewed again. */
+export function progress(s: Standing, whole: boolean, number: (id: string) => string, first = ""): string {
   const { counts: c } = s, out: string[] = [];
   // Landed, with nothing on record of what its review had come to: what came after doesn't stand in for it.
   const counted = !s.rests || !!s.landing;
@@ -71,7 +75,7 @@ export function progress(s: Standing, whole: boolean, number: (id: string) => st
   if (counted) for (const g of groupsLeft(s)) out.push(`${g.g}: ${g.reviewed} of ${g.promises} promises. ${g.reviewers.length ? g.reviewers.map((r) => `${r.name}${r.holds ? (r.working ? ", at work on it" : ", has it but isn't running") : ", had it"}`).join("; ") : "Nobody has taken it"}.`);
   const again = s.subjects.filter((x) => x.outdated || (x.current && s.missing.some((m) => m.subject === x.subject))), never = s.subjects.filter((x) => !x.current && !x.outdated);
   if (counted && never.length && s.plan) out.push(`No result yet: ${some(never.map((x) => nameOf(x.subject)), 40)}.`);
-  if (counted && again.length) out.push(`To review again: ${again.map((x) => `${nameOf(x.subject)} (${s.missing.find((m) => m.subject === x.subject)?.why ?? "it changed"}${x.files?.length ? `: ${some(x.files, 5)}` : ""})`).join("; ")}.`);
+  if (counted && again.length) out.push(`To review again: ${again.map((x) => `${nameOf(x.subject)} (${s.missing.find((m) => m.subject === x.subject)?.why ?? "it changed"}${x.files?.length ? `: ${some(x.files, 5)}` : ""})`).join("; ")}.${first && ` ${first}`}`);
   const open = s.findings.filter((f) => f.open);
   if (open.length) out.push(`Open differences:\n${open.map(listed).join("\n")}`);
   const choices = s.findings.filter((f) => f.kind === "choice" && !f.state.startsWith("settled"));

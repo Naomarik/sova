@@ -207,6 +207,7 @@ test('landed, the end check rests just as long as the done mark asks for nothing
     // The mark, status and the end check say one thing.
     const asks = await draftNeed(it.s.root, it.s.draft), { review } = await it.work(), status = (await it.chat.call({ op: 'status' })).split('\n\n');
     assert.equal(/waits for no review/.test(status.at(-1)!), !asks, what);
+    for (const said of [status.join(), await it.chat.call({ op: 'plan' })]) assert.equal(/call spec_review with op "again" first/i.test(said), !!want[2], `${what}: a reviewer gets nothing of it before that, and while it rests nobody is sent to ask`);
     assert.ok(status.some(l => l.startsWith(`Reviewed: ${review!.done} of ${review!.of} `)), what);
     if (!asks) assert.deepEqual([review!.state, review!.lines.done, review!.lines.of, review!.promises.matches], ['done', 2, 2, 2], what);
     if (what === 'a promise put back') assert.deepEqual((await it.view()).groups.flatMap(g => g.rows).filter(r => r.id === TAX), [], 'the draft changes it no more, so no row of it says an old result');

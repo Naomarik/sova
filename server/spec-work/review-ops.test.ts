@@ -362,6 +362,38 @@ test("an agreed line whose fix changed nothing of the line is still reviewed aga
   assert.equal((await w.now()).findings[0]!.state, "settled-before");
 });
 
+test("what changed after its review is given to nobody until the chat calls again: plan, status and the refusal of take say so, and only then", async () => {
+  const w = shop(["total", "tax"]), FIRST = /spec_review with op "again"/, lead = w.seat("lead", "coordinator");
+  const says = async () => [await w.chat.call({ op: "plan" }), await w.chat.call({ op: "status" })];
+  const call = (who: string, ids: string, have: string) => `${who} spec_review with op "again" first: until then no reviewer is given ${ids}, which ${have} to be reviewed again.`;
+  for (const t of await says()) assert.doesNotMatch(t, FIRST, "a first review");
+  await w.alone.call({ op: "take" });
+  await w.alone.reviews(TAX);
+  for (const t of await says()) assert.doesNotMatch(t, FIRST, "half of a first review");
+  await w.alone.all();
+  for (const t of await says()) assert.doesNotMatch(t, FIRST, "all reviewed");
+  w.s.code("total", 2);
+  const [plan, status] = await says() as [string, string];
+  assert.ok(plan.endsWith(`\n\n${call("Call", TOTAL, "has")}\n\nStart one worker with review: "${w.s.draft}" (it built, coordinated and wrote none of it).`), plan);
+  assert.ok(status.includes(`To review again: ${TOTAL} (its code changed since its review: src/total.ts); the journey as a whole (the journey: what it was reviewed on has changed). ${call("Call", TOTAL, "has")}`), status);
+  assert.ok((await lead.call({ op: "status" })).includes(call("The chat has to call", TOTAL, "has")));
+  const next = w.seat("next", "alone");
+  await refused(next.call({ op: "take" }), new RegExp(`Still missing: ${TOTAL}\\. The chat has to call spec_review with op "again" first: .* End your turn and say so\\.`));
+  // Called as they say, it is given out, and nothing says it any more.
+  await w.chat.call({ op: "again" });
+  for (const t of await says()) assert.doesNotMatch(t, FIRST, "asked for");
+  assert.match(await next.call({ op: "take" }), /a second review in group/);
+  await next.all();
+  // One changed again and one never reviewed: only the first needs the call.
+  w.s.code("tax", 3);
+  w.s.list([...w.s.lines, "in colour"]);
+  for (const t of await says()) assert.ok(t.includes(call("Call", TAX, "has")), t);
+  w.s.code("total", 3);
+  for (const t of await says()) assert.ok(t.includes(call("Call", `${TAX}, ${TOTAL}`, "have")), t);
+  // While its list is gone, again is refused as plan is: status doesn't send the chat there.
+  w.s.list([]);
+  assert.doesNotMatch(await w.chat.call({ op: "status" }), FIRST);
+});
 test("a set that changes: what there is keeps its place and its reviews, and the journey is asked again", async () => {
   const w = shop(["total"]);
   await w.chat.call({ op: "plan" });

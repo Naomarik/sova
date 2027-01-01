@@ -6,7 +6,7 @@ import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { landsOn } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { ReviewedCode } from "../session-spec-code";
 import { execGit, queueTargetOfTree } from "../worktrees";
-import { difference, division, inParts, nameOf, progress, SAID, some, stateWords } from "./answers";
+import { againFirst, difference, division, inParts, nameOf, progress, SAID, some, stateWords } from "./answers";
 import { Desk, heldBy, type Known, numberIn, placeOf, type Place, refuse, rootsFor } from "./desk";
 import { divide, settle, weightOf } from "./division";
 import { fold, type FoldedAssign, lastOf, roundOf, wasAnswered } from "./fold";
@@ -30,7 +30,7 @@ const planNow = (d: Desk) => planOf(d.f, d.place.root);
 // ── dividing ─────────────────────────────────────────────────────────────────
 
 export async function status(caller: LedgerCaller, call: Of<"status">): Promise<string> {
-  return Desk.at(caller, await placeOf(caller, call, true), async (d) => progress(endCheckOf(await standingOf(ledgerOf(d), d.now)), caller.seat?.duty === "coordinator", await numberIn(caller, d.place.work)), { reading: true });
+  return Desk.at(caller, await placeOf(caller, call, true), async (d) => progress(endCheckOf(await standingOf(ledgerOf(d), d.now)), caller.seat?.duty === "coordinator", await numberIn(caller, d.place.work), againFirst(await unasked(d), caller.seat ? "The chat has to call" : "Call")), { reading: true });
 }
 
 export async function plan(caller: LedgerCaller, call: Of<"plan">): Promise<string> {
@@ -39,7 +39,7 @@ export async function plan(caller: LedgerCaller, call: Of<"plan">): Promise<stri
     const now = await standingOf(ledgerOf(d), d.now);
     const next = !now.plan!.settled ? `Start a review team: team_create with review: "${d.place.draft}", one reviewer for each group but at most ${AT_ONCE}, and one more with last: true. Its coordinator settles these groups.`
       : now.groups.length > 1 ? "It is settled: status says who has what." : `Start one worker with review: "${d.place.draft}" (it built, coordinated and wrote none of it).`;
-    return `${division(now)}\n\n${next}`;
+    return [division(now), againFirst(await unasked(d), "Call"), next].filter(Boolean).join("\n\n");
   });
 }
 
@@ -105,6 +105,12 @@ async function offered(d: Desk, s: Subject): Promise<"first" | "again" | null> {
   const named = lastOf(d.f.agains, (a) => a.root === d.place.root && a.subjects.includes(s));
   return named && !mine.some((r) => r.begin.seq > named.seq) ? "again" : null;
 }
+/** Reviewed once and to be reviewed again, which nobody is given before the chat asks for it with `again`. The journey needs no asking. */
+async function unasked(d: Desk): Promise<Subject[]> {
+  const out: Subject[] = [], { held } = d.now;
+  if (held && !held.problems.length && !held.listUnread && !d.now.rests && !listTrouble(d.f, d.now).length && planNow(d)) for (const s of await d.awaited()) if (s !== JOURNEY && !(await offered(d, s))) out.push(s);
+  return out;
+}
 const openAssigns = (d: Desk) => [...d.f.assigns.values()].filter((a) => a.line.root === d.place.root && openSubjects(d.f, a).length > 0);
 
 export async function take(caller: LedgerCaller, call: Of<"take">): Promise<string> {
@@ -161,7 +167,7 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
     const waits = await d.awaited(), lines: Subject[] = [];
     for (const s of plan.last.lines) if (await offered(d, s)) lines.push(s);
     const missing = [...waits].filter((s) => s !== JOURNEY && !lines.includes(s));
-    if (missing.length) return refuse(`The last part comes when everything else has a result for what is there now. Still missing: ${some(missing.map(nameOf))}. End your turn and say so.`);
+    if (missing.length) return refuse(`The last part comes when everything else has a result for what is there now. Still missing: ${[`${some(missing.map(nameOf))}.`, againFirst(await unasked(d), "The chat has to call")].filter(Boolean).join(" ")} End your turn and say so.`);
     if (!waits.has(JOURNEY) && !lines.length) return "There is nothing to take: everything has its result. End your turn.";
     const holder = [...lines, JOURNEY].map((s) => taken.get(s)).find((a) => !!a);
     if (holder && working.has(holder.line.to)) return `The last part is with ${holder.line.by.name ?? "another reviewer"}. End your turn.`;

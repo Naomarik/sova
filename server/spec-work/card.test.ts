@@ -20,7 +20,7 @@ const decision = (outcome: "accept" | "change", text = outcome === "accept" ? "K
 async function card(...more: Parameters<typeof differs>[0][]) {
   const s = new Shop(["total"], { draft: `card-${++n}` }), id = `c${n}`, me: LedgerCaller = s.chat(id), chat = new Hands(me, review), reviewer = new Hands({ ...s.seat(`${id}-r`), chat: id }, review);
   shops.push(s);
-  setSessions({ working: () => false, gone: async (x) => gone.has(x), workerOf: (_, who) => (who === "ag_1" || who === "Ann" ? { session: `${id}-ann`, worker: "ag_1", name: "Ann" } : { refused: `${who} is no worker of this chat: give its ag_NN.` }) });
+  setSessions({ working: () => false, gone: async (x) => gone.has(x), workerOf: (_, who) => (who === "ag_1" || who === "Ann" ? { session: `${id}-ann`, worker: "ag_1", name: "Ann" } : who === "ag_2" || who === "Rita" ? { session: `${id}-r`, worker: "ag_2", name: "Rita" } : { refused: `${who} is no worker of this chat: give its ag_NN.` }) });
   await chat.call({ op: "plan" });
   await reviewer.call({ op: "take" });
   const ids = await reviewer.reviews(TOTAL, { result: "differs", found: (more.length ? more : [{}]).map((m) => differs(m)) });
@@ -90,6 +90,16 @@ test("nothing is recorded where the card says something that can't be", async ()
   assert.equal(w.lines().length, had);
   await w.put(sends(0, "me"));
   assert.equal((await w.now()).findings[0]!.rounds[0]!.sent!.to, w.id);
+});
+
+test("a change is given to nobody who reviews the work, by name or ag_NN; to another worker it is", async () => {
+  const w = await card();
+  await w.put((d) => { answers("change")(d); release(d); });
+  const had = w.lines().length;
+  for (const who of ["Rita", "ag_2"]) refusal(await w.put(sends(0, who)), /Rita reviews this work, so it can't have a change to make: give it to somebody else/);
+  assert.deepEqual([w.lines().length, await w.state()], [had, "to-change 1"], "nothing of it is on record");
+  await w.put(sends());
+  assert.equal(await w.state(), "changing 1");
 });
 
 test("a second round on the same question: it still differs, is asked again, and is settled there; the first stays", async () => {

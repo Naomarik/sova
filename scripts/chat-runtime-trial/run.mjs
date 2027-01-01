@@ -4525,6 +4525,8 @@ async function trv4() {
   R.check(r[0]?.message.isError, `trv4: no fix for an answer that isn't released (${rvShort(r[0])})`);
   r = await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_77" }));
   R.check(r[0]?.message.isError && !rvKinds().includes("sent"), `trv4: nor for a worker nobody knows (${rvShort(r[0])})`);
+  r = await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "reviewer" }));
+  R.check(/reviewer reviews this work, so it can't have a change to make/.test(rvText(r[0])) && r[0]?.message.isError && !rvKinds().includes("sent"), `trv4: nor for the one who reviews the work (${rvShort(r[0])})`);
   r = await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_02" }));
   const sent = rvLines().filter((l) => l.kind === "sent");
   R.check(!r[0]?.message.isError && sent.length === 1 && sent[0].items[0].name === "Ann", `trv4: the change is on record as Ann's (${rvShort(r[0])}; ${JSON.stringify(sent[0]?.items)})`);

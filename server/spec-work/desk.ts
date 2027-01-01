@@ -3,13 +3,14 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonical, isWithin } from "../../pi-config/extensions/worktrees/state.ts";
-import { listedDrafts, readAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
+import { listedDrafts, parseAgreed, readAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import type { FindingRound, LedgerCaller, LedgerFact, LedgerLine, LineBy, LineOf, Subject, WorkId } from "../../shared/spec-ledger";
+import { ownDraft } from "../spec-kept";
 import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
 import { decisionsWith, isChoice, mendedSubjects, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
-import { isUnread, LedgerBroken } from "./store";
+import { isUnread, LedgerBroken, type LedgerEntry } from "./store";
 import { byOf, ensureWork, foreignOf, nowOf, SERVER, store } from "./works";
 
 /** Why a call is refused, as the agent reads it. Nothing was saved. */
@@ -38,6 +39,16 @@ function withList(root: string): { draft: string; work: WorkId }[] {
   });
 }
 
+/** Whether a draft is this chat's, or this worker's chat's, by the one rule there is for it (`ownDraft`). */
+function isOwn(caller: LedgerCaller, { root, draft }: Place, index: ReadonlyMap<WorkId, LedgerEntry>): boolean {
+  const who = draftIdentity(root, draft), agreed = readAgreed(draftFolder(root, draft));
+  if (!who || "why" in who) return false;
+  return ownDraft({
+    tracked: caller.kind === "chat" && root !== rootAt(caller.roots[0]!), chats: agreed.state === "ok" ? parseAgreed(agreed.text).sections.map((s) => s.chat) : [], session: caller.chat,
+    made: Date.parse(who.made ?? "") || undefined, touches: [], copy: !!who.work && index.get(who.work)?.chats.get(caller.chat) === "chat",
+  });
+}
+
 /** `kept`: a draft that is gone is enough, known from the chat's own records. */
 export async function placeOf(caller: LedgerCaller, call: { draft?: string; root?: string }, kept = false): Promise<Place> {
   if (caller.seat) {
@@ -55,6 +66,11 @@ export async function placeOf(caller: LedgerCaller, call: { draft?: string; root
       const late = roots.flatMap((root) => withList(root).map((d) => ({ root, ...d })));
       const its = late.filter((d) => named.some((id) => index.get(d.work)?.finds.has(id)));
       found = (its.length ? its : late).map(({ root, draft }) => ({ root, draft }));
+    }
+    if (found.length > 1) {
+      // A main folder keeps other chats' drafts too: one of them is never meant where this chat has its own.
+      const index = await store.index(), own = found.filter((f) => isOwn(caller, f, index));
+      if (own.length) found = own;
     }
     if (found.length === 1) return found[0]!;
     if (found.length) refuse(`Name the draft (and root): ${found.map((f) => `${f.draft} in ${f.root}`).join(", ")}.`);

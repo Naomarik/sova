@@ -177,6 +177,7 @@ test("landed while a worker has the change: its fix is taken with no draft named
   await w.ben.call(fix);
   assert.equal(await w.state(a!), "changed");
   const other = shop(["total"], { root: w.s.root });
+  await w.chat.call({ op: "plan", draft: other.s.draft });
   land(other.s);
   await w.ben.call(fix);
   await assert.rejects(w.ben.call({ op: "result", results: [{ id: TOTAL, result: "met" }] }), (e: Error) => e.message.includes("Name the draft") && e.message.includes(w.s.draft) && e.message.includes(other.s.draft));

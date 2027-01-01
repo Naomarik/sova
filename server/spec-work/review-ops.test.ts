@@ -361,6 +361,27 @@ test("a damaged record refuses every call and says so; one that isn't there yet 
   assert.ok("refused" in seat && /damaged/.test(seat.refused), "and no reviewer is started on it");
 });
 
+test("of several drafts a call with no name is of the one that is this chat's: never by guess where two are, or none", async () => {
+  const main = shop(["total"]), tree = shop(["tax"]), me = "01a2b3c4-aaaa-7bbb-8ccc-0000000000ff", none = (k: number) => assert.equal(main.lines().length + tree.lines().length, k);
+  const heads = (w: typeof main, chat: string) => w.s.put(join(w.s.dir, "agreed.md"), `Replies are message ids in chat ${chat}.\n\n- A1. You said (bbbb2222): "in numbers".\n`);
+  const both = main.as({ ...main.s.chat(me), roots: [main.s.root, tree.s.root] }), ben = main.as({ ...main.s.worker("ben"), chat: me, roots: [main.s.root, tree.s.root] });
+  await refused(both.call({ op: "plan" }), /Name the draft/);
+  heads(tree, me);
+  none(0);
+  assert.match(await both.call({ op: "plan" }), /tax/);
+  await ben.call({ op: "result", results: [{ id: TAX, result: "met" }] });
+  assert.ok(tree.kinds().includes("result"), "its worker's call too");
+  assert.equal(main.lines().length, 0);
+  // Its own folder has one of its own as well: it has to say which.
+  heads(main, me);
+  await refused(both.call({ op: "plan" }), new RegExp(`${main.s.draft} in .*${tree.s.draft} in`));
+  heads(main, "01a2b3c4-aaaa-7bbb-8ccc-0000000000ee");
+  assert.match(await both.call({ op: "status" }), /tax/);
+  // One it took over and wrote on is its own from then.
+  await both.call({ op: "plan", draft: main.s.draft });
+  await refused(both.call({ op: "status" }), /Name the draft/);
+});
+
 test("a call names its draft where it has to, and only in a folder of its own", async () => {
   const w = shop(["total"]), other = shop(["tax"]);
   const both = w.as({ ...w.chat.who, roots: [w.s.root, other.s.root] });

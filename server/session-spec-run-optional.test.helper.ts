@@ -2,8 +2,10 @@
 // it or after it, also from another branch once the first worktree is gone. Each journey is whole: the chat does what
 // spec/AGREED.md says, workers build and review, the project's own queue lands, and the open tab is read at every step.
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { CHANGE, KEEP, type Now, Reviewed, reviewed, rv } from "./session-spec-review-work.test.helper";
-import { git, landing, LiveChat, says, Tab, type Target, until } from "./session-spec-run.test.helper";
+import { git, landing, LiveChat, says, Tab, type Target, text, until } from "./session-spec-run.test.helper";
 
 export const START = "A● P● B● C●", LANDED = "Landed. The promises are official.", KEPT_WITH = " What you agreed is kept with this chat.";
 const RECORDED = "Accepted. On the promise's record.", RIGHT = "Changed and reviewed again", NEWER = ", newer work since", ONCE = " 1 changed and reviewed again.";
@@ -206,4 +208,37 @@ export async function changedElsewhere(t: Target): Promise<Left> {
   await next.shows(tab, "the follow-up, gone too", { ...over, sentence: `${LANDED}${KEPT_WITH}` });
   await tab.close();
   return { work, last, more: (again) => next.shows(again, "the follow-up, opened again", over) };
+}
+
+/** Wording out of date, which asks at once, seen from three sides: where the reviewer's last words are it goes to them, in the
+ * reviewer's own chat to the review itself, and in another chat on the same work, which has neither, it says who reported it. */
+export async function reportedBy(t: Target, minor: string[], name: string, n: string) {
+  const work = new Reviewed(await LiveChat.start(t, t.project, minor), name, [n]), ITEM = `The ${n} is shown The promise's words are out of date.`;
+  await work.listed3();
+  await work.written();
+  await work.builds();
+  const rita = await work.worker("Rita", { review: true });
+  await work.saved(1, () => rita.more(reviewed(n, { found: [{ kind: "stale", what: `the ${n} is in words` }] })));
+  await rita.ends();
+  const own = await Tab.open(t, work.chat.path);
+  await work.shows(own, "in the chat that had it reviewed", { needs: [ITEM] });
+  await own.lands(own.need(ITEM.slice(0, 12)).getByRole("button"), /That is all from me, Rita/);
+  await own.close();
+
+  const two = await LiveChat.start(t, t.project, minor), list = `${work.dir}/agreed.md`;
+  const asked = await two.say("Take it over, and make it bold.", [{ call: "worktree", args: { action: "attach", path: work.tree } }, says("I have it.")]);
+  writeFileSync(list, readFileSync(list, "utf8").replace("\n\nLeft to us", `\n\nReplies are message ids in chat ${two.id}.\n\n- A2. You said (${asked}): it is bold.\n\nLeft to us`));
+  const other = await Tab.open(t, two.path), item = other.need(ITEM.slice(0, 12));
+  await until("another chat's item says who reported it", async () => (await text(item).catch(() => "")) === `${ITEM} Reported by Rita`).catch(async () => assert.equal(await text(other.root.locator(".spec-needs")), `${ITEM} Reported by Rita`));
+  assert.equal(await item.getByRole("button").count(), 0, "a way to a place that isn't there");
+  await other.shot(`84-reported-by-${name}`);
+  await other.close();
+
+  const dir = dirname(work.chat.path), file = readdirSync(dir).find((f) => f.endsWith(".jsonl") && join(dir, f) !== work.chat.path && readFileSync(join(dir, f), "utf8").includes("Review this work: call take."));
+  assert.ok(file, "the reviewer's own chat");
+  const hers = await Tab.open(t, join(dir, file));
+  await until("the reviewer's own item", async () => (await hers.root.locator(".spec-needs li").count()) === 1);
+  assert.doesNotMatch(await text(hers.root.locator(".spec-needs")), /Reported by/, "in its own tab it is the reporter");
+  await hers.lands(hers.root.locator(".spec-needs").getByRole("button"), /spec.?review/i);
+  await hers.close();
 }

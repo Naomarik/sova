@@ -2,7 +2,7 @@
 // across it or after it. Those left open, a second round, cards off and a name used again are in session-spec-review-*; what
 // cleans up in between is in session-spec-run-cleanup-browser. Set up like session-spec-run-browser. Chrome or Chromium must be installed.
 import { test } from "node:test";
-import { acceptedAfter, allAccepted, fixedWhileQueued, landedMeanwhile, type Left, noDifferences } from "./session-spec-run-optional.test.helper";
+import { acceptedAfter, allAccepted, fixedWhileQueued, landedMeanwhile, type Left, noDifferences, reportedBy } from "./session-spec-run-optional.test.helper";
 import { runHarness } from "./session-spec-run-harness.test.helper";
 
 const h = runHarness(), left: Left[] = [];
@@ -17,3 +17,5 @@ test("each of them opened again after its worktree went and the server restarted
   await h.s.restart();
   for (const { work, last, more } of left) await work.again(last, async () => {}, more);
 });
+test("a review that asks: its place in the chat, its reviewer's name where there is none, and in the reviewer's own tab the review", { timeout: 180_000 }, () => reportedBy(h.t, ["spec", "align"], "reported", "fare"));
+test("the same with alignment cards off", { timeout: 180_000 }, () => reportedBy(h.t, ["spec"], "reported-off", "route"));

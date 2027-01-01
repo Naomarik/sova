@@ -11,7 +11,7 @@ import { hostOf } from "../lib/mesh";
 import { specPromiseHref } from "../lib/projects-route";
 import { sessionFeedOpen } from "../lib/session-feed";
 import {
-  blockSentence, branchName, byLine, changeChip, count, draftFacts, draftState, type FilterKey, firstMoved, history, type HistoryLine, leadDraft, needLine, needPlace, needsAnswer, needTitle, openWords,
+  blockSentence, branchName, byLine, changeChip, count, draftFacts, draftState, type FilterKey, firstMoved, history, type HistoryLine, leadDraft, needLine, needPlace, needsAnswer, needReporter, needTitle, openWords,
   pageRows, placeOf, readLabel, rowName, rowTitle, rowWords, SPEC_ROWS, specPage, workChip, workersOf,
 } from "../lib/session-spec";
 import { type Block, headingTitle, prose, proseChanges, titleText, withoutHeading } from "../lib/spec-prose";
@@ -226,7 +226,7 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
         <Show when={branchOf(p.need)}>{branch => <p class="text-mono spec-need-branch">{branch()}</p>}</Show>
         <h5 class="spec-need-title"><Title text={needTitle(p.need)} /></h5>
         <p class="text-caption spec-need-line">{line()}<Show when={needPlace(p.need)}>{place => <> · <span class="text-mono spec-need-place">{place()}</span></>}</Show></p>
-        <Show when={!p.need.jump && p.need.worker}><p class="text-caption">Reported by {p.need.name ?? p.need.worker}</p></Show>
+        <Show when={needReporter(p.need)}>{who => <p class="text-caption">Reported by {who()}</p>}</Show>
       </div>
       <Show when={p.need.jump || needsAnswer(p.need)}>
         <button type="button" class={`button button-sm${p.first ? " button-primary" : ""}`} aria-label={`${verb()}: ${titleText(needTitle(p.need))}`}

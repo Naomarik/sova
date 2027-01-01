@@ -115,6 +115,14 @@ test("a review with no place in the chat says who reported it: the name on recor
   const said = () => o.page.locator(".spec-need .spec-need-main > p:last-child").allInnerTexts();
   await until("both reviews show", async () => (await said()).length === 2);
   assert.deepEqual(await said(), ["Reported by Alerts builder", "Reported by Worker 2"]);
+  // A review on the work's record has its reviewer's name and no Worker N: that name, or with none known nothing. A worker that
+  // stopped is named by the item's title already.
+  const { worker: _, ...record } = review;
+  o.say({ ...STATES.building, view: { ...STATES.building.view, needs: [{ ...record, key: "r3", name: "Second reviewer" }, { ...record, key: "r4" }, { key: "r5", kind: "stopped", line: "A3", name: "Worker", text: "Which one?", group: "g" }] } });
+  await h.refresh(o);
+  await until("the three show", async () => (await said()).length === 3);
+  assert.deepEqual(await said(), ["Reported by Second reviewer", "The promise's words are out of date.", "Which one?\nThat part waits for your answer."]);
+  assert.equal(await o.page.locator(".spec-need button").count(), 0);
   await h.close(o);
 });
 

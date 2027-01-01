@@ -310,6 +310,10 @@ export function needLine(n: SpecNeed): string {
     case "waiting": case "nobody": return n.text ?? "";
   }
 }
+/** Who reported it, where there is no place in the chat to go to. A review on the work's record has a name alone, or nobody
+    known; what a worker stopped on says in its title who that is. */
+export const needReporter = (n: SpecNeed): string | undefined =>
+  n.jump ? undefined : n.worker ? n.name ?? n.worker : n.kind === "stale" || n.kind === "disagreement" ? n.name : undefined;
 export const needPlace = (n: SpecNeed): string => (n.kind === "question" ? [n.card, n.question].filter(Boolean).join(" · ") : "");
 
 /* ---- An opened row ---- */

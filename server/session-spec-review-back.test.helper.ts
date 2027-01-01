@@ -1,6 +1,6 @@
 // What is put back: a chat that goes back to before it took its done mark back, and a draft whose own files go missing.
 import assert from "node:assert/strict";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Reviewed, rv } from "./session-spec-review-work.test.helper";
 import { call, LiveChat, says, Tab, type Target, text, until } from "./session-spec-run.test.helper";
@@ -39,8 +39,8 @@ export async function takenBack(t: Target) {
   await tab.close();
 }
 
-/** The agreed list, then the draft's own draft.json, deleted once all is reviewed: the mark waits until it is back and says so, and
- * the tab goes on showing what was agreed and that it was reviewed. */
+/** Once all is reviewed the agreed list is deleted, then draft.json is deleted, emptied, cut short or not readable: the mark waits
+ * until it is back and says so, and the tab goes on showing what was agreed and that it was built and reviewed. */
 export async function filesGone(t: Target) {
   const work = await whole(t, "files-gone", "depth"), tab = await Tab.open(t, work.chat.path), rows = { depth: "Matches" };
   await work.chat.say("Note it.", [rv({ op: "write_open" }), ...work.notes(work.names), says("Noted.")]);
@@ -48,21 +48,32 @@ export async function filesGone(t: Target) {
   await work.shows(tab, "reviewed", open);
   const agreed = await lines();
   assert.match(agreed[0]!, /^A1 .*the depth is in numbers too/);
-  for (const [file, why] of [["agreed.md", /its agreed list is gone: put agreed\.md back/], ["draft.json", /has lost its draft\.json, so Sova can't tell whether its work was reviewed: put it back/]] as const) {
-    const at = join(work.dir, file), had = readFileSync(at);
-    rmSync(at);
-    await work.refusedMark(why);
+  const json = join(work.dir, "draft.json"), list = join(work.dir, "agreed.md"), UNREADABLE = /its draft\.json can't be read/;
+  const states: [what: string, file: string, act: (had: Buffer) => void, refused: RegExp][] = [
+    ["no agreed list", list, () => rmSync(list), /its agreed list is gone: put agreed\.md back/],
+    ["no draft.json", json, () => rmSync(json), /has lost its draft\.json, so Sova can't tell whether its work was reviewed: put it back/],
+    ["draft.json emptied", json, () => writeFileSync(json, ""), UNREADABLE],
+    ["draft.json cut short", json, (had) => writeFileSync(json, had.subarray(0, 40)), UNREADABLE],
+    ["draft.json not readable", json, () => chmodSync(json, 0), UNREADABLE],
+  ];
+  for (const [what, file, act, refused] of states) {
+    const had = readFileSync(file);
+    act(had);
+    await work.refusedMark(refused);
     await tab.refresh();
-    if (file === "agreed.md") {
-      await work.shows(tab, "no agreed list", { ...open, check: "Reviewed · 1 matches", bar: null, chip: "Not marked done" });
+    if (file === list) {
+      await work.shows(tab, what, { ...open, check: "Reviewed · 1 matches", bar: null, chip: "Not marked done" });
       assert.match(await text(tab.section("agreed")), /Kept with this chat/, "nothing says that this is the kept list");
     } else {
-      // Its list still tells which work it is: what was built and reviewed stays ticked, and the row says what can't be read.
-      await work.shows(tab, "no draft.json", { dots: open.dots, rows: { depth: "Draft unavailable" }, bar: null, chip: "Not marked done" });
+      // What was built and reviewed stays ticked, and the row says what can't be read. Where the file is there, how far the
+      // review is may be said in other words.
+      await work.shows(tab, what, { dots: open.dots, rows: { depth: "Draft unavailable" }, chip: "Not marked done", ...(existsSync(file) ? {} : { bar: null }) });
+      assert.doesNotMatch(await text(tab.root), /None on record yet/, `${what}: the review is on record`);
     }
-    assert.deepEqual(await lines(), agreed, `what was agreed went with ${file}`);
-    await tab.shot(`C2-no-${file.replace(".", "-")}`);
-    writeFileSync(at, had);
+    assert.deepEqual(await lines(), agreed, `${what}: what was agreed went with it`);
+    await tab.shot(`C2-${what.replace(/\W/g, "-")}`);
+    if (existsSync(file)) chmodSync(file, 0o644);
+    writeFileSync(file, had);
   }
   await work.chat.say("Mark it.", [work.done(), says("Marked done.")]);
   await tab.refresh();

@@ -6,4 +6,4 @@ import { runHarness } from "./session-spec-run-harness.test.helper";
 
 const h = runHarness();
 test("a done mark taken back stays so in a chat that goes back to before that; one given later counts", { timeout: 300_000 }, () => takenBack(h.t));
-test("the agreed list or draft.json deleted after the review: no mark until it is back, and no promise asks for another review", { timeout: 300_000 }, () => filesGone(h.t));
+test("the agreed list deleted after the review, or draft.json deleted or unusable: no mark until it is back, and no promise asks for another review", { timeout: 300_000 }, () => filesGone(h.t));

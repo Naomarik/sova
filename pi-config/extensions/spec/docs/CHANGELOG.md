@@ -1941,7 +1941,10 @@ hashes are not on master; they are listed only to map old references.
   settled by a draft that was thrown away (1414aca80).
 - On a branch's row: "Reviewed when marked: …", since those counts are the mark's (a666d32b8), its own lines once the rows
   move (665947899), and an open Land confirmation that is never the next branch's (53276d979, 4b3cf3b1c).
-- §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/review-division`,
+- From the real jobs: what was reviewed before and has to be reviewed again is given to nobody until the chat calls `again`;
+  `plan`, `status` and the refusal of `take` now say so (2306d8013). `AGREED.md` tells a chat that builds alone to record a
+  result for each promise it finished (a0c3fd41b), and the Built step says "1 of 5 promises recorded as met" (c880ba81f).
+- §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/review-division`, `/reports`,
   `§app.subagents-pane/spec-tab-review`, `§chat.worktrees/ready-to-land`. Numbers: none measured; no ranking or reading
   command changed.
 

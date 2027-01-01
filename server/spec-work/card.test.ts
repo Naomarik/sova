@@ -250,6 +250,19 @@ test("one chat with a draft of the same name in two projects: the card is about 
   assert.equal("work" in next && next.work, f.work, JSON.stringify(next));
 });
 
+test("a card from before differences were recorded takes its answers, also where its draft is gone or two projects have one of that name", async () => {
+  const w = await card({}), b = new Shop(["ship"], { draft: w.s.draft }), g = new Shop(["total"], { draft: `${w.s.draft}-gone` });
+  shops.push(b, g);
+  g.removes();
+  const old = (draft: string) => ({ ...structuredClone(w.doc), rev: 2, differences: { draft }, questions: w.doc.questions.map(({ finding: _, ...q }) => q) }) as AlignDocument;
+  for (const [what, who, doc] of [["there", w.me, old(w.s.draft)], ["two projects", { ...w.me, roots: [w.s.root, b.root] }, old(w.s.draft)], ["gone", g.chat("old"), old(g.draft)]] as [string, LedgerCaller, AlignDocument][]) {
+    answers("change")(doc);
+    const got = await putCard(who, { doc });
+    assert.ok("answers" in got && !got.answers.q1, `${what}: ${JSON.stringify(got)}`);
+  }
+  refusal(await putCard(w.me, { doc: { ...old("nowhere"), rev: 1 } }), /There is no draft nowhere/);
+});
+
 test("a question dropped asks at once; opened again, or asked anew by another, it is asked", async () => {
   const w = await card();
   await w.put();

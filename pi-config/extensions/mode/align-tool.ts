@@ -79,7 +79,7 @@ async function recordCard(host: AlignToolHost, docs: readonly AlignDocument[], p
 		if (only) throw new AlignError(`${only} can't be checked, because the record of this work can't be reached (${why}). Try again; if it stays so, tell the user`);
 		return { note: `Saved on this card, but not in the record of its work (${why}), so the Spec tab doesn't have it yet, and no worker is handed an answer as released. The next call on this card makes up for it.` };
 	}
-	doc.differences!.work = answer.work;
+	if (answer.work) doc.differences!.work = answer.work;
 	for (const q of doc.questions) {
 		const known = q.finding === undefined ? undefined : answer.findings[q.finding];
 		if (known) q.agreed = { ...(known.line ? { line: known.line } : {}), text: known.agreed };

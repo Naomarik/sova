@@ -12,7 +12,8 @@ import { type Reach, store } from "./works";
 
 export interface OtherCard { card: string; made: string; title: string }
 export interface CardOnRecord {
-  work: WorkId;
+  /** Not there for a card from before differences were recorded, where its work can't be told. */
+  work?: WorkId;
   /** What each difference is, for the worker's card. */
   findings: Record<FindingId, { line?: string; agreed: string }>;
   /** What the user's answer to each question is, null where it has none that stands. */
@@ -88,7 +89,10 @@ const heldWords = (a: { text?: string; choice: string; released: boolean }) => `
 export async function putCard(caller: LedgerCaller, { doc, cards = [], drops = [] }: { doc: AlignDocument; cards?: readonly OtherCard[]; drops?: readonly string[] }): Promise<CardOnRecord | { refused: string } | { unrecorded: string }> {
   try {
     if (!doc.differences) return { refused: `${doc.id} is no card of differences.` };
-    const questions = questionsOf(doc), finds = questions.map((q) => q.finding!), place = await workOf(caller, doc, finds);
+    const questions = questionsOf(doc), finds = questions.map((q) => q.finding!);
+    const place = await workOf(caller, doc, finds).catch((e: unknown) => { if (e instanceof Refused && !finds.length && doc.rev > 1) return undefined; throw e; });
+    // None of its questions names a recorded difference, so there is nothing to check or to record: it goes on as it was.
+    if (!place) return { findings: {}, answers: {}, sent: {} };
     return await Desk.at(caller, place, async (d) => {
       const had = d.f.card, mine = !!had && had.session === caller.session && had.card === doc.id && had.made === doc.createdAt;
       if (had && had.session !== caller.session && !(await sessions().gone(had.session))) refuse(`Another chat has this work's card of differences (${had.card}): differences are asked about there.`);

@@ -143,7 +143,7 @@ export interface CardStanding {
 }
 /** What the work's record answers. unrecorded: it couldn't be written, or nobody knows whether it was. */
 export type CardAnswer =
-	| (CardStanding & { work: string; findings: Record<string, { line?: string; agreed: string }>; mistaken?: Record<string, string> })
+	| (CardStanding & { work?: string; findings: Record<string, { line?: string; agreed: string }>; mistaken?: Record<string, string> })
 	| { refused: string }
 	| { unrecorded: string };
 /** Asks the chat's host to record a card, on its own event bus. drops: the questions this call drops. Nobody listens where no Sova server hosts the chat. */

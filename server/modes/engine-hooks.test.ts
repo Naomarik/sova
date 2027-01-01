@@ -384,7 +384,7 @@ test("a card of differences: the record handed over with its answer carries the 
   // A worker about to start: what it is handed is asked of the record then, whoever it is for.
   const starts = async () => { let asked: Promise<{ card?: string; coordinatorCard?: string }> | undefined; p.emit("mode:worker-discover", { version: 1, reply: (e: typeof asked) => (asked = e) }); const e = await asked!; return [e.card!, e.coordinatorCard!]; };
   for (const card of await starts()) assert.match(card, /Change it/);
-  record = (doc) => { const all = has(doc) as Extract<CardAnswer, { work: string }>; return { ...all, answers: { ...all.answers, q1: { decision: "dec_later", choice: "accept", text: "Leave the color", at: "2027-01-01T10:00:00Z", released: false } } }; };
+  record = (doc) => { const all = has(doc) as Extract<CardAnswer, { answers: unknown }>; return { ...all, answers: { ...all.answers, q1: { decision: "dec_later", choice: "accept", text: "Leave the color", at: "2027-01-01T10:00:00Z", released: false } } }; };
   for (const card of await starts()) { assert.match(card, /Answered, waiting for the user's go-ahead/); assert.doesNotMatch(card.split("Earlier answers")[0]!, /q1 Color[^\n]*Change it|Leave the color/); }
   record = () => ({ unrecorded: "the work's record is damaged" });
   for (const card of [...(await starts()), (p.askWorkerModes() as { card: string }).card]) { assert.match(card, /isn't known which of these answers the user released/); assert.doesNotMatch(card, /Decided with the user|### Decided/); }

@@ -679,13 +679,20 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const placeOf = (f: Fact): SpecJump | undefined => f.rowId ? { rowId: f.rowId, callId: f.event.callId } : finishOf(f.actor, iso(f.event.at));
   const marks = doneMarks(own.branch);
   const branchOf = (group: Group) => branchFacts(group.root, group.recorded).branch;
-  const markOf = (group: Group) => group.worked ? marks.newest(group.root, branchOf(group)) : undefined;
+  /** A work's record says that it was marked done, whoever did it and wherever this chat went back to. The chat's own word stands
+   * for work with no record, and where it is the same mark or a later one, such as one End review off kept in no record. */
+  const newestMark = (own: SpecMark | undefined, works: readonly Pick<WorkFacts, 'record'>[]): SpecMark | undefined => {
+    const kept = works.flatMap(w => w.record?.st?.mark ?? []).sort((a, b) => (a.at < b.at ? -1 : 1)).at(-1);
+    return !kept || (own && (own.commit === kept.commit.slice(0, 7) || (own.at ?? '') >= kept.at)) ? own : { commit: kept.commit.slice(0, 7), at: kept.at };
+  };
+  const markOf = (group: Group) => newestMark(group.worked ? marks.newest(group.root, branchOf(group)) : undefined, group.works);
   const madeOf = (group: Group, draft: string) => {
     const work = group.works.find(w => w.draft === draft);
     return work ? work.made : group.readable ? draftMade(draftPath(group.root, draft)) : undefined;
   };
-  /** Whether its branch was marked done before a draft was made: an earlier draft's mark. A time nobody knows proves nothing. */
-  const earlierMark = (mark: SpecMark | undefined, made: number | undefined) => { const at = Date.parse(mark?.at ?? ''); return !Number.isNaN(at) && !ofDraft(at, made); };
+  /** Whether its branch was marked done before a draft was made: an earlier draft's mark. A time nobody knows proves nothing, and
+   * one on the work's own record is its own. */
+  const earlierMark = (mark: SpecMark | undefined, made: number | undefined, record?: WorkRecord) => { if (mark && record?.st?.mark?.commit.startsWith(mark.commit)) return false; const at = Date.parse(mark?.at ?? ''); return !Number.isNaN(at) && !ofDraft(at, made); };
   /** From when on what is recorded of a promise the copy has is a later draft's of that name, one with no list of its own,
    * since it would have the block. Once its folder is gone too, a change that began from the words of the version kept, and
    * not from what that one began from, was in another draft. */
@@ -775,7 +782,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const foundBy = (work: Pick<WorkFacts, 'record'>, side: ChatSide, landed: boolean, lists: ReadonlyMap<string, readonly string[]>): Differing | undefined =>
     work.record?.st || side.cards.length ? differing(work.record?.st, side, { landed, lists: work.record?.st ? lists : new Map() }) : undefined;
   for (const group of groups.values()) for (const work of group.works) {
-    const mark = markOf(group), marked = !!mark && !earlierMark(mark, work.made), at = work.wire.key, st = work.record?.st, side = sideOf(group, cardsAt.get(at) ?? [], work);
+    const mark = markOf(group), marked = !!mark && !earlierMark(mark, work.made, work.record), at = work.wire.key, st = work.record?.st, side = sideOf(group, cardsAt.get(at) ?? [], work);
     const { landed, unread } = await landingOf(group, work.draft, work.record, work.made, undefined, marked ? mark : undefined);
     // One found since a mark that no longer stands waits for the next.
     const owed: Owed = f => !!work.needed && !landed && !(marked && (!st?.mark?.ended || f.rounds[0]!.began.seq < st.mark.seq));
@@ -792,7 +799,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const wholeOf = (list: readonly FindingStanding[], side: ChatSide, landed: boolean) => list.map(f => { const { entry, text } = placed(f, side, landed); return { ...entry, ...text }; });
   const earlierOn = async (group: Group, draft: string, { wire, copy, from, before, record }: NonNullable<WorkFacts['earlier']>[number]): Promise<SpecEarlier> => {
     // Of its mark only where it is: what the chat's line on it said can be untrue by now.
-    const { note: _, ...mark } = (group.worked ? marks.during(group.root, branchOf(group), from, before) : undefined) ?? {} as SpecMark;
+    const { note: _, ...mark } = newestMark(group.worked ? marks.during(group.root, branchOf(group), from, before) : undefined, [{ record }]) ?? {} as SpecMark;
     const { landed, unread } = await landingOf(group, draft, record, from, before, undefined), side = sideOf(group, cardsAt.get(wire.key) ?? []), st = record?.st;
     const found = foundBy({ record }, side, !!landed, new Map()), steps = optionalSteps(found, { over: !!mark.commit || !!landed, approvedAt: landed ? landed.approvedAt ?? landed.at : null, known: !unread });
     const review = st?.plan ? progressOf(st, key, { needed: false, gone: true, summary: false }) : undefined;

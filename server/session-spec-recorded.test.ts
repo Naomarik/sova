@@ -579,8 +579,27 @@ test('marked again with End review off, over a reviewed mark that new work ended
   it.on.endReview = false;
   it.marks(2);
   Object.assign((it.entries.at(-1) as { message: { details: { mark: object } } }).message.details.mark, { commit: HEAD });
+  // The record keeps real times: this mark comes after the one it has.
+  Object.assign(it.entries.at(-1)!, { timestamp: new Date(Math.max(Date.now(), T0) + 120_000).toISOString() });
   const says = async () => { const v = await it.view(), [g] = v.groups, work = g!.works![0]!; return { at: g!.mark?.commit, earlier: work.earlierMark, needs: v.needs.length, newer: newerWork(g!, [{ path: it.s.root, branch: 'feat/prices', exists: true, status: 'active', readiness: { path: it.s.root, branch: 'feat/prices', state: 'ready', mark: { commit: HEAD, at: 1 } } } as never]) }; };
   assert.deepEqual(await says(), { at: HEAD.slice(0, 7), earlier: undefined, needs: 0, newer: false });
   it.on.endReview = true;
   assert.deepEqual(await says(), { at: HEAD.slice(0, 7), earlier: undefined, needs: 0, newer: false }, 'switched on again');
+});
+test('a mark on the record counts in a chat that went back to before it, and in one that took the work over; only taking it back unticks it', async () => {
+  const it = await begun(), [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string];
+  await it.ann.all();
+  await it.chat.call({ op: 'write_open' });
+  const says = async () => { const v = await it.view(), g = v.groups[0]!; return [g.mark?.commit, g.works![0]!.earlierMark, v.needs.map(n => [n.kind, n.id])]; };
+  assert.deepEqual(await says(), [undefined, undefined, []], 'not marked: what differs waits');
+  const got = await prepareMark({ root: it.s.root, branch: 'feat/prices', commit: SHA, by: it.s.chat('another-chat'), drafts: [it.s.draft] });
+  assert.ok('id' in got, JSON.stringify(got));
+  assert.deepEqual((await says())[0], undefined, 'one that is only prepared is none');
+  await completeMark(got.id);
+  // No message of this chat says so.
+  assert.deepEqual(await says(), ['aaaaaaa', undefined, [['disagreement', TOTAL]]], 'marked: it asks from now on');
+  await it.step(find, 'asked');
+  assert.deepEqual([(await it.work()).steps, (await it.view()).needs.length], [{ differences: false, fixes: false, first: false }, 0]);
+  await undoMark(got.id, 'taken-back');
+  assert.deepEqual(await says(), [undefined, undefined, []]);
 });

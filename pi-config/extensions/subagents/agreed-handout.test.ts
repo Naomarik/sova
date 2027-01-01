@@ -142,7 +142,7 @@ test("agreed hand-out: one draft name in two work trees of a team: the coordinat
 	assert.match(handedLine("ag_01", alike.handed)!, /promises \([^)]*\)\.$/, "nor is the chat told of a problem there isn't");
 });
 
-test("agreed hand-out: each worker its own report file beside the draft; the coordinator's division keeps its name; a read-only worker gets none", () => {
+test("agreed hand-out: each worker its own report file beside the draft; the division and the reviewers' summary keep their names; a read-only worker gets none", () => {
 	const t = one();
 	const reports = t.reportsOf("feature-x");
 	const report = (h: ReturnType<typeof start>) => h.state.drafts["feature-x"]!.report ?? "";
@@ -150,7 +150,8 @@ test("agreed hand-out: each worker its own report file beside the draft; the coo
 	assert.equal(path.dirname(report(start(t, "x"))), reports, "inside the draft's own reports/ directory");
 	assert.equal(path.basename(takeReport(reports, "division")), "division-2.md");
 	const check = takeReport(reports, "check");
-	assert.equal(check, path.join(reports, "check.md"), "the check's report is beside the draft too");
+	assert.equal(check, path.join(reports, "check-2.md"), "check.md is the reviewers' summary");
+	assert.match(path.basename(takeReport(reports, "Check")), /^Check-\d\.md$/, "on a disk that doesn't tell them apart too");
 	assert.match(fs.readFileSync(check, "utf8"), /^# Report: check\n$/);
 	assert.equal(path.basename(takeReport(reports, "../Äuth / UI")), path.basename(takeReport(reports, "../Äuth / UI")).replace("-2.md", ".md"), "a role is one safe file name");
 	const reader = start(t, "x", { writes: false });

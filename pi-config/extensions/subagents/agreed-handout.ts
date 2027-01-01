@@ -79,15 +79,18 @@ export function handedLine(who: string, handed: readonly Handed[]): string | und
 /** A draft's reports directory: its own `reports/` folder, beside the draft (it travels with the draft and never lands). */
 export const reportsDirOf = (draftDir: string): string => path.join(draftDir, REPORTS_DIR);
 
+/** Names no worker's report takes. */
+const KEPT_REPORTS = ["division", "check"];
+
 /**
  * The report file for `name` in the draft's reports directory `dir`: `<slug>.md`, or `-2`, `-3` … when another
  * worker has it. Taken by creating it with its title, so two workers started together never get one file.
- * `division.md` is the coordinator's.
+ * `division.md` is the coordinator's, and `check.md` the reviewers' summary.
  */
 export function takeReport(dir: string, name: string): string {
 	const slug = roleSlug(name);
 	try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); } catch { /* named all the same */ }
-	for (let n = slug.toLowerCase() === "division" ? 2 : 1; ; n++) {
+	for (let n = KEPT_REPORTS.includes(slug.toLowerCase()) ? 2 : 1; ; n++) {
 		const file = path.join(dir, `${slug}${n === 1 ? "" : `-${n}`}.md`);
 		try {
 			fs.writeFileSync(file, `# Report: ${name}\n`, { flag: "wx", mode: 0o600 });

@@ -1872,6 +1872,8 @@ hashes are not on master; they are listed only to map old references.
   the list that pairs with none (`agreed-quote-unpaired`), and a numbered line that a quote over several rows takes in
   (`agreed-line-quoted`). In `core/agreed.mjs`, `isOpenDraft`, `listFaults` and `takenWords` are new, `checkRequiredDrafts` is
   gone, and a list has `lone` and `taken` where a line had `loose`. Exit codes are unchanged.
+- A landed draft stays official whatever other work does to its records' lists afterwards (`core/official.mjs`): one whose
+  only open difference was settled later read as not landed, because its record was again what the draft began from.
 - §: `§tools.spec-agreed/open-findings`, `/list`, `/first-wording`, `§tools.spec/record-fields`, `/spec-map`, `/contents-view`,
   `/single-read`, `/kept-check`, `/draft-refresh`, `/agreed-promotion`. Numbers: the replay suite
   passes 25 of 25 with no expectation changed; no reading size was measured.

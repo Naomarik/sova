@@ -189,7 +189,7 @@ for (const layout of [1, 2]) {
     assert.deepEqual([opens(root), opens(root, null, TOP), j.checks.map((c) => c.id)], [[F(6), F(7)], [F(5)], [P]], "a heading whose list alone changed gets no check");
   });
 
-  test(`${L} a landed draft stays official when later work takes its id off, never when its own id didn't come`, () => {
+  test(`${L} a draft isn't official while its own id didn't come, and is when it stands beside another's`, () => {
     const root = project(layout);
     start(root, "work"); start(root, "later");
     say(root, "work", "One does X, as built."); list(root, "work", [F(1)]);
@@ -198,6 +198,37 @@ for (const layout of [1, 2]) {
     assert.equal(official(), false, "its words are there, its id isn't");
     list(root, null, [F(1), F(3)]);
     assert.equal(official(), true, "beside another's");
+  });
+
+  test(`${L} a landed draft stays official whatever becomes of its list; before it lands, and once it is changed, it isn't`, () => {
+    for (const [words, had] of [["One does X, as built.", []], ["One does X.", []], ["One does X.", [F(9)]]]) {
+      const root = project(layout, had.length ? { openFindings: had } : {}), at = JSON.stringify([words, had]);
+      const official = () => draft(root, "drafts").drafts.find((d) => d.name === "work").official;
+      start(root, "work");
+      say(root, "work", words); list(root, "work", [...had, F(1)]); note(root, "work", P);
+      assert.equal(official(), false, `${at} nothing landed`);
+      lands(root, "work");
+      assert.equal(official(), true, at);
+      // Settled by other work, here or elsewhere; then another's was found.
+      for (const ids of [had, [], [F(2)]]) { list(root, null, ids); assert.equal(official(), true, `${at} then ${JSON.stringify(ids)}`); }
+      // The rest of the record is no part of the list.
+      list(root, null, had);
+      record(root, null, P, (r) => { r.code = ["lib/b.txt"]; });
+      assert.equal(official(), true, `${at} another's change beside it`);
+      record(root, null, P, (r) => { r.code = ["lib/a.txt"]; });
+      list(root, "work", [...had, F(1), F(3)]);
+      assert.equal(official(), false, `${at} one more listed since it landed`);
+    }
+  });
+
+  test(`${L} a record put back to what it was after the draft landed it isn't official, its list apart`, () => {
+    const root = project(layout), official = () => draft(root, "drafts").drafts[0].official;
+    start(root, "work");
+    record(root, "work", P, (r) => { r.requires = ["§a.top/two"]; }); list(root, "work", [F(1)]); note(root, "work", P); lands(root, "work");
+    list(root, null, []);
+    assert.equal(official(), true);
+    record(root, null, P, (r) => { r.requires = []; });
+    assert.equal(official(), false);
   });
 
   test(`${L} a merge of two branches in Git keeps both lists`, () => {

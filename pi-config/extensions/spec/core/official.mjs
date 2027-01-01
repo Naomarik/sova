@@ -4,11 +4,12 @@
 // A draft is official in a work tree when every claim it changed reads, in that tree's current spec, what the draft
 // says or what a promotion recorded in that tree wrote for it, other than what the draft started from; prose also
 // counts when its blocks carry the draft's change, as a Git merge of another change to the same claim leaves it; a
-// record's list of open differences counts likewise, by its ids. A
-// claim is a unit of one spec file: `r:§id` a record (in manifest.json, or a format 2 record file), `m:key` another manifest key, `t:§id` a
-// declaration's prose span, and `f:<file>` a file's non-blank lines outside every declaration (a whole file that is
-// neither). Each promotion receipt records `claims`: {unit: [hash the draft said, hash written]}; a receipt without
-// it counts, for the ids and files it names, what its own draft now says.
+// record's list of open differences counts likewise, by its ids, until the draft landed it: what becomes of the list
+// after that is other work's. A claim is a unit of one spec file: `r:§id` a record (in manifest.json, or a format 2
+// record file), `m:key` another manifest key, `t:§id` a declaration's prose span, and `f:<file>` a file's non-blank
+// lines outside every declaration (a whole file that is neither). Each promotion receipt records `claims`: {unit: [hash
+// the draft said, hash written]}; a receipt without it counts, for the ids and files it names, what its own draft now
+// says.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -97,12 +98,13 @@ export function landedOpenOf(d, promotions) {
   return out;
 }
 /** What record `c` carries of `p`'s change since `b`, its open differences apart from the rest of it. `ids`: the ones `p`
- *  opened are there and the ones it took off (since `said`, when it landed some) are not. `whole`: and it says the rest too.
+ *  opened are there and the ones it took off (since `said`, when it landed some) are not; `done`: `p` landed as it is, so
+ *  whatever became of them since is no longer its change. `whole`: and it says the rest too.
  *  Each side: its hashes and its cut's `open`. → {ids, whole} | null (no list on any side) */
-function carriesOpen(k, b, c, p, said) {
+function carriesOpen(k, b, c, p, said, done) {
   if (!said?.length && ![b, c, p].some((s) => s.open.get(k))) return null;
   const [B, C, P] = [b, c, p].map((s) => s.open.get(k) ?? { rest: s.units.get(k), ids: [] }), was = said ?? B.ids;
-  const ids = P.ids.every((x) => was.includes(x) || C.ids.includes(x)) && was.every((x) => P.ids.includes(x) || !C.ids.includes(x));
+  const ids = done || P.ids.every((x) => was.includes(x) || C.ids.includes(x)) && was.every((x) => P.ids.includes(x) || !C.ids.includes(x));
   return { ids, whole: ids && !!C.rest && (C.rest === P.rest || B.rest === P.rest) };
 }
 
@@ -186,7 +188,8 @@ export function draftOfficial(specDir, draftDir, draftsDir, io = {}) {
       // A write the draft started from (an earlier promotion its baseline already had) speaks for nothing it changed.
       // A record reads wherever current keeps it (format 1's manifest.json or a format 2 record file).
       const c = k.startsWith("r:") ? curRecords().units.get(k) : cur.units.get(k);
-      const list = k.startsWith("r:") && !landedAsSaid.has(k) ? carriesOpen(k, b, curRecords(), p, landed.get(k.slice(2))?.[0]) : null;
+      const was = landed.get(k.slice(2)), done = landedAsSaid.has(k);
+      const list = k.startsWith("r:") && (was || !done) ? carriesOpen(k, b, curRecords(), p, was?.[0], done) : null;
       if (c === p.units.get(k) || list?.whole || (c && c !== b.units.get(k) && wrote.has(`${k}\0${c}`) && (list?.ids ?? true))) continue;
       if (c && p.texts.has(k) && carries(b.texts.get(k), cur.texts.get(k), p.texts.get(k))) continue;
       official = false;

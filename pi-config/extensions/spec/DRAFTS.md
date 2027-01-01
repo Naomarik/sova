@@ -601,6 +601,11 @@ a catch-up merge overwrote with the base branch's text, or a hand edit changed, 
 changed only other claims of the same file, or other blocks of the same claim, changes nothing. A receipt from before `claims` counts,
 for the ids it names, what its draft says now.
 
+A record's list of open differences is apart from the rest of it. Until the draft landed it, the ids
+the draft added have to be there and those it took off have to be gone. Once it landed it, what
+other work adds or takes off changes nothing: the draft stays official. A change of the draft's own
+list since then counts again.
+
 In `drafts`, each draft carries the rule's verdict, `official` (true or false; false for one it
 can't read), and the ids sort by it: an id the rule calls official counts as current; the others are
 `pending`, `conflict`, or `promotedConflict` (in conflict, promoted by this draft before; counted

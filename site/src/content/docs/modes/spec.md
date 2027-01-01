@@ -448,8 +448,8 @@ Land is always yours, at any time. Nothing that is still different holds it, and
 Land asks for a review. The done mark does, with spec mode and **End review** on, and only for a draft that
 has both an agreed list and its first wording and hasn't landed yet. It has landed when Sova recorded its
 landing and no promise changed since, or when the default branch's own spec says what the draft says. Making
-it official in its own branch is no landing, so it is still reviewed first. A line you agree after the landing
-is reviewed before the next mark. Drafts without both,
+it official in its own branch is no landing, so it is still reviewed first. A line you agree after a done
+mark is reviewed before the next one, also when the work landed in between. Drafts without both,
 documentation-only drafts, work exempt from drafts, chats with spec off and **End review** off are marked
 done as before. The agreed list, the first wording of the promises and the workers' reports (the division
 among them) are kept beside the draft and never land: only the official spec does, with the decisions and

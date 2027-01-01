@@ -67,7 +67,7 @@ export async function wantedLists(place: { root: string; draft: string }): Promi
 }
 
 /** What the chat does about a heading that isn't there. */
-export const headingNeeded = (lacks: readonly string[]): string => `Add ${lacks.join(" and ")} to the draft first, a title is enough: an open difference that no promise covers goes there, and nowhere else. Then call again, so that it is reviewed too, and write_open once more.`;
+export const headingNeeded = (lacks: readonly string[]): string => `Add ${lacks.join(" and ")} to the draft first, a title is enough: an open difference that no promise covers goes there, and nowhere else. Then call spec_review with op "again", so that it is reviewed too, and write_open once more.`;
 
 export async function writeOpen(caller: LedgerCaller, call: Extract<ReviewCall, { op: "write_open" }>): Promise<string> {
   const place = await placeOf(caller, call);

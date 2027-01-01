@@ -1721,19 +1721,22 @@ async function plan(root, o) {
   }
   // Every selected ID that stays current must say, explicitly, that it is not a proposal.
   const notes = [];
+  const listAlone = (id) => !a.changed.get(id).text && !!recOf(a.base, id) && canon(withOpenIds(recOf(a.base, id), [])) === canon(withOpenIds(recOf(a.prop, id), []));
   for (const id of [...ids].filter((x) => a.changed.has(x) && !a.changed.get(x).deleted && !landed(x)).sort()) {
-    const auth = recOf(a.prop, id)?.authority;
+    // The record as it would land: the draft's own, but where its list merged apart, with what current has gained since.
+    const merged = a.records.find((x) => x.id === id)?.rec, next = merged ?? recOf(a.prop, id), auth = next?.authority;
     // New or rewritten prose with no label lands accepted: set on this plan's own reading, never in the draft.
-    if (auth === undefined && o.landing && a.changed.get(id).text) { o.landing.accepted.add(id); Object.assign(recOf(a.prop, id), { authority: "accepted" }); }
+    if (auth === undefined && o.landing && a.changed.get(id).text) { o.landing.accepted.add(id); for (const rec of [recOf(a.prop, id), merged]) if (rec) rec.authority = "accepted"; }
     else if (auth === "candidate") refuse("candidate-label", `${id} is still labelled authority "candidate" in the draft; a promoted record is current, so relabel it ("accepted" once the user adopted it) before recording evidence`);
-    else if (auth !== "accepted" && auth !== "migrated") refuse("authority-missing", `${id} declares no authority label; set "authority": "accepted" (or keep "migrated" for ported text) in the draft record before recording evidence`);
-    const prior = recOf(a.cur, id)?.decisions, proposed = recOf(a.prop, id)?.decisions;
+    // Where its list of open differences alone moved, the draft claims nothing of the words, so it owes no label they never had.
+    else if (auth !== "accepted" && auth !== "migrated" && !(auth === undefined && listAlone(id))) refuse("authority-missing", `${id} declares no authority label; set "authority": "accepted" (or keep "migrated" for ported text) in the draft record before recording evidence`);
+    const prior = recOf(a.cur, id)?.decisions, proposed = next?.decisions;
     const rewritten = (entry, field) => refuse("decision-rewritten", `${id}: ${entry} changed ${field}; keep earlier entries in order and append a new decision that supersedes the old one`);
     if (Array.isArray(prior)) for (const [i, entry] of prior.entries()) {
       if (!obj(entry)) continue; // current-invalid reports it
-      const next = proposed?.[i];
-      if (entry.id !== next?.id) { rewritten(entry.id, "id or position"); break; }
-      const key = [...new Set([...Object.keys(entry), ...Object.keys(next)])].find((k) => next[k] !== entry[k]);
+      const same = proposed?.[i];
+      if (entry.id !== same?.id) { rewritten(entry.id, "id or position"); break; }
+      const key = [...new Set([...Object.keys(entry), ...Object.keys(same)])].find((k) => same[k] !== entry[k]);
       if (key) rewritten(entry.id, key);
     }
     if (Array.isArray(proposed)) for (const d of proposed) {
@@ -1743,10 +1746,10 @@ async function plan(root, o) {
       const unsafe = !owner && obj(d) && Object.entries(d).map(([k, v]) => decisionTextProblem(k, v)).find(Boolean);
       if (unsafe) refuse("decision-unsafe", `${id}: ${d.id}: ${unsafe}`);
     }
-    const bad = agreedProblem(recOf(a.prop, id));
+    const bad = agreedProblem(next);
     if (bad) refuse("agreed-invalid", `${id}: ${bad}`);
     // `agreed` names who decided: the build and a rewording keep it; a new agreement replaces it only with reworded prose.
-    const was = recOf(a.cur, id)?.agreed, now = recOf(a.prop, id)?.agreed, r = a.records.find((x) => x.id === id);
+    const was = recOf(a.cur, id)?.agreed, now = next?.agreed, r = a.records.find((x) => x.id === id);
     if (was !== undefined && r?.merge === "apply" && canon(now) !== canon(was)) {
       if (now === undefined) refuse("agreed-rewritten", `${id} was agreed ${JSON.stringify(was)} in current; agreed is removed only by deleting the whole record`);
       else if (!a.changed.get(id).text) refuse("agreed-rewritten", `${id} was agreed ${JSON.stringify(was)} in current and its prose is unchanged; agreed is replaced only when the promotion rewords the prose it was given for`);

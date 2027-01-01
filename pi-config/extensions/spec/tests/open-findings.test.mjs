@@ -219,3 +219,66 @@ test("a new draft has its work's own id, another one each time", () => {
   assert.match(a, /^wk_[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/);
   assert.notEqual(a, b);
 });
+
+test("a record with no authority label lands a change of its list alone, still with a note; any other change to it still asks for the label", () => {
+  for (const layout of [1, 2]) for (const id of [TOP, P]) {
+    const root = project(layout), bare = (r) => { delete r.authority; };
+    record(root, "", id, bare);
+    git(root, "commit", "-qam", "no label");
+    const land = (name) => draft(root, "land", "--draft", name, "--commit", "HEAD", "--by", "chat", "--verification", "looked", "--write");
+    const note = (name) => draft(root, "evidence", name, "--id", id, "--by", "chat", "--verification", "looked", "--note", "--write");
+    const codes = (r) => (r.findings ?? []).map((f) => f.code);
+    draft(root, "new", "d", "--write");
+    list(root, "d", [F(1)], id);
+    assert.deepEqual(codes(land("d")), ["verification-missing"]);
+    note("d");
+    const r = land("d");
+    assert.equal(r.exit, 0, `layout ${layout} ${id}: ${JSON.stringify(r.findings)}`);
+    assert.deepEqual(opens(root, "", id), [F(1)]);
+    assert.equal(record(root, "", id).authority, undefined, "nobody gave it a label");
+    git(root, "add", "-A"); git(root, "commit", "-qm", "landed");
+    draft(root, "new", "more", "--write");
+    list(root, "more", [], id);
+    record(root, "more", id, (x) => { x.requires = ["§a.top/two"]; });
+    note("more");
+    assert.deepEqual(codes(land("more")), ["authority-missing"], "another field moved with it");
+    draft(root, "new", "candidate", "--write");
+    list(root, "candidate", [], id);
+    record(root, "candidate", id, (x) => { x.authority = "candidate"; });
+    note("candidate");
+    assert.notEqual(opens(root, "", id), undefined);
+    land("candidate");
+    assert.deepEqual(opens(root, "", id), [F(1)], "a proposal still never lands");
+  }
+});
+
+test("a list changed in a draft lands on a record that gained a decision meanwhile, and keeps it", () => {
+  for (const layout of [1, 2]) {
+    const root = project(layout), note = (name) => draft(root, "evidence", name, "--id", P, "--by", "chat", "--verification", "looked", "--note", "--write");
+    for (const name of ["slow", "quick"]) draft(root, "new", name, "--write");
+    list(root, "slow", [F(1)]);
+    draft(root, "decision", "quick", "--id", P, "--decision", JSON.stringify({ statement: "X it is.", basis: "stated", by: "user", recordedBy: "chat" }), "--write");
+    for (const name of ["quick", "slow"]) {
+      note(name);
+      const r = draft(root, "land", "--draft", name, "--commit", "HEAD", "--by", "chat", "--verification", "looked", "--write");
+      assert.equal(r.exit, 0, `layout ${layout} ${name}: ${JSON.stringify(r.findings)}`);
+      git(root, "add", "-A"); git(root, "commit", "-qm", name);
+    }
+    assert.deepEqual([record(root, "", P).decisions.length, opens(root, "")], [1, [F(1)]]);
+  }
+});
+
+test("reworded and listed in one draft, a record with no label lands with the label a rewording gives it", () => {
+  for (const layout of [1, 2]) {
+    const root = project(layout);
+    record(root, "", P, (r) => { delete r.authority; });
+    git(root, "commit", "-qam", "no label");
+    draft(root, "new", "d", "--write");
+    put(root, ".sova/spec/drafts/d/spec/claims/a/top.md", PROSE("One does Z."));
+    list(root, "d", [F(1)]);
+    draft(root, "evidence", "d", "--id", P, "--by", "chat", "--verification", "looked", "--note", "--write");
+    const r = draft(root, "land", "--draft", "d", "--commit", "HEAD", "--by", "chat", "--verification", "looked", "--write");
+    assert.equal(r.exit, 0, JSON.stringify(r.findings));
+    assert.deepEqual([record(root, "", P).authority, opens(root, "")], ["accepted", [F(1)]]);
+  }
+});

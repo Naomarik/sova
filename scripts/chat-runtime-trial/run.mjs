@@ -4334,6 +4334,16 @@ async function trv1() {
   r = rvResults(b.path);
   R.check(r[0]?.message.isError && versionIn(r[1]), `trv1: a builder takes nothing, and may begin a review of its own (${rvShort(r[0])} | ${rvShort(r[1])})`);
   R.check(seatOf(o.path, "ag_01") === undefined, "trv1: a builder has no seat on its record");
+  // A change made by shell is the builder's own once it says so with its reason, and only then.
+  const changes = () => entries(b.path).filter((e) => e.type === "custom" && e.customType === "sova-spec-history" && e.data?.kind === "change");
+  const claim = join(proj, `.sova/spec/drafts/${RV_DRAFT}/spec/claims/shop/tax.md`);
+  await turn(o, `[call agent_steer ${JSON.stringify({ id: "ag_01", message: `[call bash ${JSON.stringify({ command: `printf '\\nWithout cents.\\n' >> '${claim}'` })}]` })}]`);
+  await waitFor(() => /Without cents/.test(readFileSync(claim, "utf8")), 30000, 200);
+  await sleep(1500);
+  const before = changes().length, why = rv({ op: "intent", draft: RV_DRAFT, id: "\u00a7shop/tax", reason: "It was agreed.", authored: true });
+  r = await rvSteer(o, b, `${why} ${why}`, 2);
+  await sleep(500);
+  R.check(before === 0 && !r[0]?.message.isError && changes().length === 1 && /Without cents/.test(changes()[0].data.after), `trv1: a change by shell is on the builder's record once it says it made it (${before} then ${changes().length}; ${rvShort(r[0])})`);
 
   await post(`/api/sandbox?path=${encodeURIComponent(o.path)}`, { state: "on" });
   const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: rv({ op: "take" }) }, "ag_02");

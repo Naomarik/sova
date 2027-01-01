@@ -3,7 +3,9 @@ import { canonRecord, recordsIn } from "../pi-config/extensions/spec/core/layout
 import type { SessionStateWriter, ToolCtx } from "../shared/harness";
 import { specRootFor } from "./spec-coding-tool";
 import { compareVersion, passages, specFile, validPromise } from "./spec-comparison";
-import { saveSpecHistory } from "./spec-history";
+import { readSpecHistory, saveSpecHistory } from "./spec-history";
+import { chatFolders } from "./review-callers";
+import { WORKTREES } from "./harness/state-kinds";
 
 type Call = { toolCallId: string; toolName: string; input: unknown };
 type Ctx = Pick<ToolCtx, "cwd" | "state">;
@@ -97,5 +99,23 @@ export class DraftCapture {
         saveSpecHistory(writer, { kind: "change", callId, root, draft, id, title, revision, at, change, before, after, pin });
       }
     } catch { /* Damaged draft or state write failure: never alter the tool's own outcome. */ }
+  }
+
+  /** The actor says, with its reason (`intent`, `authored`), that it made the change a draft holds now, by shell or
+   * otherwise: it is on its own record once, as an edit it made with a tool is. The server took the call already. */
+  attest(event: { toolCallId: string; toolName: string; input: unknown; isError?: boolean }, writer: SessionStateWriter, ctx: Ctx): void {
+    const input = event.input as { op?: unknown; id?: unknown; draft?: unknown; root?: unknown; authored?: unknown } | undefined;
+    if (event.toolName !== "spec_review" || event.isError || input?.op !== "intent" || input.authored !== true || !ctx.cwd) return;
+    const { id, draft, root: named } = input;
+    if (typeof id !== "string" || typeof draft !== "string") return;
+    try {
+      // With no root named it is the one folder that has the draft, as the server takes it.
+      const roots = typeof named === "string" ? [specRootFor(ctx, named)] : chatFolders(ctx.cwd, ctx.state().latest(WORKTREES)?.data).filter(root => compareVersion(root, draft, id));
+      const version = roots.length === 1 ? compareVersion(roots[0]!, draft, id) : undefined;
+      if (!version || version.change === "reverted" || version.change === "unknown") return;
+      const { title, revision, change, before, after, pin } = version, root = roots[0]!;
+      if (readSpecHistory(ctx.state()).some(e => e.kind === "change" && e.id === id && e.root === root && e.draft === draft && e.pin === pin)) return;
+      saveSpecHistory(writer, { kind: "change", callId: event.toolCallId, root, draft, id, title, revision, at: Date.now(), change, before, after, pin });
+    } catch { /* A draft or root that can't be read: nothing to attribute. */ }
   }
 }

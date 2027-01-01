@@ -11,7 +11,7 @@ const { beginCase, cm, workspace } = await import("./modes/tests/harness.fixture
 const { workerCase } = await import("./modes/tests/cases.fixture");
 after(() => cm.disposeAllChats());
 
-test("a real worker's edit and attested shell change survive cleanup, scoped to the changed declaration", async () => {
+test("a real worker's edit survives cleanup, scoped to the changed declaration; a shell change alone is nobody's", async () => {
   beginCase();
   const id = "§a.b/item", draft = "test";
   const dir = `.sova/spec/drafts/${draft}`;
@@ -33,18 +33,14 @@ test("a real worker's edit and attested shell change survive cleanup, scoped to 
     await r.prompt("shell", { toolCall: { name: "bash", arguments: { command: `printf '\\nApproved.\\n' >> ${path}` } } }, { text: "changed" });
     assert.match(readFileSync(join(w.cwd, path), "utf8"), /Approved/);
     assert.equal((await events()).length, 1, "a successful shell result alone isn't authorship");
-    await r.prompt("state why", { toolCall: { name: "spec_review", arguments: { draft, id, outcome: "intent", authored: true, reason: "Approved wording" } } }, { text: "done" });
     rmSync(join(w.cwd, dir), { recursive: true });
     const saved = await events();
-    assert.deepEqual(saved.map(e => [e.id, e.kind]), [[id, "change"], [id, "change"], [id, "intent"]]);
-    const [first, second, intent] = saved;
-    assert.ok(first?.kind === "change" && second?.kind === "change");
+    assert.deepEqual(saved.map(e => [e.id, e.kind]), [[id, "change"]]);
+    const [first] = saved;
+    assert.ok(first?.kind === "change");
     assert.equal(first.change, "rewritten");
     assert.match(first.before!, /Old words/);
     assert.match(first.after!, /New words/);
     assert.doesNotMatch(first.after!, /Unrelated|Approved/);
-    assert.match(second.after!, /Approved/);
-    assert.notEqual(second.revision, first.revision);
-    assert.equal(intent?.revision, second.revision);
   });
 });

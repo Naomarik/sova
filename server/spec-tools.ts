@@ -26,7 +26,7 @@ export function specToolExtension(o: { worker?: boolean; review?: ToolSpec; putC
       });
       const capture = new DraftCapture();
       pi.on("tool_call", async (event, ctx) => { await capture.start(event, toolCtx(ctx)); });
-      pi.on("tool_result", async (event, ctx) => { capture.finish(event, writer, ctx.signal); });
+      pi.on("tool_result", async (event, ctx) => { capture.finish(event, writer, ctx.signal); capture.attest(event, writer, toolCtx(ctx)); });
       pi.on("tool_execution_end", async (event) => { capture.close(event.toolCallId); });
     },
   };

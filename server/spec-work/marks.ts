@@ -20,7 +20,7 @@ export interface MarkMissing { draft: string; missing: Standing["missing"] }
  * Prepares one mark over every draft given, or says what each still lacks. Nothing of it counts before `completeMark`.
  * The records stay the writers' own meanwhile, so a review that comes in lands before it or after it.
  */
-export async function prepareMark(o: { root: string; branch: string; commit: string; by: LedgerCaller; drafts: readonly string[] }): Promise<{ id: string; counts: MarkCounts } | { refused: string; missing?: MarkMissing[] }> {
+export async function prepareMark(o: { root: string; branch: string; commit: string; by: LedgerCaller; drafts: readonly string[] }): Promise<{ id: string; counts: MarkCounts; covers: { draft: string; work: WorkId }[] } | { refused: string; missing?: MarkMissing[] }> {
   if (!o.drafts.length) return { refused: "No draft here needs a review." };
   try {
     return await Desk.all(o.by, o.drafts.map((draft) => ({ root: o.root, draft })), async (desks) => {
@@ -41,7 +41,7 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
         const { matches, differs, unchecked, open } = s.counts, pins = d.held.promises.flatMap((p) => (p.pin ? [[p.id, p.pin] as const] : []));
         d.add({ ...line, step: "prepared", plan: s.plan!.seq, pins: Object.fromEntries(pins), revs: Object.fromEntries(d.held.promises.map((p) => [p.id, p.rev])), counts: { matches, differs, unchecked, open } });
       }
-      return { id, counts: { matches: sum("matches"), differs: sum("differs"), unchecked: sum("unchecked"), open: sum("open") } };
+      return { id, covers: desks.map((d) => ({ draft: d.place.draft, work: d.place.work })), counts: { matches: sum("matches"), differs: sum("differs"), unchecked: sum("unchecked"), open: sum("open") } };
     });
   } catch (e) {
     if (e instanceof Refused) return { refused: e.message };

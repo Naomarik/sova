@@ -1,3 +1,4 @@
+import type { Covered } from "./spec-review-needed";
 import { MERGE_QUEUE_SENT_PREFIX } from "../shared/senders";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -175,13 +176,14 @@ export function branchBlockers(t: LandingTree, s: LandingSession): LandingBlocke
 export const landingBlockers = branchBlockers;
 
 /** Why a branch with work of its own isn't Ready to land (or Done), in a few plain lowercase words: the one thing that
- *  keeps it, the first that holds of uncommitted files, a temporary commit, its own failing check, its drafts, a setup
- *  dry run, and the mark (§chat.worktrees/ready-to-land). Pure. */
-export function notReadyWords(blockers: readonly LandingBlocker[], o: { marked: boolean; docs?: "unfit" | "pending"; setup?: boolean }): string | undefined {
+ *  keeps it, the first that holds of uncommitted files, a temporary commit, its own failing check, a mark that doesn't
+ *  cover all the work there is, its drafts, a setup dry run, and no mark (§chat.worktrees/ready-to-land). Pure. */
+export function notReadyWords(blockers: readonly LandingBlocker[], o: { marked: boolean; /** Why the mark there is doesn't stand. */ lost?: string; docs?: "unfit" | "pending"; setup?: boolean }): string | undefined {
   const first = blockers[0];
   if (first?.kind === "uncommitted") return first.text;
   if (first?.kind === "temp") return first.text;
   if (first?.kind === "check") return first.text.replace(/^this chat's last /, "its chat's last ");
+  if (o.lost) return o.lost;
   if (o.docs === "unfit") return "its spec drafts don't fit";
   if (o.docs === "pending") return "Sova is still trying its spec drafts";
   if (o.setup) return "its setup change needs a dry run";
@@ -351,6 +353,9 @@ export interface DoneMark {
       (§tools.spec-agreed/check). Absent: work that needed no review. */
   id?: string;
   reviewed?: ReviewedCounts;
+  /** The pieces of work it covers, each a draft's folder and its work; [] for none. Only where End review and Spec were both
+      on when it was given: any other mark, and one from before this was kept, is never held against the drafts there are. */
+  covers?: Covered[];
   /** Sova told the session its drafts wouldn't land at this commit. */
   nudged?: true;
   /** What each extension last said of the branch (§app.extensions/ready-ask), by its id. */
@@ -446,7 +451,7 @@ function load(file: string): StoreFile {
     for (const [k, v] of Object.entries(raw.trees as Record<string, Partial<DoneMark> & { explicit?: unknown; nudgedAt?: unknown }>)) {
       if (typeof v?.branch !== "string" || typeof v.commit !== "string" || !SHA.test(v.commit) || typeof v.at !== "number") continue;
       const unchecked = typeof v.unchecked === "string" && v.unchecked.trim() ? v.unchecked.slice(0, 300) : undefined;
-      trees[k] = { branch: v.branch, commit: v.commit, at: v.at, ...(unchecked ? { unchecked } : {}), ...(typeof v.id === "string" ? { id: v.id } : {}), ...(isCounts(v.reviewed) ? { reviewed: v.reviewed } : {}), ...(v.nudged === true ? { nudged: true as const } : {}), ...(typeof v.nudgedAt === "string" && SHA.test(v.nudgedAt) ? { nudgedAt: v.nudgedAt } : {}), ...(v.explicit === true ? { explicit: true as const } : {}), ...saidFrom(v) };
+      trees[k] = { branch: v.branch, commit: v.commit, at: v.at, ...(unchecked ? { unchecked } : {}), ...(typeof v.id === "string" ? { id: v.id } : {}), ...(isCounts(v.reviewed) ? { reviewed: v.reviewed } : {}), ...(Array.isArray(v.covers) ? { covers: v.covers.filter((c) => isRecord(c) && typeof c.draft === "string" && typeof c.work === "string") } : {}), ...(v.nudged === true ? { nudged: true as const } : {}), ...(typeof v.nudgedAt === "string" && SHA.test(v.nudgedAt) ? { nudgedAt: v.nudgedAt } : {}), ...(v.explicit === true ? { explicit: true as const } : {}), ...saidFrom(v) };
     }
     const shas = (o: unknown): Record<string, string> => {
       const out: Record<string, string> = {};
@@ -491,7 +496,7 @@ export interface LandingStore {
   /** The chat's mark on this session's tree, if any (at whatever commit it was set). */
   mark(sessionId: string, path: string): DoneMark | undefined;
   /** Mark it done at this commit (a re-mark replaces the commit, the time and the "not checked" line). */
-  setMark(sessionId: string, path: string, rec: Pick<DoneMark, "branch" | "commit" | "at" | "unchecked" | "id" | "reviewed">): void;
+  setMark(sessionId: string, path: string, rec: Pick<DoneMark, "branch" | "commit" | "at" | "unchecked" | "id" | "reviewed" | "covers">): void;
   /** Take the mark back (the chat's undone, a real-work commit, a landing). False when there was none. */
   clearMark(sessionId: string, path: string): boolean;
   /** The older names of mark / clearMark. */
@@ -587,7 +592,7 @@ export function fileLandingStore(file: () => string = readyToLandFile): LandingS
     setMark(sid, path, rec) {
       const d = load(file());
       const { said } = d.trees[keyOf(sid, path)] ?? {};
-      d.trees[keyOf(sid, path)] = { ...(said ? { said } : {}), branch: rec.branch, commit: rec.commit, at: rec.at, ...(rec.unchecked ? { unchecked: rec.unchecked.slice(0, 300) } : {}), ...(rec.id ? { id: rec.id } : {}), ...(rec.reviewed ? { reviewed: rec.reviewed } : {}), explicit: true };
+      d.trees[keyOf(sid, path)] = { ...(said ? { said } : {}), branch: rec.branch, commit: rec.commit, at: rec.at, ...(rec.unchecked ? { unchecked: rec.unchecked.slice(0, 300) } : {}), ...(rec.id ? { id: rec.id } : {}), ...(rec.reviewed ? { reviewed: rec.reviewed } : {}), ...(rec.covers ? { covers: rec.covers } : {}), explicit: true };
       // A mark the chat asked for that can't be kept is said, never assumed (the route answers the write's error).
       mkdirSync(dirname(file()), { recursive: true });
       writeJsonStore(file(), d);

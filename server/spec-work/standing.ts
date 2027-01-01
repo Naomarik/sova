@@ -3,6 +3,8 @@
 import type { FindingId, FindingState, FindingStanding, GroupStanding, KeptDraft, LedgerLine, MarkCounts, OfficialStanding, PlanGroup, PlanLine, ReviewStanding, ReviewState, Standing, Subject, SubjectStanding, SubjectVersion, WorkId } from "../../shared/spec-ledger";
 import { JOURNEY } from "../../shared/spec-ledger";
 import type { ReviewedCode } from "../session-spec-code";
+import { listFaults, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
+import { some } from "./answers";
 import { crossing, planVersion } from "./division";
 import { acceptedIn, decisionAt, fold, GONE, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
 import { type HeldDraft, type HeldLine, linesOf, officialPromise, sha } from "./held";
@@ -33,6 +35,27 @@ export function keptLines(f: Folded, now: Pick<Now, "held" | "root">): HeldLine[
   if (!now.held || now.held.list) return;
   const lines = linesOf(lastOf(f.snapshots, (s) => s.root === now.root && s.list)?.list?.text ?? "");
   return lines.length ? lines : undefined;
+}
+/** Why the agreed list can't be gone through line by line, each a sentence: an agreed line would go unreviewed and nobody told. */
+export function listTrouble(f: Folded, now: Pick<Now, "held" | "root" | "needed">): string[] {
+  const { held } = now;
+  if (!held) return [];
+  if (!held.list) return now.needed || keptLines(f, now) ? ["Its agreed list is gone: put agreed.md back."] : [];
+  const list = parseAgreed(held.list.text), there = new Set([...list.lines.map((l) => l.id), ...list.taken]), stood = new Map<string, boolean>();
+  for (const s of f.snapshots) if (s.root === now.root && s.list) for (const [id, stands] of savedLines(s.list)) stood.set(id, stands);
+  const gone = [...stood].flatMap(([id, stands]) => (stands && !there.has(id) ? [id] : []));
+  return [...listFaults(list), ...(gone.length ? [`${some(gone)} ${gone.length > 1 ? "were" : "was"} on the agreed list and ${gone.length > 1 ? "aren't" : "isn't"} any more: put ${gone.length > 1 ? "them" : "it"} back, struck through where another line replaced it.`] : [])];
+}
+/** The numbers of a saved list, and whether a line with that number stood in it. A saved list never changes. */
+const saved = new WeakMap<object, ReadonlyMap<string, boolean>>();
+function savedLines(list: { text: string }): ReadonlyMap<string, boolean> {
+  let had = saved.get(list);
+  if (!had) {
+    const at = new Map<string, boolean>();
+    for (const l of parseAgreed(list.text).lines) at.set(l.id, !l.replaced || !!at.get(l.id));
+    saved.set(list, had = at);
+  }
+  return had;
 }
 export function subjectsOf(f: Folded, now: Pick<Now, "held" | "root">): Subjects {
   const mine = f.snapshots.filter((s) => s.root === now.root);
@@ -303,6 +326,7 @@ export function markChanges(revs: Record<string, string>, held: HeldDraft): stri
   return [...new Set([...Object.keys(revs), ...now.keys()])].filter((id) => revs[id] !== now.get(id));
 }
 
+const inSentence = (s: string) => `${/^A\d/.test(s) ? s[0] : s[0]!.toLowerCase()}${s.slice(1).replace(/\.$/, "")}`;
 const WHY: Record<ReviewState, string> = {
   never: "no review yet", words: "its words changed since its review", code: "its code changed since its review", "code-unreadable": "a file its review read can't be read now",
   matches: "", differs: "", unchecked: "",
@@ -311,7 +335,8 @@ function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: P
   if (!now.held) return [{ why: "the draft isn't there" }];
   const broken = [...now.held.problems, ...(now.held.listUnread ? [`agreed.md: ${now.held.listUnread}`] : [])];
   if (broken.length) return broken.map((why) => ({ why: `the draft can't be read whole: ${why}` }));
-  if (keptLines(f, now)) return [{ why: "its agreed list is gone: put agreed.md back" }];
+  const list = listTrouble(f, now);
+  if (list.length) return list.map((why) => ({ why: inSentence(why) }));
   if (!plan) return [{ why: "the review isn't divided yet: call plan" }];
   if (!covers(plan, now.held)) return [{ why: "the division no longer covers what the draft holds: call plan again" }];
   if (!plan.settled) return [{ why: "the review's coordinator hasn't settled the division" }];

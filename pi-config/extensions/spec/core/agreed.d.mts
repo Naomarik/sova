@@ -13,8 +13,6 @@ export interface AgreedLine {
   sources: string[];
   /** The chat named by the header above the line, or null before any header. */
   chat: string | null;
-  /** Its quote marks don't pair up on one row, so where the line ends is a guess: `reworded` names it. */
-  loose?: true;
 }
 export interface AgreedSection {
   /** The chat named by the section's header, or null for lines before any header. */
@@ -35,8 +33,15 @@ export interface ParsedAgreed {
   lines: AgreedLine[];
   sections: AgreedSection[];
   blocks: AgreedBlock[];
+  /** Where a quote mark pairs with none: the number of its line or the head of its part, each once, with its row. */
+  lone: { at: string; text: string }[];
+  /** The numbers of the rows that open like a whole decision inside a quote over several rows: no lines of the list. */
+  taken: string[];
 }
 export declare function parseAgreed(text: string): ParsedAgreed;
+/** Why the list can't be gone through line by line, each a sentence: no numbered line, a number twice, a line in a quote. */
+export declare function listFaults(list: Pick<ParsedAgreed, "lines" | "taken">): string[];
+export declare function takenWords(ids: readonly string[]): string;
 /** The Needs you entries that ask something, as written: one that is empty or only says none is left out. */
 export declare function needsYou(blocks: readonly AgreedBlock[]): string[];
 export type Agreed =
@@ -93,5 +98,6 @@ export interface ListedDraft {
   agreed: Exclude<Agreed, { state: "none" }>;
 }
 export declare function listedDrafts(root: string): ListedDraft[];
-export declare function checkRequiredDrafts(root: string, had?: Readonly<Record<string, { list?: boolean; firstWording?: boolean }>>): string[];
+/** Whether a draft's folder isn't official yet; one that changes nothing and never landed isn't. */
+export declare function isOpenDraft(root: string, name: string): boolean;
 export declare function agreedStamp(root: string): string;

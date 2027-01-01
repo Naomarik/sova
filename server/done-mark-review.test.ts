@@ -2,7 +2,8 @@
 // record, a real draft in a made-up worktree, the mark route's own function. Git is faked.
 import { dropScratchAgentDir, scratchAgentDir } from "./testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { SessionSummary } from "../shared/protocol";
@@ -13,7 +14,7 @@ const r = await import("./merge-readiness");
 const { fileLandingStore } = await import("./ready-to-land");
 const works = await import("./spec-work/index");
 const { review } = await import("./spec-work/tool");
-const { draftsToReview, requiredDrafts } = await import("./spec-review-needed");
+const { draftNeed, draftsToReview } = await import("./spec-review-needed");
 const real = { ...works, draftsToReview };
 const { store: records } = await import("./spec-work/works");
 
@@ -93,16 +94,12 @@ test("the counts are Sova's own, whatever line the chat gives; an open differenc
   assert.deepEqual(w.lines("mark").map((l) => l.kind === "mark" && l.step), ["prepared", "complete"]);
 });
 
-test("work that needs no review is marked as before, with no counts: Spec off, no list, no first wording, no draft, no spec, documentation alone, End review off", async () => {
+test("work that needs no review is marked as before, with no counts: Spec off, no first wording, no list and nothing else kept beside it, no draft, no spec, End review off", async () => {
   const setting = join(scratchAgentDir, "end-review.json");
-  for (const [name, w] of [["spec off", rig(["total"], { spec: false })], ["no first wording", rig(["total"], { shop: { first: false } })], ["no list", rig()], ["no draft", rig()], ["no spec", rig()], ["documentation alone", rig()], ["End review off", rig()]] as const) {
+  for (const [name, w] of [["spec off", rig(["total"], { spec: false })], ["no first wording", rig(["total"], { shop: { first: false } })], ["no list", rig(["total"], { shop: { first: false } })], ["no draft", rig()], ["no spec", rig()], ["End review off", rig()]] as const) {
     if (name === "no list") rmSync(join(w.shop.dir, "agreed.md"));
     if (name === "no draft") w.shop.removes();
     if (name === "no spec") rmSync(join(w.tree, ".sova"), { recursive: true });
-    if (name === "documentation alone") for (const side of ["base", "spec"]) {
-      const file = join(w.shop.dir, side, "claims/shop/total.json");
-      writeFileSync(file, readFileSync(file, "utf8").replace('"behavior"', '"note"'));
-    }
     if (name === "End review off") writeFileSync(setting, JSON.stringify({ version: 1, on: false }));
     w.use();
     try {
@@ -168,7 +165,7 @@ test("a commit of real work and the chat's own undone end it in the record too; 
 test("a mark cut short counts for nothing until Sova starts again, which finishes the one it had kept and undoes the other", async () => {
   const kept = rig();
   await kept.reviewed();
-  kept.use({ review: { ...real, draftsToReview: async () => [kept.shop.draft], completeMark: () => new Promise(() => {}) } });
+  kept.use({ review: { ...real, completeMark: () => new Promise(() => {}) } });
   void kept.done();
   while (!kept.kept()) await new Promise((go) => setTimeout(go, 1));
   const id = kept.kept()!.id!;
@@ -189,7 +186,7 @@ test("a mark that can't be kept leaves the one before it", async () => {
   await w.reviewed();
   await w.done();
   const before = w.kept();
-  w.use({ review: { ...real, draftsToReview: async () => [w.shop.draft], completeMark: async () => { throw new Error("no room"); } } });
+  w.use({ review: { ...real, completeMark: async () => { throw new Error("no room"); } } });
   const no = await w.done();
   assert.deepEqual([no.status, /no room.*Nothing was marked\.$/.test(no.said)], [409, true], no.said);
   assert.deepEqual(w.kept(), before);
@@ -307,7 +304,7 @@ test("a list or a first wording gone missing since never ends the need for the r
         assert.match(a.said, /its agreed list is gone: put agreed\.md back\. Nothing was marked\.$/, what);
         assert.equal(w.kept(), undefined, what);
       }
-      assert.equal(((await requiredDrafts(w.tree)) as string[]).includes(w.shop.draft), true, what);
+      assert.notEqual(await draftNeed(w.tree, w.shop.draft), false, what);
       await works.saveSnapshot(w.shop.chat(w.id), "turn-end", []);
     }
     writeFileSync(list, whole);
@@ -315,34 +312,30 @@ test("a list or a first wording gone missing since never ends the need for the r
   }
 });
 
-test("a draft that never had a list or a first wording, one with no record and one that is gone are still asked nothing; a damaged record refuses", async () => {
+test("a draft that never had a list or a first wording, and one that is gone are still asked nothing; a damaged record refuses", async () => {
   const bare = rig(["total"], { shop: { first: false } });
   rmSync(join(bare.shop.dir, "agreed.md"));
   await bare.lead.begin(TOTAL, { draft: bare.shop.draft });
   assert.ok(bare.lines("begin").length, "it has a record");
   assert.equal((await bare.done()).status, 200, "never a list");
-  const unknown = rig();
-  rmSync(join(unknown.shop.dir, "agreed.md"));
-  assert.equal((await unknown.done()).status, 200, "no record: nobody says it is incomplete");
   const gone = rig();
   await gone.lead.call({ op: "plan" });
   gone.shop.removes();
   assert.equal((await gone.done()).status, 200, "the whole draft is gone: nothing of it lands");
   const damaged = rig(), file = join(scratchAgentDir, "sova", "spec-work", `${damaged.shop.work}.jsonl`);
   await damaged.reviewed();
-  rmSync(join(damaged.shop.dir, "agreed.md"));
+  rmSync(join(damaged.shop.dir, "first-wording"), { recursive: true });
   writeFileSync(file, `${readFileSync(file, "utf8")}rubbish\n`);
   const no = await damaged.done();
   assert.deepEqual([no.status, /record.*Nothing was marked\.$/.test(no.said)], [409, true], no.said);
 });
 
-test("a list gone missing asks nothing with Spec off, End review off, documentation alone or a draft already official", async () => {
+test("a list gone missing asks nothing with Spec off, End review off or a draft already official", async () => {
   const setting = join(scratchAgentDir, "end-review.json");
-  for (const name of ["spec off", "End review off", "documentation alone", "official"] as const) {
+  for (const name of ["spec off", "End review off", "official"] as const) {
     const w = rig(["total"], { spec: name !== "spec off" });
     await w.lead.call({ op: "plan" });
     rmSync(join(w.shop.dir, "agreed.md"));
-    if (name === "documentation alone") for (const side of ["base", "spec"]) { const f = join(w.shop.dir, side, "claims/shop/total.json"); writeFileSync(f, readFileSync(f, "utf8").replace('"behavior"', '"note"')); }
     if (name === "official") cpSync(join(w.shop.dir, "spec"), join(w.tree, ".sova/spec"), { recursive: true });
     if (name === "End review off") writeFileSync(setting, JSON.stringify({ version: 1, on: false }));
     try { assert.equal((await w.done()).status, 200, name); } finally { rmSync(setting, { force: true }); }
@@ -365,12 +358,132 @@ test("a draft whose draft.json alone is gone refuses the mark until it is back, 
     writeFileSync(file, whole);
     assert.equal((await w.done()).status, reviewed ? 200 : 409, "back");
   }
-  // No draft's folder: never a list, or only what is kept beside one.
-  const bare = rig(["total"], { shop: { first: false } });
-  for (const f of ["agreed.md", "draft.json"]) rmSync(join(bare.shop.dir, f));
-  assert.equal((await bare.done()).status, 200, "never a list or a first wording");
+  // No draft's folder: only what is kept beside one.
   const beside = rig();
   await beside.lead.call({ op: "plan" });
   for (const f of ["draft.json", "spec", "base"]) rmSync(join(beside.shop.dir, f), { recursive: true });
   assert.equal((await beside.done()).status, 200, "only what is kept beside a draft is left: gone, as with its folder");
+});
+
+const moved = (w: ReturnType<typeof rig>, act: () => void | Promise<void>) => { const away = join(w.tree, "..", `away-${n}`); renameSync(w.shop.dir, away); return Promise.resolve(act()).then(() => renameSync(away, w.shop.dir)); };
+
+test("a mark covers the work it names: a draft there since that needs its review takes its word, by its name, until that is reviewed and marked too", async () => {
+  const w = rig();
+  await w.reviewed();
+  await w.done();
+  assert.ok((await w.reads()).landing, "ready");
+  const other = new Shop(["total"], { root: w.tree, draft: `later-${n}` }), lead = new Hands(other.chat(w.id), review), reviewer = new Hands({ ...other.seat(`${w.id}-r2`), chat: w.id }, review);
+  const now = await w.reads();
+  assert.deepEqual([now.mark, now.landing, now.notReady], [undefined, undefined, `its done mark doesn't cover the draft ${other.draft}, which needs its review`]);
+  assert.match((await w.done()).said, new RegExp(`${other.draft}, .*isn't divided`));
+  // Taken away again, nothing is there that the mark doesn't name.
+  renameSync(other.dir, join(w.tree, "..", other.draft));
+  assert.ok((await w.reads()).landing);
+  renameSync(join(w.tree, "..", other.draft), other.dir);
+  await lead.call({ op: "plan", draft: other.draft });
+  await reviewer.all();
+  assert.equal((await w.reads()).landing, undefined, "reviewed, and not marked");
+  assert.match((await w.done()).said, /Reviewed: all 2 match\./);
+  assert.ok((await w.reads()).landing);
+});
+
+test("a draft moved out of its folder, marked and put back is not covered, nor is a copy of one that is; marks given with a setting off, and older ones, stand", async () => {
+  const w = rig(), setting = join(scratchAgentDir, "end-review.json");
+  await w.lead.call({ op: "plan" });
+  await moved(w, async () => assert.equal((await w.done()).status, 200, "nothing there to review"));
+  assert.match((await w.reads()).notReady!, new RegExp(`doesn't cover the draft ${w.shop.draft}`));
+  await w.reviewer.all();
+  await w.done();
+  assert.ok((await w.reads()).landing);
+  const copy = `${w.shop.draft}-copy`;
+  cpSync(w.shop.dir, join(w.shop.dir, "..", copy), { recursive: true });
+  assert.match((await w.reads()).notReady!, new RegExp(`doesn't cover the draft ${copy}`));
+  // End review off: nothing is asked of what is there, and a mark given so is never judged by it.
+  writeFileSync(setting, JSON.stringify({ version: 1, on: false }));
+  try { assert.ok((await w.reads()).landing, "off"); await w.done(); } finally { rmSync(setting); }
+  assert.deepEqual([!!(await w.reads()).landing, w.kept()!.covers], [true, undefined], "on again");
+  const spec = rig(["total"], { spec: false });
+  await spec.done();
+  writeFileSync(spec.path, readFileSync(spec.path, "utf8").replace('"minorModes":[]', '"minorModes":["spec"]'));
+  assert.ok((await spec.reads()).landing, "Spec off when it was given");
+  const old = rig();
+  old.store.setMark(old.id, old.tree, { branch: "feat/x", commit: HEAD, at: 1 });
+  assert.ok((await old.reads()).landing, "a mark from before this was kept");
+});
+
+test("what is there and isn't what it should be is refused by its name, never taken as absent", async () => {
+  const draft = (w: ReturnType<typeof rig>) => `.sova/spec/drafts/${w.shop.draft}`;
+  for (const reviewed of [true, false]) {
+    const w = rig(), first = join(w.shop.dir, "first-wording"), list = join(w.shop.dir, "agreed.md"), whole = readFileSync(list, "utf8"), refused = async (words: string) => assert.deepEqual(await w.done(), { status: 409, said: `${words}. Nothing was marked.` });
+    if (reviewed) await w.reviewed();
+    renameSync(first, `${first}-was`);
+    writeFileSync(first, "");
+    await refused(`${draft(w)}/first-wording isn't a folder`);
+    rmSync(first);
+    renameSync(`${first}-was`, first);
+    rmSync(list);
+    mkdirSync(list);
+    await refused(`${draft(w)}/agreed.md isn't a file`);
+    rmSync(list, { recursive: true });
+    // Whatever work its draft.json names, or none: what is kept beside a list says that there was one.
+    const json = join(w.shop.dir, "draft.json"), had = JSON.parse(readFileSync(json, "utf8")) as { work: string };
+    for (const { work } of [had, { work: undefined }, { work: "wk_other123" }]) {
+      writeFileSync(json, JSON.stringify({ ...had, work }));
+      await refused(`The draft ${w.shop.draft}: its agreed list is gone: put agreed.md back`);
+    }
+    for (const [i, said] of ["", "{", "[]"].entries()) { writeFileSync(json, said); if (i) writeFileSync(list, whole); assert.match((await w.done()).said, new RegExp(`^The draft ${w.shop.draft} .*draft\\.json.*Nothing was marked\\.$`)); }
+    writeFileSync(json, JSON.stringify(had));
+    writeFileSync(list, whole);
+    assert.equal((await w.done()).status, reviewed ? 200 : 409);
+  }
+  const w = rig(), drafts = join(w.shop.dir, "..");
+  rmSync(drafts, { recursive: true });
+  writeFileSync(drafts, "");
+  assert.match((await w.done()).said, /^Sova can't open \.sova\/spec\/drafts/);
+});
+
+test("work with an agreed list needs the review of its lines and the journey also when it changes no promise, or only what documents", async () => {
+  for (const how of ["put back", "a note"] as const) {
+    const w = rig();
+    if (how === "put back") w.shop.says("total", w.shop.words.get("total")!.was);
+    else {
+      const rel = "claims/shop/total.json", json = join(w.shop.dir, "draft.json"), note = readFileSync(join(w.shop.dir, "base", rel), "utf8").replace('"behavior"', '"note"');
+      for (const side of ["base", "spec"]) writeFileSync(join(w.shop.dir, side, rel), note);
+      const d = JSON.parse(readFileSync(json, "utf8")) as { base: { files: Record<string, string> } };
+      d.base.files[rel] = createHash("sha256").update(note).digest("hex");
+      writeFileSync(json, JSON.stringify(d));
+    }
+    assert.match((await w.done()).said, /isn't divided/, how);
+    await w.lead.call({ op: "plan" });
+    assert.match((await w.done()).said, /A1: no review yet.*the journey as a whole: no review yet/, how);
+    await w.reviewer.all();
+    assert.equal((await w.done()).status, 200, how);
+  }
+});
+
+test("a list nobody could go through line by line is refused, by the division and by the mark, and says which line", async () => {
+  const at = '- A1. You said (bbbb2222): "the total is in numbers too".', said = (id: string, words: string) => `- ${id}. You said (bbbb2222): ${words}`;
+  for (const [what, change, words] of [
+    ["a number twice", (l: string) => `${l}${said("A1", '"in blue".')}\n`, /more than one A1/],
+    ["a header and no lines", (l: string) => `${l.split("\n")[0]}\n`, /no numbered line/],
+    ["a line in a quote", (l: string) => l.replace(at, `${said("A1", '"see')}\n${said("A2", 'this" too.')}`), /A2 reads as part of a quote/],
+    ["a line gone", (l: string) => l.replace(`${said("A2", '"b".')}\n`, ""), /A2 was on the agreed list and isn't any more/],
+  ] as const) {
+    const w = rig(), list = join(w.shop.dir, "agreed.md"), whole = `${readFileSync(list, "utf8")}${what === "a line gone" ? `${said("A2", '"b".')}\n` : ""}`;
+    assert.ok(whole.includes(at));
+    writeFileSync(list, whole);
+    await w.reviewed();
+    writeFileSync(list, change(whole));
+    for (let i = 0; i < 2; i++) {
+      await assert.rejects(w.lead.call({ op: "plan" }), words, what);
+      assert.match(await w.lead.call({ op: "status" }), words, what);
+      const no = await w.done();
+      assert.deepEqual([no.status, words.test(no.said)], [409, true], `${what}: ${no.said}`);
+    }
+    if (what === "a line gone") writeFileSync(list, `${change(whole)}- ~~${said("A2", '"b".').slice(2)}~~ (replaced by A1)\n`);
+    else writeFileSync(list, whole);
+    if (what === "a line gone") { await w.lead.call({ op: "plan" }); await w.lead.call({ op: "again" }); await w.reviewer.all(); }
+    const yes = await w.done();
+    assert.equal(yes.status, 200, `${what}, put right: ${yes.said}`);
+  }
 });

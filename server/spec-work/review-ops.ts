@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mainBranch } from "../../pi-config/extensions/worktrees/git.ts";
 import type { Finding, FindingRound, LedgerCaller, LineOf, PlanLine, ReviewCall, Subject, SubjectVersion, Tried, Verdict, WorkId } from "../../shared/spec-ledger";
 import { JOURNEY } from "../../shared/spec-ledger";
-import { listedDrafts, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
+import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { ReviewedCode } from "../session-spec-code";
 import { execGit, gitRunOf, queueTargetOfTree } from "../worktrees";
 import { difference, division, inParts, nameOf, progress, SAID, some, stateWords } from "./answers";
@@ -12,7 +12,7 @@ import { divide, settle, weightOf } from "./division";
 import { fold, type FoldedAssign, lastOf, roundOf } from "./fold";
 import { draftIdentity, holds, officialPromise, sha } from "./held";
 import { sessions } from "./sessions";
-import { assignedOnly, covers, crossed, isChoice, keptLines, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
+import { assignedOnly, covers, crossed, isChoice, listTrouble, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
 import { isUnread, LedgerBroken } from "./store";
 import { byOf, nowOf, officialWork, store } from "./works";
 
@@ -35,13 +35,10 @@ export async function status(caller: LedgerCaller, call: Of<"status">): Promise<
 export async function plan(caller: LedgerCaller, call: Of<"plan">): Promise<string> {
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
     dividesNow(d);
-    const now = await standingOf(ledgerOf(d), d.now), guessed = parseAgreed(d.held.list?.text ?? "").lines.filter((l) => l.loose && !l.replaced).map((l) => l.id);
+    const now = await standingOf(ledgerOf(d), d.now);
     const next = !now.plan!.settled ? `Start a review team: team_create with review: "${d.place.draft}", one reviewer for each group but at most ${AT_ONCE}, and one more with last: true. Its coordinator settles these groups.`
       : now.groups.length > 1 ? "It is settled: status says who has what." : `Start one worker with review: "${d.place.draft}" (it built, coordinated and wrote none of it).`;
-    return [
-      division(now), next,
-      ...(guessed.length ? [`${some(guessed)}: the quote marks don't pair up on one line, so a line after it may be missing here. Write each on one line, with each quote closed, and call plan again.`] : []),
-    ].join("\n\n");
+    return `${division(now)}\n\n${next}`;
   });
 }
 
@@ -49,8 +46,9 @@ export async function plan(caller: LedgerCaller, call: Of<"plan">): Promise<stri
 function dividesNow(d: Desk): void {
   const broken = [...d.held.problems, ...(d.held.listUnread ? [`agreed.md: ${d.held.listUnread}`] : [])];
   if (broken.length) refuse(`The draft can't be read whole: ${broken[0]}.`);
+  const list = listTrouble(d.f, d.now);
+  if (list.length) refuse(`${list.join(" ")} Then call plan again.`);
   if (!d.held.promises.length && !d.held.lines.length) refuse("The draft changes no promise and has no agreed line, so there is nothing to review.");
-  if (keptLines(d.f, d.now)) refuse("The agreed list is gone, and it can't be divided without it: put agreed.md back.");
   const had = planNow(d);
   if (!covers(had, d.held)) d.add({ kind: "plan", ...divide(d.place.root, divided(d), usedGroups(d), had) });
 }

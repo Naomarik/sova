@@ -33,7 +33,7 @@ test("spec mode is read from the chat's own conversation, again once it moved, a
 
 test("only a draft with a list and a first wording needs it, with End review on; a chat Sova can't find is said, never guessed", async () => {
   const shop = (o: { first?: boolean } = {}) => { const s = new Shop(["bread"], o); shops.push(s); return s; };
-  const full = shop(), noFirst = shop({ first: false }), noList = shop();
+  const full = shop(), noFirst = shop({ first: false }), noList = shop({ first: false });
   rmSync(join(noList.dir, "agreed.md"));
   assert.deepEqual([await reviewNeeded("c1", noFirst.root, noFirst.draft), await reviewNeeded("c1", noList.root, noList.draft), await reviewNeeded("c1", full.root, "other")], [false, false, false]);
   const unknown = await reviewNeeded("nobody", full.root, full.draft);

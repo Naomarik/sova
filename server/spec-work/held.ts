@@ -94,7 +94,7 @@ export function draftIdentity(root: string, draft: string): { work?: WorkId; mad
     if (!s) return null;
     if (!s.isFile()) return { why: "its draft.json is not a file" };
     const d = JSON.parse(readFileSync(file, "utf8")) as { work?: unknown; createdAt?: unknown } | null;
-    if (!d || typeof d !== "object") return { why: "its draft.json can't be read" };
+    if (!d || typeof d !== "object" || Array.isArray(d)) return { why: "its draft.json can't be read" };
     return { ...(isWorkId(d.work) ? { work: d.work } : {}), ...(typeof d.createdAt === "string" ? { made: d.createdAt } : {}) };
   } catch (e) { return { why: `its draft.json can't be read (${(e as NodeJS.ErrnoException)?.code ?? "error"})` }; }
 }

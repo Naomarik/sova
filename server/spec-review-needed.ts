@@ -1,11 +1,10 @@
-// Whether a piece of work's done mark needs its review (§tools.spec-agreed/check): End review on, the chat's spec mode
-// on, and a draft not official yet that holds both an agreed list and its first wording, or held them by its work's record.
+// Whether a piece of work's done mark needs its review (§tools.spec-agreed/check): End review on, the chat's spec mode on,
+// and a draft not official yet that holds both an agreed list and its first wording. What can't be told is refused by name.
 import { lstatSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { AGREED_FILE, checkRequiredDrafts, FIRST_WORDING_DIR } from "../pi-config/extensions/spec/core/agreed.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, isOpenDraft, REPORTS_DIR } from "../pi-config/extensions/spec/core/agreed.mjs";
 import { endReviewOn } from "../pi-config/extensions/mode/end-review.ts";
 import { canonical } from "../pi-config/extensions/worktrees/state.ts";
-import type { KeptDraft } from "../shared/spec-ledger";
 import { stateViewOf } from "./harness/pi/state";
 import { chatModeOf } from "./mode-state";
 
@@ -26,58 +25,72 @@ export async function specModeOn(path: string): Promise<boolean | { why: string 
   } catch { return { why: "Sova can't read whether this chat has Spec on" }; }
 }
 
-/** The drafts folder of `root`, or one draft's in it, that is there and can't be opened: only one that isn't there is none. */
-function unopened(root: string): string | undefined {
-  const opens = (rel: string) => {
-    try { return readdirSync(join(root, rel), { withFileTypes: true }); } catch (e) { return ["ENOENT", "ENOTDIR"].includes((e as NodeJS.ErrnoException).code ?? "") ? [] : undefined; }
-  };
-  const drafts = ".sova/spec/drafts", all = opens(drafts);
-  if (!all) return drafts;
-  const shut = all.find((e) => e.isDirectory() && !e.name.startsWith(".") && !opens(`${drafts}/${e.name}`));
-  return shut && `${drafts}/${shut.name}`;
+const DRAFTS = ".sova/spec/drafts", DRAFT = /^[a-z0-9][a-z0-9_-]*$/;
+/** What a draft's folder holds, each of its kind. */
+const PARTS = { [AGREED_FILE]: "file", "draft.json": "file", [FIRST_WORDING_DIR]: "folder", [REPORTS_DIR]: "folder", base: "folder", spec: "folder" } as const;
+type Part = keyof typeof PARTS;
+/** A piece of work as a done mark names it: a draft by its folder's name and its work together, so that a copy is another one. */
+export interface Covered { draft: string; work: string }
+
+/** Whether the work of one draft needs its review where both settings are on. Its list or its first wording counts as there
+ * when its work's record saw it. `why`: nobody can say, so the mark waits until it is put right. */
+export async function draftNeed(root: string, draft: string): Promise<boolean | { why: string }> {
+  const at = `${DRAFTS}/${draft}`, kinds = new Map<string, string>();
+  try {
+    if (!lstatSync(join(root, at), { throwIfNoEntry: false })) return false;
+    for (const e of readdirSync(join(root, at), { withFileTypes: true })) kinds.set(e.name, e.isDirectory() ? "folder" : e.isFile() ? "file" : "neither");
+  } catch (e) { return { why: (e as NodeJS.ErrnoException).code === "ENOTDIR" ? `${at} isn't a folder` : `Sova can't open ${at}, so it can't tell whether its work was reviewed` }; }
+  const has = (part: Part) => kinds.has(part), odd = (Object.keys(PARTS) as Part[]).find((p) => has(p) && kinds.get(p) !== PARTS[p]);
+  if (odd) return { why: `${at}/${odd} isn't a ${PARTS[odd]}` };
+  if (!has("draft.json")) return has("spec") ? { why: `The draft ${draft} has lost its draft.json, so Sova can't tell whether its work was reviewed: put it back` } : false;
+  const { draftIdentity, keptDraft } = await import("./spec-work/index"), who = draftIdentity(root, draft);
+  if (!who || "why" in who) return { why: `The draft ${draft} can't be told from others: ${who?.why ?? "its draft.json is gone"}` };
+  const list = has(AGREED_FILE);
+  let first = has(FIRST_WORDING_DIR), lost = !list && (first || has(REPORTS_DIR));
+  if (who.work && !lost && !(list && first)) {
+    const kept = await keptDraft(who.work, canonical(root));
+    if (kept && "read" in kept) return isOpenDraft(root, draft) && { why: `Sova can't read the record of the draft ${draft}'s work (${kept.why}), so it can't tell whether it was reviewed` };
+    lost = !list && !!kept?.list;
+    first ||= !!kept?.was.firstWording;
+  }
+  if (!lost && !(list && first)) return false;
+  return isOpenDraft(root, draft) && (!lost || { why: `The draft ${draft}: its agreed list is gone: put ${AGREED_FILE} back` });
 }
 
-/** The drafts of `root` whose work needs its review where both settings are on. A file the work's record saw and that is
- * gone since counts as there; `why` where that record can't be read, or a draft can't be told from its folder. */
-export async function requiredDrafts(root: string): Promise<string[] | { why: string }> {
-  const at = join(root, ".sova/spec/drafts"), there = (path: string) => { try { return !!lstatSync(path, { throwIfNoEntry: false }); } catch { return true; } };
+/** The drafts of `root` whose work needs its review where both settings are on, but for those `named` already. */
+async function needing(root: string, named: readonly Covered[]): Promise<{ drafts: string[]; whys: string[] }> {
+  const drafts: string[] = [], whys: string[] = [];
   let names: string[] = [];
-  try { names = readdirSync(at); } catch { /* none, or said by `unopened` */ }
-  for (const name of names.filter((n) => there(join(at, n, "spec")) && !there(join(at, n, "draft.json")))) {
-    // Without it nobody can say which work this is: the records of this folder and name speak for what it held.
-    const { keptDraft, worksOf } = await import("./spec-work/index"), here = canonical(root);
-    const seen = await Promise.all((await worksOf("", [here])).filter((w) => w.draft === name && w.root === here).map((w) => keptDraft(w.work, here)));
-    const held = (on: string, was: (k: KeptDraft) => boolean) => there(join(at, name, on)) || seen.some((k) => !!k && ("read" in k || was(k)));
-    if (held(AGREED_FILE, (k) => !!k.list) && held(FIRST_WORDING_DIR, (k) => k.was.firstWording)) return { why: `The draft ${name} has lost its draft.json, so Sova can't tell whether its work was reviewed: put it back` };
+  try { names = readdirSync(join(root, DRAFTS)).filter((n) => DRAFT.test(n)).sort(); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") whys.push(`Sova can't open ${DRAFTS}, so it can't tell whether its work was reviewed`);
   }
-  const lacks = names.filter((n) => there(join(at, n, "draft.json")) && !(there(join(at, n, AGREED_FILE)) && there(join(at, n, FIRST_WORDING_DIR))));
-  if (!lacks.length) return checkRequiredDrafts(root);
-  // Only one that would need it: what landed or is documentation alone isn't asked about.
-  const would = checkRequiredDrafts(root, Object.fromEntries(lacks.map((n) => [n, { list: true, firstWording: true }])));
-  const { draftIdentity, keptDraft } = await import("./spec-work/index"), had: Record<string, { list: boolean; firstWording: boolean }> = {};
-  for (const name of lacks.filter((n) => would.includes(n))) {
-    const who = draftIdentity(root, name), kept = who && "work" in who && who.work ? await keptDraft(who.work, canonical(root)) : null;
-    if (!kept) continue;
-    if ("read" in kept) return { why: `Sova can't read the record of the draft ${name}'s work (${kept.why}), so it can't tell whether it was reviewed` };
-    had[name] = { list: !!kept.list, firstWording: kept.was.firstWording };
+  const { draftIdentity } = await import("./spec-work/index");
+  for (const draft of names) {
+    const mine = named.filter((c) => c.draft === draft), who = mine.length ? draftIdentity(root, draft) : null;
+    if (who && !("why" in who) && mine.some((c) => c.work === who.work)) continue;
+    const need = await draftNeed(root, draft);
+    if (typeof need === "object") whys.push(need.why); else if (need) drafts.push(draft);
   }
-  return checkRequiredDrafts(root, had);
+  return { drafts, whys };
 }
 
-/** The drafts in `root` that need their review before the chat at `chatPath` may mark the branch done. */
-export async function draftsToReview(chatPath: string, root: string): Promise<string[] | { why: string }> {
-  if (!endReviewOn()) return [];
-  const drafts = await requiredDrafts(root), shut = unopened(root);
-  if (!("why" in drafts) && !drafts.length && !shut) return [];
-  const on = await specModeOn(chatPath);
-  return typeof on === "object" ? on : !on ? [] : shut ? { why: `Sova can't open ${shut}, so it can't tell whether its work was reviewed` } : drafts;
+/** `off`: End review or Spec is, so no mark asks for a review. Else the drafts in `root` that need theirs, or `why` nobody can say. */
+export type ReviewAsked = { off: true } | { off?: undefined; drafts: string[] } | { off?: undefined; why: string };
+/** What the done mark of the chat at `chatPath` has to wait for. With no path, Spec is taken as on. `named`: what a mark covers. */
+export async function draftsToReview(chatPath: string | undefined, root: string, named: readonly Covered[] = []): Promise<ReviewAsked> {
+  if (!endReviewOn()) return { off: true };
+  const on = chatPath === undefined || await specModeOn(chatPath);
+  if (typeof on === "object") return on;
+  if (!on) return { off: true };
+  const { drafts, whys } = await needing(root, named);
+  return whys.length ? { why: whys.join(". ") } : { drafts };
 }
 
 /** `chat`: its session id. `why` when it can't be told: the mark is then refused, never guessed. */
 export async function reviewNeeded(chat: string, root: string, draft: string): Promise<boolean | { why: string }> {
   if (!endReviewOn()) return false;
-  const drafts = await requiredDrafts(root);
-  if (!("why" in drafts) && !drafts.includes(draft)) return false;
+  const need = await draftNeed(root, draft);
+  if (!need) return false;
   const { indexedSessionPaths } = await import("./sessions-index"), path = indexedSessionPaths().get(chat);
   return path ? specModeOn(path) : { why: "Sova can't find this chat's conversation, so it can't tell whether it has Spec on" };
 }

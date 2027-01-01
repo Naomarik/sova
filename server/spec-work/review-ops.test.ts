@@ -477,7 +477,7 @@ test("the agreed list alone is gone or emptied: its lines are held against the k
     writeFileSync(at, list);
     assert.deepEqual([seen(await w.now()), (await w.now()).missing], [seen(was), []]);
   }
-  const never = shop(["tax"]);
+  const never = shop(["tax"], { first: false });
   rmSync(join(never.s.dir, "agreed.md"));
   await never.chat.call({ op: "plan", draft: never.s.draft });
   assert.deepEqual((await never.now()).subjects.map((x) => x.subject), [TAX, "journey"]);

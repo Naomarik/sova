@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { claimTexts, claimUnits, draftOfficial } from "./official.mjs";
-import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR, canonRecord, isRecordFile, withOpenIds, readSpecFs, recordsIn, ROOT_FILE } from "./layout.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR, canonRecord, isRecordFile, withOpenIds, recordsIn, ROOT_FILE } from "./layout.mjs";
 import { decisionsOf } from "./fields.mjs";
 import { titleOf } from "./toc.mjs";
 
@@ -73,19 +73,19 @@ function turns(l, at) {
  * The list's rows with what isn't the list's own told apart: `inert[i]`, row i starts inside a quote or a code block, so
  * nothing in it is structure; `plain[i]`, the row with quoted words and code blanked. Marks pair as brackets do, each closing
  * one with the nearest open one of its kind, so a quote may hold another, and one that is never closed pairs with nothing and
- * hides nothing. No quote runs past a header line. `alone`: the marks that pair with nothing, {row, opens}.
+ * hides nothing. No quote runs past a header line. `alone`: the rows of the marks that pair with nothing.
  */
 function readRows(rows) {
   const code = codeOf(rows), inert = [...code].map((c) => c === 2), plain = rows.map((l, i) => (code[i] ? "" : l));
   const header = rows.map((l, i) => (code[i] ? null : HEADER.exec(l)?.[2] ?? null));
   let open = [];
-  const alone = [], leave = () => { for (const o of open) alone.push({ row: o.row, opens: true }); open = []; };
+  const alone = [], leave = () => { for (const o of open) alone.push(o.row); open = []; };
   const blank = (i, from, to) => { plain[i] = plain[i].slice(0, from) + '"'.repeat(Math.max(0, to - from)) + plain[i].slice(to); };
   const close = (kind, row, at) => {
     const k = open.findLastIndex((o) => o.kind === kind);
-    if (k < 0) { alone.push({ row, opens: false }); return; }
+    if (k < 0) { alone.push(row); return; }
     const { row: r, at: a } = open[k];
-    for (const o of open.slice(k + 1)) alone.push({ row: o.row, opens: true });
+    for (const o of open.slice(k + 1)) alone.push(o.row);
     open.length = k;
     for (let i = r; i <= row; i++) {
       if (i > r) inert[i] = true;
@@ -109,7 +109,7 @@ function readRows(rows) {
     }
   });
   leave();
-  return { inert, plain, header, alone };
+  return { code, inert, plain, header, alone };
 }
 
 /** The ids cited: groups in parentheses that open with ids. `plain`: the line with the user's quoted words blanked. */
@@ -131,24 +131,26 @@ function struckWhole(text) {
 }
 // What opens a part of its own outside the numbered lines, as a paragraph, a heading, a list item or struck through.
 const OPENS = /^ {0,3}(?:#{1,6}[ \t]+)?(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?(?:~~|\*\*|__)*(?:(left to us|needs you)\b|added \d{4}-)/i;
+const PART_NAMES = { left: "Left to us", needs: "Needs you", added: "Added" };
 const partOf = (l) => { const m = OPENS.exec(l); return !m ? "text" : !m[1] ? "added" : m[1][0].toLowerCase() === "l" ? "left" : "needs"; };
 // The text without the words its head says ("Needs you:").
 const HEAD_WORDS = /^ {0,3}(?:#{1,6}[ \t]+)?(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?((?:~~|\*\*|__)*)(?:left to us|needs you)\b((?:~~|\*\*|__)*)[ \t]*[:.–—-]?((?:~~|\*\*|__)*)[ \t]*/i;
 // A mark opened before the words and closed later still opens what is left.
 const bodyOf = (text) => text.replace(HEAD_WORDS, (_, before, a, b) => (before.match(/~~|\*\*|__/g) ?? []).filter((m) => !`${a}${b}`.includes(m)).join("")).trim();
 /**
- * agreed.md's lines. → {chat, lines, sections, blocks}; text that holds none gives none. Each header line,
+ * agreed.md's lines. → {chat, lines, sections, blocks, lone, taken}; text that holds none gives none. Each header line,
  * "Replies are message ids in chat <id>.", applies to every line below it until the next such header:
  * `chat` is the first header's chat, each line carries its own `chat`, and `sections` cuts the list at
  * each header (a header with no lines is a section of its own; lines before any header have chat null).
  * `blocks` is the whole file in its order, every line that isn't blank in exactly one of them. Quotes and code blocks are told
  * apart first (readRows): a line inside one goes with the words around it, whatever it opens with. Only a header line copied
- * whole into a quote is still taken for one. `loose` on a line: its quote marks don't pair up on one row, so where it ends is a
- * guess (one mark alone and the text wraps, or two marks alone took in the decision below).
+ * whole into a quote is still taken for one. What can have gone wrong there is told: `lone`, where a quote mark pairs with none
+ * ({at: a line's number or the head of its part, text: its row}, each once); `taken`, the numbers of the rows that open like a whole
+ * decision and stand inside a quote over several rows, closed or not, so they are no lines of the list.
  */
 export function parseAgreed(text) {
   const all = typeof text === "string" ? text.split(/\r?\n/) : [], found = [], sections = [];
-  const { inert, plain, header, alone } = readRows(all), parts = [];
+  const { code, inert, plain, header, alone } = readRows(all), parts = [], owner = [];
   let open = null, blanks = 0, chat = null, firstChat = null, sec = null, part = null;
   // A line outside the numbered ones: it opens a part, or goes on with the one above it.
   const beside = (l) => {
@@ -157,6 +159,7 @@ export function parseAgreed(text) {
     if (goesOn) part.rows.push(...new Array(blanks).fill(""), l);
     else parts.push(part = { kind, rows: [l] });
     blanks = 0;
+    return part;
   };
   all.forEach((l, at) => {
     if (header[at]) {
@@ -168,7 +171,7 @@ export function parseAgreed(text) {
     }
     const within = open ?? part;
     if (inert[at] && within && l.trim()) {
-      if (open && CITED_ITEM.test(l) && plain[at] !== "") open.loose = true;
+      owner[at] = within;
       within.rows.push(...new Array(blanks).fill(""), l);
       open?.plain.push(plain[at]);
       blanks = 0;
@@ -178,38 +181,37 @@ export function parseAgreed(text) {
     if (m && (!open || indent <= open.indent + 1)) {
       if (!sec) { sec = { chat: null, items: [] }; sections.push(sec); }
       const index = found.length;
-      found.push(open = { id: m[1], indent, rows: [l], plain: [plain[at]], chat, at });
+      found.push(owner[at] = open = { id: m[1], indent, rows: [l], plain: [plain[at]], chat });
       sec.items.push(index);
       parts.push({ kind: "line", index }); part = null;
       blanks = 0;
       return;
     }
     if (!l.trim()) { blanks++; return; }
-    if (!open) { beside(l); return; }
+    if (!open) { owner[at] = beside(l); return; }
     // Its wrapped text: indented under it, or right below it and not the start of something else.
-    if (!/^(?: {2,}|\t)/.test(l) && (blanks || ENDS.test(l))) { open = null; beside(l); return; }
+    if (!/^(?: {2,}|\t)/.test(l) && (blanks || ENDS.test(l))) { open = null; owner[at] = beside(l); return; }
+    owner[at] = open;
     open.rows.push(...new Array(blanks).fill(""), l);
     open.plain.push(plain[at]);
     blanks = 0;
   });
-  for (const { row, opens } of alone) {
-    let k = found.findLastIndex((f) => f.at <= row);
-    // A row that only looks like a decision (it cites nothing) may be the rest of the quote above it.
-    if (k > 0 && !opens && found[k].at === row && !CITED_ITEM.test(all[row])) k--;
-    const f = found[k], next = f && all[f.at + 1];
-    if (!f || all.slice(f.at, row).some((l) => !l.trim())) continue;
-    if (row > f.at || f.rows.length > 1 || (next?.trim() && !ITEM.test(next) && !header[f.at + 1])) f.loose = true;
-  }
-  const lines = found.map(({ id, rows, plain, chat, loose }) => {
+  const lines = found.map(({ id, rows, plain, chat }) => {
     const t = rows.join("\n"), kind = /^\s*(?:[0-9]+[.)])?\W*A[0-9]+[\W_]*you (said|accepted)\b/i.exec(t)?.[1].toLowerCase() ?? null;
-    return { id, kind, text: t, replaced: struckWhole(t), sources: sourcesOf(plain.join("\n")), chat, ...(loose ? { loose } : {}) };
+    return { id, kind, text: t, replaced: struckWhole(t), sources: sourcesOf(plain.join("\n")), chat };
   });
   const blocks = parts.map(({ kind, index, rows, chat }) => {
     if (kind === "line") return { kind, line: lines[index], text: lines[index].text };
     const t = rows.join("\n");
     return { kind, ...(kind === "chat" ? { chat } : {}), text: t, ...(kind === "left" || kind === "needs" ? { body: bodyOf(t) } : {}) };
   });
-  return { chat: firstChat, lines, sections: sections.map((s) => ({ chat: s.chat, lines: s.items.map((i) => lines[i]) })), blocks };
+  const lone = new Map();
+  for (const row of alone.sort((a, b) => a - b)) {
+    const on = owner[row], at = found.indexOf(on);
+    if (on && !lone.has(on) && !lines[at]?.replaced) lone.set(on, { at: lines[at]?.id ?? PART_NAMES[on.kind] ?? all[row].trim().slice(0, 60), text: all[row] });
+  }
+  const taken = all.flatMap((l, at) => (inert[at] && !code[at] && CITED_ITEM.test(l) ? [ITEM.exec(l)[1]] : []));
+  return { lone: [...lone.values()], taken, chat: firstChat, lines, sections: sections.map((s) => ({ chat: s.chat, lines: s.items.map((i) => lines[i]) })), blocks };
 }
 /** The Needs you entries that ask something, as written: not one that is empty, struck through or only says none. */
 export function needsYou(blocks) {
@@ -217,6 +219,17 @@ export function needsYou(blocks) {
     const left = t.replace(/~~[^]*?(?:~~|$)(?:[ \t]*\([^()]*\))?/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     return left && !/^(?:none|nothing|n a)(?: (?:yet|now|left|open|so far|for now|at the moment|right now))?$/i.test(left);
   });
+}
+const joined = (ids) => (ids.length > 1 ? `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}` : ids[0]);
+export const takenWords = (ids) => `${joined(ids)} ${ids.length > 1 ? "read" : "reads"} as part of a quote that runs over several lines, so ${ids.length > 1 ? "they aren't" : "it isn't"} on the list. Write that quote on one line, closed.`;
+/** Why a list (parseAgreed's) can't be gone through line by line, each a sentence: nobody would miss the line it is about. */
+export function listFaults({ lines, taken }) {
+  const ids = lines.filter((l) => !l.replaced).map((l) => l.id), doubled = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+  return [
+    ...(lines.length || taken.length ? [] : ["The agreed list has no numbered line (- A1. …)."]),
+    ...doubled.map((id) => `The agreed list has more than one ${id}: give each line a number of its own.`),
+    ...(taken.length ? [takenWords(taken)] : []),
+  ];
 }
 /** A draft's agreed list. → {state: "none"} | {state: "unreadable", why} | {state: "ok", text, hash, chat, lines, sections, blocks} */
 export function readAgreed(draftDir) {
@@ -363,67 +376,31 @@ function landedAsIs(dir, receipt) {
   return sha(files.map(([r, b]) => `${basename(dir)}/${r} ${sha(b)}`).sort().join("\n")) === receipt.hash;
 }
 const present = (p) => { try { lstatSync(p); return true; } catch { return false; } };
-/**
- * The drafts of the work tree at `root` that hold an agreed list, readable or not, and aren't official yet. One whose
- * draft.json can't be read is never official (official.mjs), so it is listed; a folder with no draft.json is no draft.
- */
-export const listedDrafts = (root) => listedOr(root, () => false);
-/** The same, and those whose list was there before though it is gone now: `had(name)`. */
-function listedOr(root, had) {
-  const held = draftsOf(root).filter((d) => (holdsList(d.dir) || had(d.name)) && present(join(d.dir, "draft.json")));
-  if (!held.length) return [];
+/** Whether a draft folder of `root` isn't official yet. One that changes nothing and never landed isn't, nor one that can't be read. */
+function openIn(root) {
   const spec = join(String(root), ".sova/spec"), stored = storedReceipts(root), receipts = (dir) => (Object.hasOwn(stored, basename(dir)) && obj(stored[basename(dir)]) ? stored[basename(dir)] : {});
   const json = (dir, read) => {
     const d = read(dir), more = receipts(dir).promotions;
     return d && Array.isArray(more) ? { ...d, promotions: [...(Array.isArray(d.promotions) ? d.promotions : []), ...more] } : d;
   };
-  return held.flatMap(({ name, dir }) => {
+  return (dir) => {
     try {
       let own = null;
       const o = draftOfficial(spec, dir, join(String(root), DRAFTS), { json: (x, read) => { const d = json(x, read); if (x === dir) own = d; return d; } });
-      if ((o?.official && (o.changed || own?.promotions?.length)) || landedAsIs(dir, receipts(dir).landed ?? own?.landed)) return [];
-      const agreed = readAgreed(dir);
-      return agreed.state === "none" && !had(name) ? [] : [{ name, dir, agreed }];
-    } catch { return [{ name, dir, agreed: readAgreed(dir) }]; } // nobody can say that it is official
-  });
+      return !((o?.official && (o.changed || own?.promotions?.length)) || landedAsIs(dir, receipts(dir).landed ?? own?.landed));
+    } catch { return true; } // nobody can say that it is official
+  };
 }
-/** A draft whose changes are documentation alone: every changed declaration is a note or section, or a changed behavior/
- *  surface changed only its record (no prose). Unreadable sides are never called documentation-only. */
-function documentationOnly(dir) {
-  try {
-    const base = readSpecFs(dir, "base"), prop = readSpecFs(dir, "spec");
-    if (base.state !== "present" || prop.state !== "present" || base.problems?.length || prop.problems?.length) return false;
-    const { promises, problems } = changedPromises(dir);
-    if (problems.length) return false;
-    for (const p of promises) {
-      const rec = prop.records[p.id] ?? base.records[p.id];
-      const kind = rec?.kind;
-      if (kind === "note" || kind === "section") continue;
-      if ((kind === "behavior" || kind === "surface") && p.state === "changed" && !p.prose) continue;
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
+export const isOpenDraft = (root, name) => openIn(root)(join(String(root), DRAFTS, name));
 /**
- * The listed drafts (holding `agreed.md`, not official) that also hold their first wording (`first-wording/` as a
- * folder) and are not documentation-only: those whose work needs its review before the done mark, while End review and
- * spec mode are on (§tools.spec-agreed/check). Reads file presence and kinds alone. `had`: by draft, which of the two
- * were there before, by a record of the caller's; one gone missing since counts as held.
+ * The drafts of the work tree at `root` that hold an agreed list, readable or not, and aren't official yet. One whose
+ * draft.json can't be read is never official (official.mjs), so it is listed; a folder with no draft.json is no draft.
  */
-export function checkRequiredDrafts(root, had = {}) {
-  const out = [], before = (name) => (Object.hasOwn(had, name) ? had[name] : {});
-  for (const d of listedOr(root, (name) => !!before(name).list)) {
-    let st = null;
-    try { st = lstatSync(join(d.dir, FIRST_WORDING_DIR)); } catch { /* absent */ }
-    if (!st?.isDirectory() && !before(d.name).firstWording) continue;
-    if (documentationOnly(d.dir)) continue;
-    out.push(d.name);
-  }
-  return out;
+export function listedDrafts(root) {
+  const held = draftsOf(root).filter((d) => holdsList(d.dir) && present(join(d.dir, "draft.json")));
+  if (!held.length) return [];
+  const open = openIn(root);
+  return held.filter((d) => open(d.dir)).map((d) => ({ ...d, agreed: readAgreed(d.dir) })).filter((d) => d.agreed.state !== "none");
 }
 
 /** Changes when a list, a draft that holds one or its landing receipt does (stat alone). "" when no draft holds one. */

@@ -47,7 +47,7 @@ import { realpathSync, existsSync, mkdtempSync, writeFileSync, rmSync, readdirSy
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
-import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, readAgreed, rewordedPromises } from "./agreed.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, readAgreed, rewordedPromises, takenWords } from "./agreed.mjs";
 import { uncommittedEntries } from "./porcelain.mjs";
 import { repliesOf, repliesOfSections } from "./replies.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, landedOpenOf, promotionClaims } from "./official.mjs";
@@ -1240,8 +1240,9 @@ function agreedReplies(dir) {
     severity: "warn", code: "agreed-typed-before-shown", id: x.line, source: x.id,
     message: `${x.line} (${x.id}): typed before this was shown (typed ${x.typedAt}, ${x.what} shown ${x.shownAt})`,
   })));
-  for (const l of a.lines) if (l.loose && !l.replaced) findings.push({ severity: "warn", code: "agreed-quote-unpaired", id: l.id,
-    message: `${l.id}: its quote marks don't pair up on one line, so the list may be read wrongly here. Write ${l.id} on one line, with each quote closed.` });
+  for (const { at } of a.lone) findings.push({ severity: "warn", code: "agreed-quote-unpaired", id: at,
+    message: `${at}: a quote mark there pairs with none, so where a quote ends can't be told. Write the quote on one line and close it.` });
+  if (a.taken.length) findings.push({ severity: "warn", code: "agreed-line-quoted", id: a.taken.join(", "), message: takenWords(a.taken) });
   const one = sections.length === 1, lines = sections.flatMap((s) => s.lines);
   const readable = sections.filter((s) => s.chatState === "found");
   const chatState = one ? sections[0].chatState : readable.length ? "found" : sections.some((s) => s.chatState === "unreadable") ? "unreadable" : "not-found";

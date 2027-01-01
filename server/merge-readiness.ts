@@ -36,6 +36,7 @@ import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
 import type { LedgerCaller, LedgerUnread, MarkCounts } from "../shared/spec-ledger";
+import type { Covered, ReviewAsked } from "./spec-review-needed";
 import { settleDraftsSoon } from "./settle-drafts";
 import { commonDirOfTree, DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, gitRunOf, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
 import { besideGone, goneTreeState, ledgerFile, siblingFolders, type GonePass, type GoneState } from "./removed-worktrees";
@@ -649,9 +650,9 @@ export async function readReadinessScan(path: string, size: number, prev: Readin
 export const PROCESS_START_MS = Date.now() - process.uptime() * 1000;
 
 export interface ReviewRecord {
-  /** The drafts in a worktree whose work needs its review before the chat at that file may mark it done. */
-  draftsToReview(chatPath: string, root: string): Promise<string[] | { why: string }>;
-  prepareMark(o: { root: string; branch: string; commit: string; by: LedgerCaller; drafts: string[] }): Promise<{ id: string; counts: MarkCounts } | { refused: string }>;
+  /** The drafts in a worktree whose work needs its review before the chat at that file may mark it done, but for those `named`. */
+  draftsToReview(chatPath: string | undefined, root: string, named?: readonly Covered[]): Promise<ReviewAsked>;
+  prepareMark(o: { root: string; branch: string; commit: string; by: LedgerCaller; drafts: string[] }): Promise<{ id: string; counts: MarkCounts; covers: Covered[] } | { refused: string }>;
   completeMark(id: string): Promise<boolean>;
   undoMark(id: string, why: "taken-back" | "new-commit" | "promise-changed" | "undone"): Promise<unknown>;
   openMarks(): Promise<{ id: string }[]>;
@@ -824,7 +825,7 @@ const defaultDeps = (): ReadinessDeps => ({
   landing: fileLandingStore(),
   // Loaded when asked: they read chats through modules that read this one.
   review: {
-    draftsToReview: async (chatPath, root) => (await import("./spec-review-needed")).draftsToReview(chatPath, root),
+    draftsToReview: async (...a) => (await import("./spec-review-needed")).draftsToReview(...a),
     prepareMark: async (o) => (await import("./spec-work/index")).prepareMark(o),
     completeMark: async (id) => (await import("./spec-work/index")).completeMark(id),
     undoMark: async (id, why) => (await import("./spec-work/index")).undoMark(id, why),
@@ -1010,7 +1011,7 @@ const markHoldsAt = async (dir: string, at: string, head: string): Promise<boole
  * after a start, before any chat was read. undefined: no mark, one that no longer holds, landed, or not readable.
  */
 export async function markedBranch(t: MarkedTree): Promise<FinishedBranch | undefined> {
-  const mark = await markStanding(t.session, t.path, undefined, false);
+  const { mark } = await markStanding(t.session, t.path, undefined, false);
   if (!mark || !existsSync(join(t.path, ".git"))) return undefined;
   const st = await deps.insights.treeStatus(t.path).catch(() => null);
   if (!st?.exists || !st.head || (st.merged !== undefined && st.merged !== "no")) return undefined;
@@ -1282,7 +1283,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     const r = treeReadiness(tf, tsf);
     // The chat's mark: at the head, or carried across catch-up merges of the target (a head reached from it with no
     // commit of real work). A real-work commit or a rewrite takes it back, and so does a landing.
-    const mark = marking?.path === t.path ? marking.mark : landingOn ? await markStanding(s.id, t.path, s.path, writes) : undefined;
+    const { mark, why: lost } = marking?.path === t.path ? { mark: marking.mark } : landingOn ? await markStanding(s.id, t.path, s.path, writes) : {} as Stands;
     let marked = false;
     let carried = false;
     if (mark && tf.readable && tf.head && !tf.merged) {
@@ -1349,7 +1350,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     const done = landingOn && !servedHere && marked && holds;
     if (marking?.path === t.path) marking.weighed = { served: servedHere, ...(caution ? { caution } : {}), ...(blockers ? { blockers } : {}), ...(tf.head ? { head: tf.head } : {}), ...(tf.base ? { base: tf.base } : {}), ...(tf.conflicts ? { conflicts: { base: tf.base ?? "its base", files: tf.conflicts } } : {}) };
     if (done && writes && tf.branch && tf.head) deps.finishedAt?.({ path: t.path, branch: tf.branch, commit: tf.head });
-    const notReady = landing?.state === "ready" || done || !blockers || !landingOn ? undefined : notReadyWords(blockers, { marked, ...(docsState ? { docs: docsState } : {}), setup: setupWaits });
+    const notReady = landing?.state === "ready" || done || !blockers || !landingOn ? undefined : notReadyWords(blockers, { marked, ...(lost ? { lost } : {}), ...(docsState ? { docs: docsState } : {}), setup: setupWaits });
     // A marked branch something real still holds: one word of its own, never In progress or Not marked done (al_1 q2).
     const markHeld: WorktreeReadiness["markHeld"] = marked && !landing && !done && notReady ? { kind: blockers?.[0] && blockers[0].kind !== "trial" ? blockers[0].kind : docsState === "pending" ? "docs" : "setup", why: notReady } : undefined;
     const reason = landing ? landingReason(landing, tf.ahead) : done ? doneReason(tf.ahead, r.why) : markHeld ? markHeldReason(markHeld) : r.state === "merged" && unofficial?.length ? lostDraftsReason(unofficial.length) : r.reason;
@@ -1447,14 +1448,16 @@ const asSentence = (s: string): string => (/[.!?]$/.test(s) ? s : `${s}.`);
  * it in two steps with Sova's own between them, so one cut short is finished or undone at the next start (settleMarks).
  * → why there is none, nothing kept.
  */
-async function keepMark(s: SessionSummary, path: string, facts: FileFacts, mark: DoneMark, drafts: readonly string[], call: string | undefined): Promise<string | undefined> {
-  if (drafts.length) {
+async function keepMark(s: SessionSummary, path: string, facts: FileFacts, mark: DoneMark, drafts: readonly string[] | undefined, call: string | undefined): Promise<string | undefined> {
+  if (drafts) mark.covers = [];
+  if (drafts?.length) {
     const { chatFolders } = await import("./review-callers");
     const by: LedgerCaller = { kind: "chat", session: s.id, chat: s.id, name: "Chat", roots: chatFolders(s.cwd, { version: 1, trees: facts.trees }), ...(call ? { call } : {}) };
     const r = await deps.review.prepareMark({ root: path, branch: mark.branch, commit: mark.commit, by, drafts: [...drafts] }).catch((err: unknown) => ({ refused: `The record of the review can't be read (${err instanceof Error ? err.message : String(err)})` }));
     if ("refused" in r) return asSentence(r.refused);
     mark.id = r.id;
     mark.reviewed = r.counts;
+    mark.covers = r.covers;
   }
   const before = deps.landing.mark(s.id, path);
   let kept = false;
@@ -1477,21 +1480,31 @@ async function endMark(session: string, path: string, why: "taken-back" | "new-c
   return deps.landing.clearMark(session, path);
 }
 
-/** The mark on a tree while the work's record still bears it out. One that covers reviewed work ends when a promise it
- *  covers was changed since; a record that can't be read now ends nothing. `writes`: a reading that may take it back. */
-async function markStanding(session: string, path: string, chatPath: string | undefined, writes: boolean): Promise<DoneMark | undefined> {
+/** `why`: there is a mark, and it doesn't stand as the drafts are now. */
+interface Stands { mark?: DoneMark; why?: string }
+/** The mark on a tree while it still holds. One that covers reviewed work ends when a promise it covers was changed since.
+ *  One given while reviews were asked for stands only while no draft there needs one that it doesn't cover; it is kept
+ *  meanwhile, so what was there by mistake and goes again costs nothing. A record that can't be read now ends nothing.
+ *  `writes`: a reading that may take it back. */
+async function markStanding(session: string, path: string, chatPath: string | undefined, writes: boolean): Promise<Stands> {
   const mark = deps.landing.mark(session, path);
-  if (!mark?.id) return mark;
-  const on = await deps.review.markOf(mark.id).catch(() => null);
-  if (!on || "read" in on) return mark;
-  if (on.state === "complete" && !on.changed.length) return mark;
-  if (on.state === "prepared") return undefined;
-  if (on.state === "complete" && chatPath) {
-    const needed = await deps.review.draftsToReview(chatPath, path);
-    if ("why" in needed || !needed.length) return mark;
+  if (!mark) return {};
+  const on = mark.id ? await deps.review.markOf(mark.id).catch(() => null) : null;
+  if (on && !("read" in on)) {
+    if (on.state === "prepared") return {};
+    if (on.state === "undone") { if (writes) deps.landing.clearMark(session, path); return {}; }
+    if (on.changed.length) {
+      const asked = await deps.review.draftsToReview(chatPath, path);
+      if ("why" in asked) return { why: asked.why };
+      if (!asked.off && asked.drafts.length) { if (writes) await endMark(session, path, "promise-changed"); return {}; }
+    }
   }
-  if (writes) on.state === "undone" ? deps.landing.clearMark(session, path) : await endMark(session, path, "promise-changed");
-  return undefined;
+  if (!mark.covers) return { mark };
+  const more = await deps.review.draftsToReview(chatPath, path, mark.covers);
+  if ("why" in more) return { why: more.why };
+  if (more.off || !more.drafts.length) return { mark };
+  const [one, ...rest] = more.drafts;
+  return { why: `its done mark doesn't cover ${rest.length ? `the drafts ${more.drafts.join(", ")}, which need their` : `the draft ${one}, which needs its`} review` };
 }
 
 /** At the server's start: a mark cut off between its two steps is finished when Sova had kept it, else undone. */
@@ -1541,8 +1554,8 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
   if (branch && branch !== req.branch) return refuse(409, `${tree.path} is on ${branch}, not ${req.branch}. ${nothing}`);
   const dirty = countUncommitted((await git(["status", "--porcelain"])).stdout, { cwd: tree.path });
   if (dirty) return refuse(409, `${req.branch} has ${dirty} uncommitted file${dirty === 1 ? "" : "s"}: a mark is for a commit. Commit or remove them, then call worktree done again. ${nothing}`);
-  const drafts = await deps.review.draftsToReview(s.path, tree.path);
-  if ("why" in drafts) return refuse(409, `${drafts.why}. ${nothing}`);
+  const asked = await deps.review.draftsToReview(s.path, tree.path);
+  if ("why" in asked) return refuse(409, `${asked.why}. ${nothing}`);
   // The branch as it would read with this mark. Nothing is kept until all of it allows one.
   const marking: BeingMarked = { path: tree.path, mark: { branch: req.branch, commit: head, at: deps.now(), ...(req.unchecked ? { unchecked: req.unchecked } : {}) } };
   const value = await computeReadiness(s, facts, () => false, true, marking).catch(() => undefined);
@@ -1562,7 +1575,7 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
   if (temp) {
     return refuse(409, `${req.branch} has ${temp.text}: a mark is for finished work. ${temp.fix[0]!.toUpperCase()}${temp.fix.slice(1)}, then call worktree done again. ${nothing}`);
   }
-  const refused = await keepMark(s, tree.path, facts, mark, drafts, req.call);
+  const refused = await keepMark(s, tree.path, facts, mark, asked.off ? undefined : asked.drafts, req.call);
   if (refused) return refuse(409, `${refused} ${nothing}`);
   const answer = markAnswerText({ branch: req.branch, commit: head, served: weighed.served, ...(t.landing ? { landing: t.landing } : {}), blockers: weighed.blockers, ...(t.notReady ? { notReady: t.notReady } : {}), ...(req.unchecked ? { unchecked: req.unchecked } : {}), ...(mark.reviewed ? { reviewed: mark.reviewed } : {}), ...(weighed.caution ? { caution: weighed.caution } : {}) });
   requeue(s.path);

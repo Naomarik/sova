@@ -251,8 +251,11 @@ whole) with each message id it cites and its own `chat`, looked up in that chat 
 pi's sessions, as `agree` finds one). A header line `Replies are message ids in chat <id>.` applies to every line
 below it until the next such header. It counts only as a whole line at the margin with a real session id, outside a code
 block; words in a quote or a code block are never the list's own header, number or head, but for a quote that copies a
-whole header line. A quote or code block that is never closed is read as if it weren't one. `findings` names a line whose
-quote marks don't pair up on one row (`agreed-quote-unpaired`): write it on one line. A list taken over from
+whole header line. A quote or code block that is never closed is read as if it weren't one. `findings` names each part
+of the list with a quote mark that pairs with none (`agreed-quote-unpaired`: a line's number, or `Left to us`, `Needs you`,
+`Added`), and the numbered lines that stand inside a quote over several rows, closed or not (`agreed-line-quoted`), which are
+then no lines of the list: write that quote on one line, closed. The review's division and the done mark refuse a list with
+such a line. A list taken over from
 another chat adds its own header before its first new line. `agreed.sections` gives each header's section
 (`chat`, `chatState`, `why`/`message`, `lines`, `unlisted`, `unlistedLeftOut`, `early`), each looked up in its own chat for messages, typed times, alignments, uncited replies
 and the timed check, so an unreadable or missing chat doesn't silence the others; top-level fields mirror the one

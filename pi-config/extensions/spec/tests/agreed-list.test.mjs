@@ -135,22 +135,35 @@ test("a mark that opens no quote, or one never closed, hides no line below it", 
   }
 });
 
-test("a line whose quote marks don't pair up on one row is told, so the chat can write it on one", () => {
-  const loose = (...rows) => parseAgreed(headed(CHAT1, ...rows)).lines.filter((l) => l.loose).map((l) => l.id);
+test("every quote mark that pairs with none is told, in whatever part of the list it is", () => {
+  const lone = (...rows) => parseAgreed(headed(CHAT1, ...rows)).lone.map((x) => x.at);
   const next = '- A5. You said (90ab12cd): "y".', one = "- A1. You said (ab12cd34): ";
-  for (const rows of [
-    [`${one}"the 5" pipe`, 'Needs you: x".'], [`${one}"the 5" pipe`, "  in the hall\"."], [`${one}"the 5" pipe`, '- A2. not a line".'], [`${one}"never closed`, "  and more."],
-    [`${one}"never closed`, "Needs you: x."], [`${one}“the pipe`, "and more."], [`${one}it says "press.`, '- A2. You said (bbbb2222): plain, 5" wide.'],
-  ]) assert.deepEqual(loose(...rows, next), ["A1"], rows.join("|"));
-  for (const rows of [
-    [`${one}the 5" pipe.`], [`${one}"never closed`], [`${one}"paired`, 'and wrapped".'], [`${one}"paired, `, "", 'Needs you: x".'], [`${one}"x", as in`, "```", 'the 5" pipe', "```"],
-    [`${one}"x".`, "", 'Left to us: the 5" pipe.'], [`${one}"he said "hide it" to`, 'me".'],
-  ]) assert.deepEqual(loose(...rows, next), [], rows.join("|"));
+  for (const [at, ...rows] of [
+    ["A1", `${one}the 5" pipe.`], ["A1", `${one}"never closed`], ["A1", `${one}"never closed`, "  and more."], ["A1", `${one}“the pipe`, "and more."], ["A1", `${one}"the 5" pipe`, "  in the hall\"."],
+    ["Left to us", `${one}"x".`, "", 'Left to us: the 5" pipe.'], ["Needs you", 'Needs you: the “red one?'], ["Added", "", 'Added 2027-01-01, after "the reply'], ["Any word of it.\" And more", 'Any word of it." And more'],
+  ]) assert.deepEqual(lone(...rows, next), [at], rows.join("|"));
+  for (const rows of [[`${one}"paired`, 'and wrapped".'], [`${one}"x", as in`, "```", 'the 5" pipe', "```"], [`${one}"he said "hide it" to`, 'me".'], [`- ~~A2. You said (ab12cd34): "never closed~~ (replaced by A5)`]])
+    assert.deepEqual(lone(...rows, next), [], rows.join("|"));
   const root = project();
-  put(root, `${DIR}/agreed.md`, headed(CHAT1, `${one}"the 5" pipe`, 'Needs you: x".', '- ~~A2. You said (ab12cd34): "never closed', "  old~~ (replaced by A5)", next));
+  put(root, `${DIR}/agreed.md`, headed(CHAT1, 'Left to us: the 5" pipe.', "", `${one}"the pipe`, "in the hall.", next));
   const told = run(root, "reworded", "feat").findings.filter((f) => f.code === "agreed-quote-unpaired");
-  assert.deepEqual(told.map((f) => [f.severity, f.id, f.message]), [["warn", "A1", "A1: its quote marks don't pair up on one line, so the list may be read wrongly here. Write A1 on one line, with each quote closed."]]);
-  assert.match(plain(root, {}, "reworded", "feat"), /warn agreed-quote-unpaired: A1: its quote marks/);
+  assert.deepEqual(told.map((f) => [f.severity, f.id, f.message]), [["warn", "Left to us", "Left to us: a quote mark there pairs with none, so where a quote ends can't be told. Write the quote on one line and close it."], ["warn", "A1", "A1: a quote mark there pairs with none, so where a quote ends can't be told. Write the quote on one line and close it."]]);
+  assert.match(plain(root, {}, "reworded", "feat"), /warn agreed-quote-unpaired: A1: a quote mark/);
+});
+
+test("a quote over several rows that takes in a numbered line with its citation is told, closed or not; one on a single row, or in a code block, isn't", () => {
+  const taken = (...rows) => parseAgreed(headed(CHAT1, ...rows)).taken, said = (n, words) => `- A${n}. You said (ab12cd34): ${words}`;
+  // An opening mark nobody closed pairs with the next lone one: every line between is gone from the list.
+  const lost = ['Left to us (ef56ab78, "up to you): names.', said(1, '"keep it small".'), said(2, '"one file".'), said(3, 'the screen is 27" wide.'), said(4, '"last".')];
+  assert.deepEqual(parseAgreed(headed(CHAT1, ...lost)).lines.map((l) => l.id), ["A4"]);
+  assert.deepEqual(taken(...lost), ["A1", "A2", "A3"]);
+  assert.deepEqual(taken(said(1, '"see'), said(2, 'my note" and go on.'), said(3, '"x".')), ["A2"], "closed");
+  assert.deepEqual(taken(said(1, '“see'), `  ${said(2, "plain.")}`, "that”."), ["A2"], "indented, curly marks");
+  for (const rows of [[said(1, '"see - A2. You said (ab12cd34): x".')], [said(1, '"see'), '- A2. not one of the list".'], [said(1, '"see'), "```", said(2, "x"), "```", 'this".'], [said(1, '"see'), 'Needs you: x".']]) assert.deepEqual(taken(...rows), [], rows.join("|"));
+  const root = project();
+  put(root, `${DIR}/agreed.md`, headed(CHAT1, ...lost));
+  assert.deepEqual(run(root, "reworded", "feat").findings.filter((f) => f.code === "agreed-line-quoted").map((f) => f.message),
+    ["A1, A2 and A3 read as part of a quote that runs over several lines, so they aren't on the list. Write that quote on one line, closed."]);
 });
 
 test("a code block is text to read: never a header, a line or something that needs you", () => {

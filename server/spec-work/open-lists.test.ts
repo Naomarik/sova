@@ -63,7 +63,7 @@ test("an id nobody here knows stays, wherever it stands; one written by hand tha
 });
 
 test("a difference on a promise the draft removes goes to its area's heading", async () => {
-  const w = shop(["shop.total"], { lines: [] }), [a] = await w.found("shop.total", {});
+  const w = shop(["shop.total"]), [a] = await w.found("shop.total", {});
   w.s.says("shop.total", null);
   assert.deepEqual((await wantedLists(w.s))({ base: { [pid("shop.total")]: [FAR] }, now: {}, records: new Set(["§shop/shop"]) }), { "§shop/shop": [FAR, a].sort() });
 });

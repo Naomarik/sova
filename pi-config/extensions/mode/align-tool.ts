@@ -382,7 +382,8 @@ export function registerAlignTool(pi: ExtensionAPI, host: AlignToolHost, form: A
 				});
 				const doc = outcome.details.doc;
 				const previous = doc && docs.find((d) => d.id === doc.id);
-				const drops = outcome.details.changes.flatMap((c) => (c.kind === "question-dropped" ? [c.q] : []));
+				const left = (previous?.questions ?? []).flatMap((q) => { const now = doc!.questions.find((x) => x.id === q.id)?.finding; return q.finding && now && now !== q.finding ? [q.finding] : []; });
+				const drops = [...outcome.details.changes.flatMap((c) => (c.kind === "question-dropped" ? [c.q] : [])), ...left];
 				const recorded = doc?.differences ? await recordCard(host, docs, previous, doc, drops) : {};
 				if (doc) host.changed(doc);
 				const followUp = previous?.phase === "implementing" && (doc?.phase === "implementing" || doc?.phase === "done") &&

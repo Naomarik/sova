@@ -29,7 +29,7 @@ async function card(...more: Parameters<typeof differs>[0][]) {
     questions: ids.map((finding, i): AlignQuestion => ({ id: `q${i + 1}`, topic: "t", ask: "Fine?", recommendation: { choice: "Change it", why: "w" }, finding })) } as unknown as AlignDocument;
   const lines = (): LedgerLine[] => { const got = store.read(s.work); return got && "lines" in got ? [...got.lines] : []; };
   return {
-    s, id, ids, doc, chat, reviewer, me, lines,
+    s, id, ids, doc, chat, reviewer, me, lines, left: [] as string[],
     /** One change of the card, as align makes it: with no question left open every answer is released, and what the record
      * answers is on the card. `of`: an older one the chat went back to. */
     async put(act: (d: AlignDocument) => void = () => {}, o: { as?: LedgerCaller; cards?: { card: string; made: string; title: string }[]; drops?: string[]; of?: AlignDocument } = {}) {
@@ -274,6 +274,26 @@ test("a question dropped asks at once; opened again, or asked anew by another, i
   assert.equal(await w.state(), "asked 1");
   await w.put();
   assert.equal(w.steps().length, 3, "and it isn't dropped again by the old question");
+});
+
+test("an open question pointed at another difference: the one it left is no longer asked about, unless another question asks it; pointed back, it is", async () => {
+  const w = await card({}, {}, {});
+  w.doc.questions.pop();
+  await w.put();
+  const points = (i: number, to: number) => w.put((d) => { const q = Q(d, i); w.left = [q.finding!]; q.finding = w.ids[to]!; }, { get drops() { return w.left; } });
+  await points(0, 2);
+  assert.deepEqual([await w.state(0), await w.state(1), await w.state(2)], ["dropped 1", "asked 1", "asked 1"]);
+  const had = w.steps().length;
+  await w.put(() => {}, { drops: w.left });
+  assert.equal(w.steps().length, had, "once");
+  await points(0, 0);
+  assert.deepEqual([await w.state(0), await w.state(2)], ["asked 1", "dropped 1"]);
+  // The same call gives the difference it leaves a question of its own.
+  await w.put((d) => { d.questions.push({ ...Q(d), id: "q4" }); Q(d).finding = w.ids[2]!; }, { drops: [w.ids[0]!] });
+  assert.deepEqual([await w.state(0), await w.state(2)], ["asked 1", "asked 1"]);
+  // A card the chat went back to lacks a question: that takes nothing back.
+  await w.put((d) => { d.questions.splice(1, 1); });
+  assert.equal(await w.state(1), "asked 1");
 });
 
 test("one card for a work: a second one of the chat's is refused while the first is there; another chat's until that chat is gone", async () => {

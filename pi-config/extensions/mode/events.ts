@@ -146,6 +146,6 @@ export type CardAnswer =
 	| (CardStanding & { work?: string; findings: Record<string, { line?: string; agreed: string }>; mistaken?: Record<string, string> })
 	| { refused: string }
 	| { unrecorded: string };
-/** Asks the chat's host to record a card, on its own event bus. drops: the questions this call drops. Nobody listens where no Sova server hosts the chat. */
+/** Asks the chat's host to record a card, on its own event bus. drops: the questions this call drops, and the differences it pointed a question away from. Nobody listens where no Sova server hosts the chat. */
 export const CARD_RECORD_EVENT = "sova:card-record";
 export interface CardRecordAsk { version: 1; doc: unknown; cards: readonly OtherCard[]; drops: readonly string[]; reply(answer: Promise<CardAnswer>): void }

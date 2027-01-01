@@ -545,13 +545,13 @@ const onRecord = (doc: AlignDocument, more: Partial<CardStanding> & { findings?:
 
 /** The align tool in a chat with align on: each answer goes on the branch, as pi keeps it. */
 function toolChat(o: { spec?: boolean; record?: (doc: AlignDocument) => CardAnswer } = {}) {
-	const asked: { doc: AlignDocument; cards: readonly OtherCard[] }[] = [];
+	const asked: { doc: AlignDocument; cards: readonly OtherCard[]; drops: readonly string[] }[] = [];
 	let docs: AlignDocument[] = [], handed = 0, tool!: { parameters: TSchema; execute(...args: unknown[]): Promise<{ content: { text: string }[]; details: AlignDetails }> };
 	let branch: unknown[] = [];
 	registerAlignTool({ registerTool: (t: typeof tool) => void (tool = t), on: () => {} } as never, {
 		docs: () => docs, changed: (doc) => void (docs = [...docs.filter((d) => d.id !== doc.id), doc]), remoteTarget: () => undefined,
 		specOn: () => o.spec !== false, specProcedure: async () => (handed++ ? undefined : "PROCEDURE"),
-		putCard: async (doc, cards) => (asked.push({ doc: structuredClone(doc), cards }), o.record ? o.record(doc) : onRecord(doc)),
+		putCard: async (doc, cards, drops) => (asked.push({ doc: structuredClone(doc), cards, drops }), o.record ? o.record(doc) : onRecord(doc)),
 	});
 	return {
 		async call(...ops: unknown[]): Promise<string> {
@@ -764,6 +764,14 @@ test("a question that ever had an answer keeps the difference it asked about: an
 		run([{ ops: [{ op: "drop_question", q: "q1", reason: "asked about the wrong one" }, { op: "add", questions: [{ ...DIFFQ("Sort order"), finding: "find_another-1" }] }] }], docs);
 	}
 	throwsAlign(() => applyAlignCall(answeredCard(), { ops: [{ op: "reopen", q: "q1" }, other] }, env), /has had an answer/, "nor by opening it in the same call");
+});
+
+test("a question pointed at another difference says which one it left, in that call alone", async () => {
+	const c = toolChat();
+	await c.call(DIFF_CARD);
+	await c.call({ op: "edit_question", q: "q1", finding: "find_another-1" });
+	await c.call({ op: "edit_doc", summary: "s" });
+	assert.deepEqual(c.asked.slice(-2).map((a) => a.drops), [[DIFFQ("Sort order").finding], []]);
 });
 
 test("what was released is never saved on the card: only the record of its work has it", async () => {

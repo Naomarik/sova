@@ -83,13 +83,14 @@ const heldWords = (a: { text?: string; choice: string; released: boolean }) => `
 
 /**
  * Records what a card of differences says now, and answers what the record has on each of its questions. `cards`: the
- * chat's other cards of differences on its branch that aren't dropped. `drops`: the questions this call drops.
+ * chat's other cards of differences on its branch that aren't dropped. `drops`: the questions this call drops, and the
+ * differences (find_…) it pointed a question away from.
  * `refused`: the change to the card isn't made. `unrecorded`: the record couldn't take it; the next call does.
  */
 export async function putCard(caller: LedgerCaller, { doc, cards = [], drops = [] }: { doc: AlignDocument; cards?: readonly OtherCard[]; drops?: readonly string[] }): Promise<CardOnRecord | { refused: string } | { unrecorded: string }> {
   try {
     if (!doc.differences) return { refused: `${doc.id} is no card of differences.` };
-    const questions = questionsOf(doc), finds = questions.map((q) => q.finding!);
+    const questions = questionsOf(doc), finds = questions.map((q) => q.finding!), left = drops.filter((x) => x.startsWith("find_"));
     const place = await workOf(caller, doc, finds).catch((e: unknown) => { if (e instanceof Refused && !finds.length && doc.rev > 1) return undefined; throw e; });
     // None of its questions names a recorded difference, so there is nothing to check or to record: it goes on as it was.
     if (!place) return { findings: {}, answers: {}, sent: {} };
@@ -115,6 +116,14 @@ export async function putCard(caller: LedgerCaller, { doc, cards = [], drops = [
         noReviewer(d, who);
         if (r.sent?.to !== who.to || (r.fixed?.seq ?? 0) > r.sent.seq) give.push({ k: k!, ...who });
       }
+      // What this call pointed a question away from is asked about no more, unless another question of the card does. An
+      // older card only lacks it, which says nothing.
+      for (const id of left) {
+        const k = questions.some((q) => q.finding === id && !q.dropped) ? undefined : d.known(id), r = k && roundOf(k.x), was = r?.asked?.source;
+        if (!k || !r || was?.from !== "card" || was.card !== doc.id || was.session !== caller.session || r.answer || r.dropped || r.ended) continue;
+        const to = facts.find((x) => x.work === k.work), item: AnswerItem = { find: id, round: r.n, step: "dropped", why: "Its question asks about another difference now.", source: { ...source, q: was.q } };
+        if (to) to.items.push(item); else facts.push({ work: k.work, items: [item] });
+      }
       if (!mine) d.add({ kind: "card", session: caller.session, card: doc.id, made: doc.createdAt });
       const put = (work: WorkId, fact: Parameters<Desk["add"]>[0]) => (work === d.place.work ? d.add(fact) : d.addTo(work, fact));
       for (const { work, items } of facts) put(work, { kind: "answer", items });
@@ -128,7 +137,7 @@ export async function putCard(caller: LedgerCaller, { doc, cards = [], drops = [
         answers: Object.fromEntries(now.map(({ q, r: { answer: a } }) => [q.id, a?.decision ? { decision: a.decision, choice: a.choice, text: a.text ?? a.choice, at: a.at, released: a.released } : null])),
         sent: Object.fromEntries(now.flatMap(({ q, r }) => (r.sent && !q.dropped ? [[q.id, { to: r.sent.to, name: r.sent.name, at: r.sent.at }]] : []))),
       };
-    }, { reach: reachOf(caller, doc, finds) });
+    }, { reach: reachOf(caller, doc, [...finds, ...left]) });
   } catch (e) {
     if (e instanceof Refused) return { refused: e.message };
     return { unrecorded: e instanceof LedgerBroken ? `the work's record can't be used: ${unusable(e.unread)}` : e instanceof Error ? e.message : String(e) };

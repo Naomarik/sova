@@ -210,7 +210,8 @@
     "customType": "mode-head",
     "data": {
      "v": 1,
-     "style": "pm"
+     "style": "pm",
+     "endReview": true
     }
    },
    {

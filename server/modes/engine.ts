@@ -541,19 +541,18 @@ export class ModeEngine {
     this.toldProjects = [...this.projectHead];
     this.projectGuides = [];
     this.toldWriter = this.head.includes("spec") ? this.writerInstruction() : undefined;
-    const endReview = this.endReviewNow();
-    if (this.head.includes("spec")) this.toldEndReview ??= endReview; // A reopened chat's own, when it was told one.
     if (this.headStyle === undefined || this.headEagerness === undefined) {
       const now = this.alignNow();
       this.headStyle ??= now.style;
       this.headEagerness ??= now.eagerness;
       const aligned = this.head.includes("align") && (this.headStyle !== "default" || this.headEagerness !== "eager");
-      const reviewOff = this.head.includes("spec") && !endReview;
-      if (!this.workerRole && (aligned || reviewOff)) {
+      // No prompt was sent yet: this one tells it. A reopened chat's keeps what its records say it was told.
+      if (this.head.includes("spec")) this.toldEndReview = this.endReviewNow();
+      if (!this.workerRole && (aligned || this.toldEndReview !== undefined)) {
         try {
-          this.port.recordHead({ v: 1, style: this.headStyle, ...(this.headEagerness === "careful" ? { eagerness: this.headEagerness } : {}), ...(reviewOff ? { endReview: false } : {}) });
+          this.port.recordHead({ v: 1, style: this.headStyle, ...(this.headEagerness === "careful" ? { eagerness: this.headEagerness } : {}), ...(this.toldEndReview === undefined ? {} : { endReview: this.toldEndReview }) });
         } catch {
-          // Best-effort: without it, a reopen reads this head as Default, Eager, End review on.
+          // Best-effort: without it, a reopen reads this head as Default, Eager, and End review as not told yet.
         }
       }
     }
@@ -1131,9 +1130,8 @@ export class ModeEngine {
     this.toldStyle = restoredHead.style?.told ?? this.headStyle;
     this.headEagerness = restoredHead.headEagerness;
     this.toldEagerness = restoredHead.eagerness?.told ?? this.headEagerness;
-    // No note told it: a prompt already sent with the spec block did (headStyle: one was sent); a note from before this was kept doesn't say.
-    const headTold = restoredHead.headStyle !== undefined && (this.head ?? this.active.minorModes).includes("spec");
-    this.toldEndReview = restoredHead.endReview ?? (headTold ? restoredHead.headEndReview ?? true : undefined);
+    // By the newest note, else by the prompt already sent. Neither says: it wasn't told yet.
+    this.toldEndReview = restoredHead.endReview ?? restoredHead.headEndReview;
     if (orchestrates(this.active.mode) && this.active.strict) this.applyStrictTools();
     else this.restoreTools();
     this.syncAlignTool();

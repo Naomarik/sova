@@ -237,6 +237,15 @@
   ],
   "entries": [
    {
+    "type": "custom",
+    "customType": "mode-head",
+    "data": {
+     "v": 1,
+     "style": "pm",
+     "endReview": true
+    }
+   },
+   {
     "type": "message",
     "message": {
      "role": "system",

@@ -820,6 +820,24 @@ endReviewCase("spec on from the start with End review off, turned on while the c
   saysOn(said(again)[0]);
 });
 
+endReviewCase("spec on from the start with End review off, by a Sova that kept no word of it, turned on while the chat was closed: told once", "from the start", async ({ p, entries, set, said, reopen, wake }) => {
+  set(false);
+  await p.compact();
+  saysOff(await p.prompt());
+  for (const e of entries) if (e.customType === "mode-head") delete (e.data as { endReview?: boolean }).endReview;
+  set(true);
+  const again = await reopen();
+  await wake(again); // The queue's turn: its first request has the old prompt, so the note stands in it.
+  assert.equal(said(again).length, 1);
+  saysOn(said(again)[0]);
+  await wake(again);
+  saysOn(await again.prompt());
+  assert.equal(said(again).length, 1, "once");
+  const third = await reopen();
+  await third.prompt();
+  assert.equal(said(third).length, 0, "it heard already");
+});
+
 endReviewCase("spec on from the start, reopened with nothing changed: nothing said", "from the start", async ({ said, reopen }) => {
   const again = await reopen();
   await again.prompt();

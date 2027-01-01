@@ -503,7 +503,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	assert.match(spec, /`new <name> --write` copies the whole current spec \(or starts one\)/, "a draft is a full copy");
 	assert.match(spec, /Documenting what the code already does is its own baseline draft, never mixed into a feature draft/, "baseline apart from the feature");
 	assert.match(spec, /agreement approves intent, not current truth/);
-	assert.match(spec, /After implementing, verify each changed promise\. Relabel each record as it will read once current: explicit `authority`: `accepted` for new or rewritten prose \(the task's go-ahead adopts it\), `migrated` only for text still as ported, never `candidate`;/);
+	assert.match(spec, /After implementing, verify each changed promise\. Relabel each record \(also after review\) as it will read once current: explicit `authority`: `accepted` for new or rewritten prose \(the task's go-ahead adopts it\), `migrated` only for text still as ported, never `candidate`;/);
 	assert.doesNotMatch(spec, /or `migrated`/, "migrated is provenance, not an alternative to accepted");
 	assert.match(spec, /Then record what you verified, per changed promise: `evidence <name> --id '<§id>' --by <who> --verification <text> --note --write`\./, "the chat records a note per promise, never evidence and promotion");
 	assert.match(spec, /A go-ahead to build or merge covers committing them with the code, never asked separately; told not to commit, say what is ready; never commit unrelated changes\./, "the go-ahead covers committing the docs with the code");
@@ -523,7 +523,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	assert.match(spec, /Behavior no claim covers gets a new claim in a feature draft before coding\. Write its sentence before the first code edit; `new` alone isn't enough\. When the user decided it in this chat, run `agree` on it then, before that edit, not at the end\./, "the claim, and its agreement, come before the code");
 	assert.ok(spec.indexOf("Before coding:") < spec.indexOf("before coding.") && spec.indexOf("before coding.") < spec.indexOf("Documentation changes only through drafts"), "the new claim is a before-coding step");
 	// Only what the task changed is claimed; neighbours are linked, never spec'd.
-	assert.match(spec, /Claim only files the task changed \(each record's `code`\); unchanged dependencies are not spec'd; `requires` names only existing claims\./);
+	assert.match(spec, /Claim only files the task changed \(each record's `code`, complete before the review\); unchanged dependencies are not spec'd; `requires` names only existing claims\./);
 	// The finish gate: the census note's one unread line (no census by hand); the boundary is not an exemption.
 	assert.match(spec, /Before finishing:\n- Before landing, [^\n]+\n- Read each § the census note's `Unread § your change landed in` line \(once, after your last edit\) marks read first; its `census --changed --related` command lists the rest\. Every changed file in the boundary is claimed; any outside it whose change a user sees is spec'd\./, "the unread line replaces the census run by hand before finishing");
 	assert.ok(spec.includes(`\`${UNREAD_PREFIX.replace(/: $/, "")}\``), "the guide names the hook's line in its own words");

@@ -73,6 +73,10 @@ test("every call the briefs spell out is one that caller's form takes", () => {
   }
 });
 
+test("a last reviewer that can't read the replies a line cites says so, and never that the line matches", () => {
+  for (const duty of ["alone", "last"] as const) assert.match(reviewRules(duty), /When it can't read a chat, nobody knows what its replies say: report each of your lines that cites one `unchecked`, with why, never `matches`/);
+});
+
 test("the operations the chat's procedures name are the chat's, with the fields they name", () => {
   const agreed = read("spec/AGREED.md"), writing = read("spec/WRITING.md");
   for (const op of ["plan", "status", "again", "write_open", "shown", "answer", "question_answered"] as const) {

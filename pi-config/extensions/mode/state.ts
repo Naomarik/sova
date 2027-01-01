@@ -300,7 +300,7 @@ export interface ModeNoteDetails {
  * block written in a style other than Default, or at Careful: the style (and Eagerness) the prompt's align
  * block was built with, so a reopen rebuilds that head even when no note recorded it. A Default, Eager head
  * writes none: a head fixed since the last compaction that nothing records was built in Default, Eager.
- * Also written for a head with the spec block built while End review was off; one that nothing records was built with it on.
+ * Also written for every head with the spec block: it says what that block said of End review.
  */
 export const MODE_HEAD_TYPE = "mode-head";
 
@@ -309,8 +309,8 @@ export interface ModeHeadRecord {
 	style: AlignStyle;
 	/** Only for Careful; absent: the head was built Eager. */
 	eagerness?: AlignEagerness;
-	/** Only when the head's spec block was built with End review off; absent: on. */
-	endReview?: false;
+	/** End review as the head's spec block was built with it; absent: no spec block, or from before it was kept. */
+	endReview?: boolean;
 }
 
 /**
@@ -337,8 +337,8 @@ export interface ModeHead {
 	headEagerness?: AlignEagerness;
 	/** End review as the newest note since that compaction told it; absent: no note did. */
 	endReview?: boolean;
-	/** The head's spec block was built with End review off, as its `mode-head` record says; absent: on, once a prompt was sent. */
-	headEndReview?: false;
+	/** End review as the head's `mode-head` record says its spec block was built with it; absent: none says it. */
+	headEndReview?: boolean;
 	/** The project modes the head was built with, while `head` is set; absent: none. */
 	projectHead?: ProjectModeRef[];
 	/** The project modes the model was last told are on (with `told`). */
@@ -365,7 +365,7 @@ export function restoreHead(entries: readonly { type: string; customType?: strin
 	let eagerness: ModeHead["eagerness"];
 	let recordedEagerness: AlignEagerness | undefined;
 	let endReview: boolean | undefined;
-	let headEndReview: false | undefined;
+	let headEndReview: boolean | undefined;
 	let sent = false;
 	const guides = new Set<MinorMode>();
 	if (!Array.isArray(entries)) return { head, told, guides: [] };
@@ -381,7 +381,7 @@ export function restoreHead(entries: readonly { type: string; customType?: strin
 			if (recorded === undefined && data?.v === 1 && isAlignStyle(data.style)) {
 				recorded = data.style;
 				recordedEagerness = isAlignEagerness(data.eagerness) ? data.eagerness : "eager";
-				if (data.endReview === false) headEndReview = false;
+				if (typeof data.endReview === "boolean") headEndReview = data.endReview;
 			}
 			continue;
 		}

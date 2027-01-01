@@ -43,7 +43,7 @@ const DIFFERENCES = [
 
 const LAST = [
 	"- **The links** between groups, numbered `L1`, `L2`: read both promises and both results. Where they contradict each other, that is a difference with `with`.",
-	"- **The agreed lines no promise covers**, and for every line whether the replies it cites say that: `node \"$core/sova-spec-draft.mjs\" reworded <draft> --root <project root> --json` gives each cited message. A cited message has to be the user's own, typed after the choice was shown, and answer it. Anything they decided that the list leaves out is a difference too.",
+	"- **The agreed lines no promise covers**, and for every line whether the replies it cites say that: `node \"$core/sova-spec-draft.mjs\" reworded <draft> --root <project root> --json` gives each cited message. A cited message has to be the user's own, typed after the choice was shown, and answer it. When it can't read a chat, nobody knows what its replies say: report each of your lines that cites one `unchecked`, with why, never `matches`, and name such a line of another group in the journey's `why`. Anything they decided that the list leaves out is a difference too.",
 	"- **The shared files**: code this work changed that promises of several groups rest on. Look at them as you follow the journey; they get no result of their own.",
 	"- **The journey**, last: use the finished work from end to end as the user would. Was every changed promise built, and did somebody say so? Report `\"journey\"` with the links you checked in `links`. A difference found there names its promise in `about`.",
 ].join("\n");

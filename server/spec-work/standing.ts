@@ -28,10 +28,16 @@ export interface Subjects {
   promises: { id: string; rev: string }[];
   lines: HeldLine[];
 }
+/** The agreed lines as last saved, where the draft is there and its list alone is gone, emptied or unreadable. */
+export function keptLines(f: Folded, now: Pick<Now, "held" | "root">): HeldLine[] | undefined {
+  if (!now.held || now.held.list) return;
+  const lines = linesOf(lastOf(f.snapshots, (s) => s.root === now.root && s.list)?.list?.text ?? "");
+  return lines.length ? lines : undefined;
+}
 export function subjectsOf(f: Folded, now: Pick<Now, "held" | "root">): Subjects {
   const mine = f.snapshots.filter((s) => s.root === now.root);
   // Of one whose promises can't be read, those it was last known to change: its reviews and differences stay to be seen.
-  if (now.held) return { promises: now.held.problems.length && !now.held.promises.length ? lastOf(mine, (s) => s.rows)?.rows ?? [] : now.held.promises, lines: now.held.lines };
+  if (now.held) return { promises: now.held.problems.length && !now.held.promises.length ? lastOf(mine, (s) => s.rows)?.rows ?? [] : now.held.promises, lines: keptLines(f, now) ?? now.held.lines };
   return { promises: lastOf(mine, (s) => s.rows)?.rows ?? [], lines: linesOf(lastOf(mine, (s) => s.list)?.list?.text ?? "") };
 }
 
@@ -192,7 +198,7 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   const completed = completedAt(ledger.lines, now.root);
   return {
     work, root: now.root, draft: ledger.header.draft, upto: f.upto,
-    ...(plan ? { plan: { ...plan, covers: now.held ? covers(plan, now.held) : true } } : {}),
+    ...(plan ? { plan: { ...plan, covers: !now.held || plan.version === planVersion(now.held.promises, subjects.lines) } } : {}),
     groups: plan?.groups.map((g) => groupStanding(f, g, all.filter((s) => !owed.has(s.subject)), now)) ?? [],
     subjects: plan ? all : all.filter((s) => s.kind === "promise" && (s.reviews.length || s.open.length || f.results.some((r) => r.promise === s.subject) || f.intents.some((r) => r.promise === s.subject))),
     links: { of: crossing, checked: crossing.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length },
@@ -299,6 +305,7 @@ function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: P
   if (!now.held) return [{ why: "the draft isn't there" }];
   const broken = [...now.held.problems, ...(now.held.listUnread ? [`agreed.md: ${now.held.listUnread}`] : [])];
   if (broken.length) return broken.map((why) => ({ why: `the draft can't be read whole: ${why}` }));
+  if (keptLines(f, now)) return [{ why: "its agreed list is gone: put agreed.md back" }];
   if (!plan) return [{ why: "the review isn't divided yet: call plan" }];
   if (!covers(plan, now.held)) return [{ why: "the division no longer covers what the draft holds: call plan again" }];
   if (!plan.settled) return [{ why: "the review's coordinator hasn't settled the division" }];

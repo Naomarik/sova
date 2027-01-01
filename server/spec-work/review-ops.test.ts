@@ -428,3 +428,27 @@ test("a draft whose folder can't be read: said, never thrown; what is on record 
     } finally { chmodSync(at, 0o755); }
   }
 });
+
+test("the agreed list alone is gone or emptied: its lines are held against the kept one, nothing is divided without it, and back it is as before", async () => {
+  const w = shop(["total"]), at = join(w.s.dir, "agreed.md"), list = readFileSync(at, "utf8");
+  await w.chat.call({ op: "plan" });
+  await w.alone.all();
+  const was = await w.now(), seen = (s: Standing) => [s.subjects.map((x) => [x.subject, x.state]), s.counts, s.plan!.covers];
+  assert.equal(was.counts.done, 3);
+  for (const gone of [() => rmSync(at), () => writeFileSync(at, "")]) {
+    gone();
+    const s = await w.now();
+    assert.deepEqual(seen(s), seen(was));
+    assert.deepEqual(s.missing, [{ why: "its agreed list is gone: put agreed.md back" }]);
+    await refused(w.chat.call({ op: "plan", draft: w.s.draft }), /list is gone/);
+    w.s.says("total", "The total, said otherwise.");
+    assert.deepEqual((await w.now()).subjects.map((x) => x.state), ["words", "matches", "words"], "a promise reworded since still says so");
+    w.s.says("total", "The total is shown in words and numbers.");
+    writeFileSync(at, list);
+    assert.deepEqual([seen(await w.now()), (await w.now()).missing], [seen(was), []]);
+  }
+  const never = shop(["tax"]);
+  rmSync(join(never.s.dir, "agreed.md"));
+  await never.chat.call({ op: "plan", draft: never.s.draft });
+  assert.deepEqual((await never.now()).subjects.map((x) => x.subject), [TAX, "journey"]);
+});

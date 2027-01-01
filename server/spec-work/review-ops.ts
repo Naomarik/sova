@@ -12,7 +12,7 @@ import { divide, settle, weightOf } from "./division";
 import { fold, type FoldedAssign, lastOf, roundOf } from "./fold";
 import { draftIdentity, holds, officialPromise, sha } from "./held";
 import { sessions } from "./sessions";
-import { assignedOnly, covers, crossed, isChoice, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
+import { assignedOnly, covers, crossed, isChoice, keptLines, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
 import { isUnread, LedgerBroken } from "./store";
 import { byOf, nowOf, officialWork, store } from "./works";
 
@@ -50,6 +50,7 @@ function dividesNow(d: Desk): void {
   const broken = [...d.held.problems, ...(d.held.listUnread ? [`agreed.md: ${d.held.listUnread}`] : [])];
   if (broken.length) refuse(`The draft can't be read whole: ${broken[0]}.`);
   if (!d.held.promises.length && !d.held.lines.length) refuse("The draft changes no promise and has no agreed line, so there is nothing to review.");
+  if (keptLines(d.f, d.now)) refuse("The agreed list is gone, and it can't be divided without it: put agreed.md back.");
   const had = planNow(d);
   if (!covers(had, d.held)) d.add({ kind: "plan", ...divide(d.place.root, divided(d), usedGroups(d), had) });
 }

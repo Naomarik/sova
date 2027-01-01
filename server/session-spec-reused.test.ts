@@ -268,6 +268,27 @@ test("a promise only an earlier draft of the same name changed is no row of the 
   }
 });
 
+test("a later draft that lost its own draft.json has none of the earlier one's promises as rows, and asks nothing of what was recorded before; put back, it is as it was", async () => {
+  const c = chat(), t = Date.now(), file = join(c.dir(), 'draft.json');
+  c.make(t - 9000, HERE, 'first');
+  c.words('It exports twice.', 'It prints.');
+  c.touch(t - 8000);
+  c.record(t - 7000, { kind: 'review', outcome: 'stale', reason: 'Old words.', files: [] });
+  c.turnEnds();
+  c.make(t - 4000, HERE, 'second');
+  c.words('It exports.', 'It prints twice.');
+  c.record(t - 3000, { kind: 'change', id: Q, title: 'Print', change: 'rewritten', before: 'It prints.', after: 'It prints twice.' });
+  c.turnEnds();
+  const says = async () => { const { view } = await c.tab(), g = view.groups[0]!; return [g.rows.map(r => r.id), g.works?.map(w => [!!w.lost, w.earlier?.length ?? 0]), view.needs.map(x => [x.kind, x.id])]; };
+  const whole = await says(), kept = readFileSync(file, 'utf8');
+  assert.deepEqual(whole, [[Q], [[false, 1]], []]);
+  for (const lose of [() => rmSync(file), () => writeFileSync(file, '{ not json')]) {
+    lose();
+    assert.deepEqual(await says(), [[], [[true, 2]], []]);
+    writeFileSync(file, kept);
+    assert.deepEqual(await says(), whole);
+  }
+});
 test('one that was also read is still listed as read, with the earlier change in its history', async () => {
   const { c } = twice(), answer = { root: c.cwd, id: P };
   c.extra.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', id: 'r1', name: 'spec', arguments: { op: 'read', id: P, root: c.cwd } }] } },

@@ -44,7 +44,8 @@ export function worksAt(at: WorkRoot, kept: readonly WorkCopy[], session: string
     // A folder can hold many chats' drafts: another chat's costs its list alone, never its reports.
     if (!ownDraft({ tracked: at.tracked, chats: chatsOf(at.root, draft), session, made, copy: !!copy, touches: at.touched.get(draft) ?? [] })) { refused.add(draft); return []; }
     const work = readWork(at.root, draft, key, at.group, copy);
-    return work.wire.agreed.state === 'none' ? [] : [{ ...work, ...(lost ? { wire: { ...work.wire, lost: true as const } } : {}), made: made ?? copy?.made }];
+    return work.wire.agreed.state === 'none' ? [] : [{ ...work, ...(lost ? { wire: { ...work.wire, lost: true as const } } : {}), // What was recorded under its name can be another's then: none of it is this one's.
+      made: lost ? Infinity : made ?? copy?.made }];
   });
   const newest = new Map(copies.map(k => [k.draft, k]));
   const gone = [...newest.values()].filter(k => !files.some(w => w.draft === k.draft) && (!at.readable || refused.has(k.draft) || !isThere(at.root, k)))
@@ -54,8 +55,7 @@ export function worksAt(at: WorkRoot, kept: readonly WorkCopy[], session: string
 /** The chat's copies of the drafts that had a work's folder and name before it. None where the draft doesn't say when it was
  * made; all of them where its own file is lost, since none of them can be told from it. */
 function withEarlier(work: WorkFacts, copies: readonly WorkCopy[], key: Key, group: string): WorkFacts {
-  const made = work.wire.lost ? Infinity : work.made;
-  const before = made === undefined ? [] : copies.filter(k => k.draft === work.draft && k !== work.copy && !ofDraft(k.made ?? k.at, made)).sort((a, b) => (a.made ?? 0) - (b.made ?? 0));
+  const { made } = work, before = made === undefined ? [] : copies.filter(k => k.draft === work.draft && k !== work.copy && !ofDraft(k.made ?? k.at, made)).sort((a, b) => (a.made ?? 0) - (b.made ?? 0));
   if (!before.length) return work;
   const read = before.map(copy => earlierWork(copy, key, group));
   return { ...work, chats: [...work.chats, ...read.flatMap(r => r.chats)],

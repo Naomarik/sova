@@ -169,7 +169,8 @@ export interface WorkFacts {
   root: string;
   draft: string;
   wire: SpecWork;
-  /** When this draft was made, epoch ms, where that is known: what was recorded before that was in another of its name. */
+  /** When this draft was made, epoch ms, where that is known: what was recorded before that was in another of its name.
+   * Infinity where its own file is lost: nobody can say that any of it was in this one. */
   made?: number;
   /** The chat's kept copy of this very draft: what it is shown from once the draft is gone. */
   copy?: WorkCopy;

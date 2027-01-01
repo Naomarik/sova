@@ -91,7 +91,6 @@ export const GROUPS = [
       "shared/settings/experimental.ts",
       "server/modes/engine*.ts",
       "pi-config/extensions/mode/align*.ts",
-      "pi-config/extensions/mode/events.ts",
       "scripts/chat-runtime-trial/**",
       "server/harness/**",
       "server/send-keys.ts",

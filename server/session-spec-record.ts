@@ -117,9 +117,10 @@ export interface Differing { list: SpecDifferenceList; texts: SpecDifferenceText
  * and here only where a card of this work asks about it. `lists`: the ids each promise's record lists. Undefined: there is none, and no card. */
 export function differing(st: Standing | undefined, side: ChatSide, at: { landed: boolean; lists?: ReadonlyMap<string, readonly string[]> }): Differing | undefined {
   const found = (st?.findings ?? []).filter(f => f.kind !== 'choice'), out: Placed[] = [], done = new Set<string>();
+  const whose = (f: FindingStanding): Placed => { const p = placed(f, side, at.landed); return f.work === st!.work ? p : { ...p, entry: { ...p.entry, earlier: true } }; };
   for (const card of side.cards) for (const q of questionsOf(card)) {
     const f = q.finding && found.find(x => x.id === q.finding);
-    if (f) { if (!done.has(f.id)) out.push(placed(f, side, at.landed)); done.add(f.id); }
+    if (f) { if (!done.has(f.id)) out.push(whose(f)); done.add(f.id); }
     else if (!q.finding) out.push(older(card, q, side, at.landed));
   }
   for (const f of found) if (!done.has(f.id) && f.work === st!.work) out.push(placed(f, side, at.landed));
@@ -127,7 +128,7 @@ export function differing(st: Standing | undefined, side: ChatSide, at: { landed
   for (const [id, ids] of at.lists ?? []) for (const find of ids) if (!known.has(find)) {
     known.add(find);
     const key = keyOf(side.key, { id: find }), row = side.row(id);
-    out.push({ entry: { key, id, ...(row ? { row } : {}), state: 'elsewhere', round: 1 }, text: { key, rounds: [{ n: 1 }] } });
+    out.push({ entry: { key, id, ...(row ? { row } : {}), state: 'elsewhere', round: 1, earlier: true }, text: { key, rounds: [{ n: 1 }] } });
   }
   if (!out.length && !side.cards.length) return;
   const place = ({ entry: { state } }: Placed) => (state === 'settled-mistake' ? 2 : state === 'settled-before' ? 1 : 0), all = [0, 1, 2].flatMap(n => out.filter(p => place(p) === n));

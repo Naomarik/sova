@@ -25,13 +25,13 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
   if (!o.drafts.length) return { refused: "No draft here needs a review." };
   try {
     return await Desk.all(o.by, o.drafts.map((draft) => ({ root: o.root, draft })), async (desks) => {
-      const at: { d: Desk; plan: number; counts: MarkCounts }[] = [], missing: MarkMissing[] = [];
+      const at: { d: Desk; plan: number; counts: MarkCounts; s: Standing }[] = [], missing: MarkMissing[] = [];
       for (const d of desks) {
         const s = await standingOf(ledgerOf(d), { ...d.now, needed: true }), lacks = [...s.missing];
         if (!lacks.length) lacks.push(...await listsLeft(d));
         if (lacks.length) missing.push({ draft: d.place.draft, missing: lacks });
         const { done: _, of: _o, again: _a, ...counts } = s.counts;
-        at.push({ d, plan: s.plan?.seq ?? 0, counts });
+        at.push({ d, plan: s.plan?.seq ?? 0, counts, s });
       }
       if (missing.length) {
         const all = missing.flatMap((m) => m.missing.map((x) => `${missing.length > 1 || desks.length > 1 ? `${m.draft}, ` : ""}${x.subject ? `${nameOf(x.subject)}: ` : ""}${x.why}`));
@@ -42,7 +42,7 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
         const pins = d.held.promises.flatMap((p) => (p.pin ? [[p.id, p.pin] as const] : []));
         d.add({ ...line, step: "prepared", plan, pins: Object.fromEntries(pins), revs: Object.fromEntries(d.held.promises.map((p) => [p.id, p.rev])), counts });
       }
-      return { id, covers: desks.map((d) => ({ draft: d.place.draft, work: d.place.work })), counts: together(at.map((x) => x.counts)) };
+      return { id, covers: desks.map((d) => ({ draft: d.place.draft, work: d.place.work })), counts: together(at.map((x) => x.s), at.map((x) => x.counts)) };
     });
   } catch (e) {
     if (e instanceof Refused) return { refused: e.message };
@@ -50,10 +50,11 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
     throw e;
   }
 }
-/** The counts of every draft one mark covers. */
-function together(all: readonly MarkCounts[]): MarkCounts {
+/** The counts of every draft one mark covers. What two of them list is one difference, and one that another of them found isn't from earlier work. */
+function together(works: readonly Standing[], all: readonly MarkCounts[]): MarkCounts {
+  const own = new Set(works.flatMap((s) => s.findings.flatMap((x) => (x.work === s.work ? [x.id] : [])))), earlier = new Set(works.flatMap((s) => s.earlier.filter((id) => !own.has(id)))).size;
   const sum = (k: "matches" | "differs" | "unchecked" | "open" | "choices" | "lines") => all.reduce((n, c) => n + (c[k] ?? 0), 0), some = (k: "settled" | "stale" | "journey") => (all.some((c) => c[k]) ? { [k]: true as const } : {});
-  return { matches: sum("matches"), differs: sum("differs"), unchecked: sum("unchecked"), open: sum("open"), ...(all.every((c) => c.all) ? { all: true as const } : {}), ...some("settled"), ...some("stale"), ...some("journey"),
+  return { matches: sum("matches"), differs: sum("differs"), unchecked: sum("unchecked"), open: sum("open"), ...(earlier ? { earlier } : {}), ...(all.every((c) => c.all) ? { all: true as const } : {}), ...some("settled"), ...some("stale"), ...some("journey"),
     ...(sum("choices") ? { choices: sum("choices") } : {}), ...(sum("lines") ? { lines: sum("lines") } : {}) };
 }
 /** The promises whose list of open differences isn't what it should be. The mark writes none itself. */

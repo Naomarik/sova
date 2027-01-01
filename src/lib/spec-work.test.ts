@@ -61,6 +61,11 @@ test("the sentence: one per row of the copy table, the first that holds", () => 
   is("Landed. The promises are official. 2 differences are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: both }) });
   is("Landed. The promises are official. 2 differences are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: mixed }) });
   is("Reviewed. 2 differences are still open.", { rows: rows(6, matches), work: { review: reviewed(6), differing: mixed } });
+  // One of earlier work is counted apart, also where a card of this work asks about it or nothing here has its details.
+  const left = (n: number, settled?: true) => ({ review: reviewed(6, 0, 0, { earlier: n, ...(settled && { settled }) }) });
+  is("Reviewed. 1 difference from earlier work is still open.", { rows: rows(6, matches), work: left(1) });
+  is("Reviewed. 2 differences from earlier work are still open.", { rows: rows(6, matches), mark: mark(), work: { ...left(2), differing: card(d(1, "asked", { earlier: true }), d(2, "elsewhere", { earlier: true })) } });
+  is("Reviewed. 1 difference from what you agreed is open. 1 difference from earlier work is still open.", { rows: rows(6, matches), work: { ...left(1), differing: card(d(1), d(2, "asked", { earlier: true, stale: true })) } });
   is("2 of 6 promises landed. None of the other 4 are checked.", { rows: [...rows(2, landed), ...rows(4)], ...LANDED });
   is("6 of 6 promises landed. 1 couldn't be read.", { rows: [...done, row({ change: undefined, status: "unavailable" })], ...LANDED });
   // Some promises may not be among the rows: "all" and "official" are never said.

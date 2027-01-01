@@ -182,6 +182,9 @@ export const STATES = {
   /** Everything has its result: one couldn't be checked, nothing differs. */
   check: reviewedState([], { rows: n => (n === "sort" ? { review: "unchecked" } : {}) }),
   "all-match": reviewedState([]),
+  // A follow-up, all of it as agreed: one of its promises still lists what earlier work left open.
+  "earlier-open": { view: view([group(rowsOf(n => ({ ...worked(n), review: "matches", ...(n === "quiet-hours" && { open: { n: 1, far: "found" as const } }) })), [work({ ...team, review: progress({ promises: { matches: 6, differs: 0, unchecked: 0, earlier: 1 } }) })], mark())]),
+    trees: [tree({ readiness: { state: "ready", at: 0, landing: { state: "ready", commit: "3f2a9c1" }, mark: { commit: "3f2a9c1", at: 0, reviewed: { matches: 6, differs: 0, unchecked: 0, open: 0, earlier: 1 } } } as never })] },
   // Found, and the chat still decides what to mend: nothing is put to anybody.
   found: reviewedState(three(), { differing: onlyFound(three()), rows: n => (["expiry-warning", "quiet-hours", "expiring-first"].includes(n) ? { open: { n: 1, far: "found" } } : {}) }),
   differences: reviewedState(three()),

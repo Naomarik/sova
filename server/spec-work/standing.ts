@@ -240,6 +240,12 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   // As the reviews that stand have it: one reported again in a later review of the same subject is the same choice.
   let choices = 0;
   for (const s of all) if (s.current) choices += (await reviewed.of(s.subject)).review!.line.found.filter((x) => x.kind === "choice").length;
+  // Of the promises here, as their rows say it; of their areas' headings, which have no row, only one that nobody here has a record of.
+  const changes = new Set(subjects.promises.map((p) => p.id)), areas = now.held && new Set([...changes].map(now.held.areaOf)), earlier = new Set<FindingId>();
+  for (const [at, ids] of now.held ? now.held.open : Object.entries(lists ?? {})) for (const id of ids) {
+    const x = byId.get(id);
+    if (changes.has(at) ? !x || (x.work !== work && x.open) : !x && (!areas || areas.has(at))) earlier.add(id);
+  }
   return {
     work, root: now.root, draft: ledger.header.draft, upto: f.upto, ...(ledger.newer ? { newer: true as const } : {}),
     ...(plan ? { plan: { ...plan, covers: !now.held || plan.version === planVersion(now.held.promises, subjects.lines) } } : {}),
@@ -248,20 +254,20 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     links: { of: crossing, checked: crossing.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length },
     findings, results: f.results.filter((r) => r.root === now.root).map(({ root: _, ...r }) => r), questions: f.questions,
     reasons: f.intents.filter((i) => i.root === now.root).map((i) => ({ promise: i.promise, ...(i.pin ? { pin: i.pin } : {}), ...(i.authored ? { authored: true as const } : {}), why: i.why, seq: i.seq, at: i.at, by: i.by })),
-    counts: {
+    earlier: [...earlier], counts: {
       matches: promises.filter((s) => s.state === "matches").length, differs: promises.filter((s) => s.state === "differs").length, unchecked: promises.filter((s) => s.state === "unchecked").length,
-      ...restOf(all, findings, work, choices), done: all.filter((s) => s.current && !owed.has(s.subject)).length, of: all.length, again: again.size,
+      ...restOf(all, findings, work, choices, earlier.size), done: all.filter((s) => s.current && !owed.has(s.subject)).length, of: all.length, again: again.size,
     },
     ...(completed ? { completed } : {}), ...markStanding(f, now), landed: f.landed,
     missing: missingOf(f, now, all, plan, owed),
   };
 }
 /** What a review came to beside its promises' results: of the differences, this very work's alone, as the Spec tab lists them. */
-function restOf(all: readonly SubjectStanding[], findings: readonly FindingStanding[], work: WorkId, choices: number): Omit<MarkCounts, "matches" | "differs" | "unchecked"> {
-  // One of an earlier work that a promise here still lists is told of on that promise; it is no finding about this work.
+function restOf(all: readonly SubjectStanding[], findings: readonly FindingStanding[], work: WorkId, choices: number, earlier: number): Omit<MarkCounts, "matches" | "differs" | "unchecked"> {
+  // One of an earlier work that a promise here still lists is told of on that promise and counted apart; it is no finding about this work.
   const ours = findings.filter((x) => x.work === work && x.kind !== "choice"), open = ours.filter((x) => x.open), lines = all.filter((s) => s.kind === "line" && s.state === "unchecked").length;
   return {
-    open: open.length, ...(!ours.length && !choices && all.every((s) => s.current && s.state === "matches") ? { all: true as const } : {}), ...(ours.some((x) => !x.open) ? { settled: true as const } : {}),
+    open: open.length, ...(earlier ? { earlier } : {}), ...(!ours.length && !choices && !earlier && all.every((s) => s.current && s.state === "matches") ? { all: true as const } : {}), ...(ours.some((x) => !x.open) ? { settled: true as const } : {}),
     ...(open.some((x) => x.kind === "stale") ? { stale: true as const } : {}), ...(choices ? { choices } : {}), ...(lines ? { lines } : {}), ...(all.at(-1)!.state === "unchecked" ? { journey: true as const } : {}),
   };
 }

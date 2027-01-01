@@ -170,6 +170,13 @@ test("what the mark keeps of the review beside the promises' results, over every
   const own = { matches: 1, differs: 1, unchecked: 0, open: 1, stale: true, journey: true, choices: 1, lines: 1 };
   assert.deepEqual(await counts(mixed), own);
   assert.deepEqual(await counts(mixed, [clean.s.draft, mixed.s.draft]), { ...own, matches: 2 });
+  // What both list is one difference, and what the other of them found isn't from earlier work.
+  const [found] = (await mixed.now()).findings.map((x) => x.id), lost = "find_00000000-0000-4000-8000-000000000001";
+  clean.s.words.get("total")!.recWas = { code: ["src/total.ts"], openFindings: [found!, lost] };
+  clean.s.record("total", { openFindings: [found!, lost] });
+  clean.s.json();
+  assert.deepEqual(await counts(clean), { matches: 1, differs: 0, unchecked: 0, open: 0, earlier: 2 });
+  assert.deepEqual(await counts(mixed, [clean.s.draft, mixed.s.draft]), { ...own, matches: 2, earlier: 1 });
 });
 
 const SESSIONS = join(scratchAgentDir, "sessions"), HOMES = process.env.SOVA_CHAT_HOMES!;

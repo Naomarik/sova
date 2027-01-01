@@ -214,8 +214,8 @@ function workSentence(work: SpecWork, ctx: WorkContext, n: number): string {
   }
   if (review?.state === "done") {
     // A question from before differences were recorded is a difference all the same, though nobody knows how it ended.
-    const { all, ...came } = review.promises;
-    return reviewedLine({ ...came, open, ...(staleOpen && { stale: true }), ...(all && !work.differing?.list.length && { all }) });
+    const { all, ...came } = review.promises, own = tallyOf(work.differing && { ...work.differing, list: work.differing.list.filter(d => !d.earlier) });
+    return reviewedLine({ ...came, open: own.open, ...(own.staleOpen && { stale: true }), ...(all && !work.differing?.list.length && { all }) });
   }
   if (review && begun(review)) return [`${reviewedOf(review)}.`, again(review) && `${again(review)}.`].filter(Boolean).join(" ");
   if (markOf(work, ctx) || review?.state === "unreadable") return blockSentence(rows, works, unread);

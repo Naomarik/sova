@@ -10,7 +10,9 @@ import type { AlignDocument } from '../pi-config/extensions/mode/align.ts';
 import { agreedStateFile, workerKeyOf } from '../pi-config/extensions/mode/agreed-watch.ts';
 import type { AnswerItem, LedgerFact, LineBy } from '../shared/spec-ledger';
 import { needLine, needReporter, needTitle, rowWords } from '../src/lib/session-spec';
-import { differencePlace, newerWork, signOffWords } from '../src/lib/spec-work';
+import { markLines } from '../src/lib/ready-mark';
+import { differencePlace, newerWork, signOffWords, workView } from '../src/lib/spec-work';
+import { markAnswerText } from './ready-to-land';
 import { liveSessionSpec, readSessionSpec } from './session-spec';
 import { ReviewedCode } from './session-spec-code';
 import { completeMark, prepareMark, saveSnapshot, undoMark } from './spec-work';
@@ -530,6 +532,38 @@ test('later work on a promise with a difference from earlier work: the row still
   const now = await it.work(), [first] = now.earlier!;
   assert.deepEqual([now.steps, now.differing, (await it.row()).open?.n], [undefined, undefined, 1]);
   assert.deepEqual([first!.steps, first!.differing!.list.map(d => d.state)], [{ differences: false, fixes: false, first: false }, ['left']]);
+});
+
+test('a follow-up whose promise still lists an earlier work\u2019s open difference: the tab, the mark\u2019s answer and the branch\u2019s row say that it is open, never that everything matches', async () => {
+  const it = await begun(), [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string], unknown = 'find_00000000-0000-4000-8000-000000000001';
+  await it.ann.all();
+  await it.lands({}, { [TOTAL]: [find] });
+  const again = madeAgain(it, '2027-01-01T13:00:00.000Z');
+  /** As the spec it began from lists them. */
+  const lists = (open: string[]) => {
+    const file = `${it.s.dir}/draft.json`, { work, createdAt } = JSON.parse(readFileSync(file, 'utf8'));
+    it.s.words.get('total')!.recWas = { code: ['src/total.ts'], openFindings: open };
+    it.s.record('total', { openFindings: open });
+    it.s.json();
+    it.s.put(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), work, createdAt }));
+  };
+  const says = async (open: string[]) => {
+    lists(open);
+    const { groups: [group] } = await it.view(), work = group!.works![0]!, got = await prepareMark({ root: it.s.root, branch: 'feat/x', commit: SHA, by: it.s.chat(it.id), drafts: [it.s.draft] });
+    const counts = 'counts' in got ? got.counts : assert.fail(got.refused), row = markLines({ state: 'ready', landing: { state: 'ready', commit: SHA }, mark: { commit: SHA, at: 1, reviewed: counts } } as never, 1);
+    const said = workView(work, group!.rows, { group: group!, endReview: 'on' }).sentence;
+    assert.deepEqual([row.reviewed, markAnswerText({ branch: 'feat/x', commit: SHA, served: true, blockers: [], landing: { state: 'ready', commit: SHA }, reviewed: counts }).text.includes(said)], [said, true]);
+    return said;
+  };
+  lists([find]);
+  await it.chat.call({ op: 'plan' });
+  const ben = new Hands({ ...it.s.worker('ben'), chat: it.id, name: 'Ben', seat: { id: 'seat-ben', work: again, root: it.s.root, draft: it.s.draft, duty: 'alone' } }, review);
+  await ben.call({ op: 'take' });
+  await ben.reviews(TOTAL, { still: [find] });
+  await ben.all();
+  assert.equal(await says([find]), 'Reviewed. 1 difference from earlier work is still open.');
+  assert.equal(await it.words(), 'Matches, 1 difference open', 'the row above which it stands');
+  assert.equal(await says([find, unknown]), 'Reviewed. 2 differences from earlier work are still open.', 'one that nothing here has a record of too');
 });
 
 // ---------------------------------------------------------------- what stands apart from the work's own promises

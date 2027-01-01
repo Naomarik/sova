@@ -67,6 +67,9 @@ test("what a finished review came to, one sentence for each case; a match with t
   assert.equal(says({ settled: true, choices: 1 }), "Reviewed. Nothing is left open. 1 choice came out differently.");
   assert.equal(says({ unchecked: 1, lines: 2 }), "Reviewed. 3 couldn't be checked.");
   assert.equal(says({ open: 1, differs: 1, lines: 1, journey: true }), "Reviewed. 1 difference from what you agreed is open. 1 couldn't be checked. The whole journey couldn't be checked.");
+  assert.equal(says({ earlier: 1 }), "Reviewed. 1 difference from earlier work is still open.");
+  assert.equal(says({ open: 2, earlier: 3, choices: 1 }), "Reviewed. 2 differences from what you agreed are open. 3 differences from earlier work are still open. 1 choice came out differently.");
+  assert.equal(says({ settled: true, earlier: 2 }), "Reviewed. 2 differences from earlier work are still open.", "never that nothing is left open");
   assert.equal(says(), "Reviewed.", "a mark from before this was counted says no more than is known");
 });
 

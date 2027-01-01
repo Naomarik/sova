@@ -41,7 +41,7 @@ const review = (s: number, more: Partial<ReviewStanding> = {}): ReviewStanding =
   ({ seq: s, at: T(s), by: ANN, subject: P, counts: true, verdict: 'matches', tried: [{ how: 'read', what: 'its code' }], version: { rev: 'r1', words: 'w1', commit: 'c' }, found: [], still: [], settled: [], ...more });
 const stands = (more: Partial<Standing> = {}): Standing => ({
   work: 'wk_1', root: '/w', draft: 'prices', upto: 40, groups: [], subjects: [], links: { of: [], checked: 0 }, findings: [], results: [], questions: [], reasons: [],
-  counts: { matches: 0, differs: 0, unchecked: 0, open: 0, done: 0, of: 0, again: 0 }, landed: [], missing: [], ...more,
+  counts: { matches: 0, differs: 0, unchecked: 0, open: 0, done: 0, of: 0, again: 0 }, earlier: [], landed: [], missing: [], ...more,
 });
 const key = (...parts: string[]) => parts.join('/');
 const question = (id: string, more: Partial<AlignQuestion> & { finding?: string } = {}): AlignQuestion => ({ id, topic: `Topic ${id}`, ask: 'Keep it?', spec: P, options: [{ label: 'Keep', tradeoff: 'x' }, { label: 'Change', tradeoff: 'y' }], recommendation: { choice: 'Keep', why: 'z' }, ...more }) as AlignQuestion;

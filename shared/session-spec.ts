@@ -289,6 +289,7 @@ export interface SpecDifferenceEntry {
   put?: true; // it was put to the user and its question wasn't dropped
   older?: true; // a question from before differences had an identity: never counted as open
   stale?: true; // found as wording that is out of date, not as something built otherwise than agreed
+  earlier?: true; // found by earlier work, or nothing here has a record of it: in no count of this work's own
   unlanded?: true; // settled by later work that hasn't landed
   worker?: string; // who has the change, or fixed it
 }

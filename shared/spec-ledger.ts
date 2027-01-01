@@ -176,7 +176,9 @@ export interface MarkCounts {
   differs: number;
   unchecked: number;
   open: number;
-  /** Every promise, every agreed line and the journey match, and nothing was ever different. */
+  /** Differences of earlier work that are open and that the promises here still list: never among `open`. */
+  earlier?: number;
+  /** Every promise, every agreed line and the journey match, and nothing was ever different or is open from earlier work. */
   all?: true;
   /** A difference was there and is settled. */
   settled?: true;
@@ -467,6 +469,8 @@ export interface Standing {
   questions: QuestionStanding[];
   /** The reasons given for a change, oldest first. pin: the version it was given for. */
   reasons: { promise: string; pin?: string; authored?: true; why: string; seq: number; at: string; by: LineBy }[];
+  /** The open ones of earlier work that its promises still list, with those nobody here has a record of, on their areas' headings too. */
+  earlier: FindingId[];
   counts: MarkCounts & { done: number; of: number; again: number };
   /** Every subject once had a result that counts: the step stays ticked. */
   completed?: { seq: number; at: string; counts: MarkCounts };

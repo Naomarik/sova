@@ -22,7 +22,8 @@ export function reviewedLine(c: MarkCounts): string {
   if (c.all && !c.open) return "Reviewed: everything matches what you agreed.";
   const unchecked = c.unchecked + (c.lines ?? 0), are = c.open === 1 ? "is" : "are";
   return ["Reviewed.",
-    c.open > 0 ? `${differencesOf(c.open, c.stale)} ${are} ${c.stale ? "still " : ""}open.` : c.settled && "Nothing is left open.",
+    c.open > 0 ? `${differencesOf(c.open, c.stale)} ${are} ${c.stale ? "still " : ""}open.` : c.settled && !c.earlier && "Nothing is left open.",
+    !!c.earlier && `${c.earlier} ${c.earlier === 1 ? "difference from earlier work is" : "differences from earlier work are"} still open.`,
     !!c.choices && `${c.choices} ${c.choices === 1 ? "choice" : "choices"} came out differently.`,
     unchecked > 0 && `${unchecked} couldn't be checked.`, c.journey && "The whole journey couldn't be checked."].filter(Boolean).join(" ");
 }

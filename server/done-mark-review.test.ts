@@ -348,3 +348,29 @@ test("a list gone missing asks nothing with Spec off, End review off, documentat
     try { assert.equal((await w.done()).status, 200, name); } finally { rmSync(setting, { force: true }); }
   }
 });
+
+test("a draft whose draft.json alone is gone refuses the mark until it is back, so putting it back later slips nothing past the review", async () => {
+  for (const reviewed of [true, false]) {
+    const w = rig(), file = join(w.shop.dir, "draft.json"), whole = readFileSync(file, "utf8"), lists = ["agreed.md", "first-wording"];
+    await w.lead.call({ op: "plan" });
+    if (reviewed) await w.reviewer.all();
+    rmSync(file);
+    for (const gone of [undefined, ...lists]) {
+      if (gone) rmSync(join(w.shop.dir, gone), { recursive: true });
+      const no = await w.done();
+      assert.deepEqual([no.status, no.said], [409, `The draft ${w.shop.draft} has lost its draft.json, so Sova can't tell whether its work was reviewed: put it back. Nothing was marked.`], `${gone} gone too`);
+    }
+    assert.equal(w.kept(), undefined);
+    w.shop.list(w.shop.lines);
+    writeFileSync(file, whole);
+    assert.equal((await w.done()).status, reviewed ? 200 : 409, "back");
+  }
+  // No draft's folder: never a list, or only what is kept beside one.
+  const bare = rig(["total"], { shop: { first: false } });
+  for (const f of ["agreed.md", "draft.json"]) rmSync(join(bare.shop.dir, f));
+  assert.equal((await bare.done()).status, 200, "never a list or a first wording");
+  const beside = rig();
+  await beside.lead.call({ op: "plan" });
+  for (const f of ["draft.json", "spec", "base"]) rmSync(join(beside.shop.dir, f), { recursive: true });
+  assert.equal((await beside.done()).status, 200, "only what is kept beside a draft is left: gone, as with its folder");
+});

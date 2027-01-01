@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { AGREED_FILE, checkRequiredDrafts, FIRST_WORDING_DIR } from "../pi-config/extensions/spec/core/agreed.mjs";
 import { endReviewOn } from "../pi-config/extensions/mode/end-review.ts";
 import { canonical } from "../pi-config/extensions/worktrees/state.ts";
+import type { KeptDraft } from "../shared/spec-ledger";
 import { stateViewOf } from "./harness/pi/state";
 import { chatModeOf } from "./mode-state";
 
@@ -37,11 +38,18 @@ function unopened(root: string): string | undefined {
 }
 
 /** The drafts of `root` whose work needs its review where both settings are on. A file the work's record saw and that is
- * gone since counts as there; `why` where that record can't be read. */
+ * gone since counts as there; `why` where that record can't be read, or a draft can't be told from its folder. */
 export async function requiredDrafts(root: string): Promise<string[] | { why: string }> {
   const at = join(root, ".sova/spec/drafts"), there = (path: string) => { try { return !!lstatSync(path, { throwIfNoEntry: false }); } catch { return true; } };
   let names: string[] = [];
   try { names = readdirSync(at); } catch { /* none, or said by `unopened` */ }
+  for (const name of names.filter((n) => there(join(at, n, "spec")) && !there(join(at, n, "draft.json")))) {
+    // Without it nobody can say which work this is: the records of this folder and name speak for what it held.
+    const { keptDraft, worksOf } = await import("./spec-work/index"), here = canonical(root);
+    const seen = await Promise.all((await worksOf("", [here])).filter((w) => w.draft === name && w.root === here).map((w) => keptDraft(w.work, here)));
+    const held = (on: string, was: (k: KeptDraft) => boolean) => there(join(at, name, on)) || seen.some((k) => !!k && ("read" in k || was(k)));
+    if (held(AGREED_FILE, (k) => !!k.list) && held(FIRST_WORDING_DIR, (k) => k.was.firstWording)) return { why: `The draft ${name} has lost its draft.json, so Sova can't tell whether its work was reviewed: put it back` };
+  }
   const lacks = names.filter((n) => there(join(at, n, "draft.json")) && !(there(join(at, n, AGREED_FILE)) && there(join(at, n, FIRST_WORDING_DIR))));
   if (!lacks.length) return checkRequiredDrafts(root);
   // Only one that would need it: what landed or is documentation alone isn't asked about.

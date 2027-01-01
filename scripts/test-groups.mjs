@@ -329,6 +329,7 @@ export const GROUPS = [
       "server/session-spec-review-rounds-browser.integration.test.ts",
       "server/session-spec-review-large-browser.integration.test.ts",
       "server/session-spec-review-more-browser.integration.test.ts",
+      "server/session-spec-review-old-browser.integration.test.ts",
       "server/session-spec-review-rest-browser.integration.test.ts",
       "server/session-spec-review-run-browser.integration.test.ts",
       "server/session-spec-review-ways-browser.integration.test.ts",

@@ -26,7 +26,7 @@ function shop(names: string[], o: ConstructorParameters<typeof Shop>[1] = {}) {
   setSessions({ working: () => false, ended: () => false, gone: () => false, workerOf: (_, who) => ({ session: `${id}-${who}`, worker: "ag_01", name: who }) });
   const now = async () => (await standing({ root: s.root, draft: s.draft, work: s.work }, { needed: true })) as Standing;
   return {
-    s, id, chat, now, ann: new Hands({ ...s.seat(`${id}-ann`), name: "Ann", chat: id }, tool), ben: new Hands({ ...s.worker(`${id}-ben`), name: "Ben", chat: id }, tool),
+    s, id, chat, now, lines: () => { const got = store.read(s.work); return got && "lines" in got ? got.lines : []; }, ann: new Hands({ ...s.seat(`${id}-ann`), name: "Ann", chat: id }, tool), ben: new Hands({ ...s.worker(`${id}-ben`), name: "Ben", chat: id }, tool),
     owed: async () => (await now()).missing.map((m) => m.subject),
     state: async (find: string) => (await now()).findings.find((f) => f.id === find)?.state,
     async mends(find: string, at: string) { await chat.call({ op: "sent", differences: [find], to: "ben" }); await this.ben.call({ op: "result", results: [{ id: at, result: "met", fixes: find }] }); },
@@ -268,6 +268,38 @@ async function accepted() {
   const touch = () => it.later.chat.call({ op: "intent", draft: it.draft, id: TOTAL, reason: `why ${Math.random()}` });
   return { ...it, touch, carries: async (on: boolean) => { it.later.s.record("total", { decisions: on ? [{ id: DEC }] : undefined }); await touch(); } };
 }
+
+test("left open on the area's heading by earlier work, its promise gone since or never one: the released answer alone settles it, for good, and it comes off the next list", async () => {
+  const HEAD = "\u00a7shop/prices";
+  for (const gone of [true, false]) {
+    const w = shop(["prices.total", "prices.tax"], { lines: ["it is quick"] }), on = gone ? pid("prices.total") : "A1";
+    await w.chat.call({ op: "plan" });
+    await w.ann.call({ op: "take" });
+    const [a] = await w.ann.reviews(on, { result: "differs", found: [differs()] });
+    await recordLanded(w.s.work, { root: w.s.root, run: "r1", target: "main", commit: "c", pins: {}, open: { [gone ? on : HEAD]: [a!] } });
+    w.s.removes();
+    // Later work, in a project whose spec has it on the heading and no such promise any more.
+    const later = shop(["prices.tax"], { root: w.s.root }), file = "claims/shop/prices.json", { bodies } = later.s as unknown as { bodies: Record<string, string> };
+    const listing = (at: string) => JSON.stringify({ ...JSON.parse(readFileSync(at, "utf8")) as object, [HEAD]: { kind: "behavior", code: [], openFindings: [a] } });
+    bodies[file] = listing(join(later.s.dir, "base", file));
+    for (const at of [`${later.s.dir}/base/${file}`, `.sova/spec/${file}`]) later.s.put(at, bodies[file]!);
+    later.s.put(`${later.s.dir}/spec/${file}`, listing(join(later.s.dir, "spec", file)));
+    later.s.json();
+    const draft = later.s.draft;
+    await later.chat.call({ op: "plan", draft });
+    assert.deepEqual(await reads(later, a!), ["found", true, undefined]);
+    const said = { op: "answer" as const, draft, answers: [{ difference: a!, choice: "accept" as const, text: "Fine" }] };
+    await later.chat.call({ op: "shown", draft, questions: [{ difference: a! }] });
+    await later.chat.call(said);
+    assert.deepEqual((await reads(later, a!)).slice(1), [true, undefined], "not before it is released");
+    assert.match(await later.chat.call({ ...said, answers: [{ ...said.answers[0]!, released: true }] }), /no decision is recorded/);
+    for (const x of [later, w]) assert.deepEqual(await reads(x, a!), ["settled-accepted", false, undefined], `${on}, ${x === w ? "the first work" : "the later one"}`);
+    assert.match(await later.chat.call({ op: "write_open", draft }), new RegExp(`${HEAD} \\(1 taken off\\)`));
+    assert.ok(w.lines().filter((l) => l.kind === "from").length < 2, "told once");
+    later.s.removes();
+    assert.deepEqual(await reads(w, a!), ["settled-accepted", false, undefined], "the later draft thrown away: no decision of it was what settled this");
+  }
+});
 
 test("accepted in a follow-up: settled while its draft has the decision, open again without it, and for good once that landed", async () => {
   const { w, a, later, carries, touch } = await accepted();

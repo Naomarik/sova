@@ -38,6 +38,8 @@ function settledBy(f: Folded, x: FoldedFinding) {
 function standsAs(line: LineOf<"from">, x: FoldedFinding): "landed" | "there" | "gone" {
   const got = store.read(line.work), home = x.finding.home ?? "", decision = roundOf(x).ended ? undefined : roundOf(x).answer?.decision;
   if (got && isUnread(got)) return "there";
+  // Its promise was gone before that work began, and it stood on the area's heading: the released answer settled it, no draft.
+  if (decision && got && !got.lines.some((l) => l.kind === "snapshot" && l.rows?.some((r) => r.id === home))) return "landed";
   const f = got ? fold(got.lines) : undefined, has = (on: ReadonlySet<string> | undefined) => [decision ?? "", GONE].some((d) => !!on?.has(decisionAt(home, d)));
   if (decision ? has(f?.decided.get(LANDED)) : f?.landed.some((l) => l.root === line.root && l.seq > line.line)) return "landed";
   const thrown = () => {

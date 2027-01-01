@@ -512,7 +512,7 @@ function savedWords(o: Saving, line: LineOf<"review">): string {
   const { b, d, caller } = o, left = d && b.assign !== undefined ? openSubjects(d.f, d.f.assigns.get(b.assign)!) : [];
   return [
     `Saved: ${nameOf(b.subject)} ${SAID[line.verdict]}.${o.counts ? "" : " It doesn't count for the done mark, and settles nothing: only a reviewer started for this review does that."}`,
-    ...(d ? headingsToAdd(d, line.found.map((f) => f.id)).map((h) => `${h} has to be added to the draft, a title is enough: no promise covers what you found, and it goes on that heading. ${caller.seat ? "Say so in your last message." : "Then call again."}`) : []),
+    ...(d ? headingsToAdd(d, line.found.map((f) => f.id)).map((h) => `${h} has to be added to the draft, a title is enough: no promise covers what you found, and it goes on that heading. ${caller.seat ? "Say so in your last message." : "Then use the op again."}`) : []),
     ...line.found.map((f) => `${f.id}: ${f.kind === "choice" ? "a choice left to the chat" : f.line ? `differs from ${f.line}` : f.kind === "stale" ? "the words are out of date" : "differs"}. ${f.built}`),
     ...(caller.seat ? [left.length ? `Still to do: ${left.map(nameOf).join(", ")}.` : "That was all of it. Call take for more while you have room for it; else end your turn."] : []),
   ].join("\n");

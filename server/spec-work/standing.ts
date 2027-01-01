@@ -6,7 +6,7 @@ import type { ReviewedCode } from "../session-spec-code";
 import { listFaults, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { some } from "./answers";
 import { crossing, planVersion } from "./division";
-import { acceptedIn, allOf, decisionsOn, fold, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
+import { acceptedIn, allOf, decisionAt, decisionsOn, fold, GONE, onHeading, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
 import { headingFor, type HeldDraft, type HeldLine, linesOf, officialPromise, sha } from "./held";
 import type { Ledger } from "./store";
 
@@ -174,12 +174,19 @@ function findingStanding(x: FoldedFinding, f: Folded, work: WorkId, own: WorkId,
 export function carried(x: FoldedFinding, work: WorkId, own: WorkId, now: Pick<Now, "held" | "root">, state: FindingState): boolean {
   if (!settled(state)) return false;
   if (state !== "settled-accepted") return x.settledAt?.root === now.root && (x.settledAt.work ?? work) === own;
-  const { decision } = roundOf(x).answer!, at = now.held?.promises.find((p) => p.id === x.finding.home);
+  const { decision } = roundOf(x).answer!, { home } = x.finding, at = now.held?.promises.find((p) => p.id === home);
+  // On a heading the released answer settles it, whatever draft is asked.
+  if (onHeading(x) || (now.held && !now.held.open.has(home!))) return true;
   return at ? at.change === "removed" || (!!decision && at.decisions.includes(decision)) : work === own;
 }
 
-/** The decisions on this record's promises: as the draft has them now, as last seen in its other checkouts, and those that landed. */
-export const decisionsWith = (f: Folded, held: HeldDraft | null): ReadonlySet<string> => (held ? allOf([...[...f.decided].filter(([at]) => at !== held.root).map(([, d]) => d), decisionsOn(held.promises)]) : f.decisions);
+/** The decisions on this record's promises: as the draft has them now, as last seen in its other checkouts, and those that
+ * landed. A difference whose promise isn't there any more stands where no decision goes. */
+export const decisionsWith = (f: Folded, held: HeldDraft | null): ReadonlySet<string> => {
+  if (!held) return f.decisions;
+  const gone = [...f.findings.values()].flatMap(({ finding: { home } }) => (home && !held.open.has(home) ? [decisionAt(home, GONE)] : []));
+  return allOf([...[...f.decided].filter(([at]) => at !== held.root).map(([, d]) => d), decisionsOn(held.promises), new Set(gone)]);
+};
 
 /** Whether a promise's or a line's review is shown this difference: it is about it, whatever work found it. */
 function about(x: FoldedFinding, subject: Subject, listed: readonly FindingId[], own: boolean): boolean {

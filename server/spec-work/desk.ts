@@ -140,7 +140,10 @@ export class Desk {
         desks.push(new Desk(caller, place, now, made, ours));
       }
       if (!o.reading) for (const d of desks) { await d.snapshot(); d.tell(); }
-      return act(desks);
+      const out = await act(desks);
+      // An answer alone can have settled one.
+      if (!o.reading) for (const d of desks) d.accepts();
+      return out;
     });
   }
 
@@ -189,13 +192,14 @@ export class Desk {
     if (Object.keys(next).length) this.add({ kind: "snapshot", root: this.place.root, ...next }, { ...SERVER, ...(this.caller.chat ? { chat: this.caller.chat } : {}) });
     this.accepts();
   }
-  /** Another work's difference is settled here once the decision that accepts it is on the promise's record in this draft. */
+  /** Another work's difference is settled here once the decision that accepts it is on the promise's record in this draft, or
+   * none can go there. */
   private accepts(): void {
-    if (!this.now.foreign.size) return;
+    if (!this.now.held || !this.now.foreign.size) return;
     const there = decisionsWith(this.f, this.now.held), at = lastOf(this.f.snapshots, (s) => s.root === this.place.root && !!s.rows)?.seq;
-    for (const [find, { work, from }] of this.now.foreign) {
-      const x = from.findings.get(find), r = x && roundOf(x);
-      if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere !== undefined || ![r.answer.decision, GONE].some((d) => there.has(decisionAt(x!.finding.home, d)))) continue;
+    for (const [find, { work }] of this.now.foreign) {
+      const x = this.known(find)?.x, r = x && roundOf(x);
+      if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere !== undefined || !this.undecided({ x: x! }) && !there.has(decisionAt(x!.finding.home, r.answer.decision)) && !there.has(decisionAt(x!.finding.home, GONE))) continue;
       if (this.ours.has(work)) this.addTo(work, { kind: "from", work: this.place.work, line: at, root: this.place.root, accepted: [{ find, round: r.n }] }, SERVER);
     }
   }
@@ -229,7 +233,7 @@ export class Desk {
   /** What is owed a review for a fix alone. */
   mended(): Promise<Subject[]> { return mendedSubjects(this.reviewed, this.all(), this.place.work); }
   /** No decision can go where it is kept: a released accept settles it alone. */
-  undecided({ x }: Known): boolean { return onHeading(x) || this.held.promises.some((p) => p.id === x.finding.home && p.change === "removed"); }
+  undecided({ x }: Pick<Known, "x">): boolean { return onHeading(x) || !this.held.open.has(x.finding.home!) || this.held.promises.some((p) => p.id === x.finding.home && p.change === "removed"); }
   open(): Known[] { return this.unsettled().filter((k) => !isChoice(k.x)); }
 }
 /** One record's reviews and fixes, told to those of `works` whose differences they moved and that don't know yet. Inside their queues. */

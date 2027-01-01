@@ -118,6 +118,7 @@ test("each step is ticked only for its own fact, with that fact and its time", (
   is("built", ["todo", undefined], { rows: rows(2), work: recorded(0, 2, 2) });
   is("built", ["todo", "1 of 2 promises recorded as met"], { rows: rows(2), work: recorded(1, 2, 2) });
   is("built", ["done", "2 of 2 promises recorded as met"], { rows: rows(2), work: recorded(2, 2, 2) });
+  is("built", ["done", "1 of 1 promise recorded as met"], { rows: rows(1), work: recorded(1, 1, 1) });
   is("built", ["done", undefined], { rows: rows(2), work: { review: reviewed(2) } });
   is("built", ["todo", undefined], { rows: rows(2), work: { review: progress() } });
   is("built", ["done", "1 of 2 promises recorded as met"], { rows: rows(2), mark: mark(), work: recorded(1, 1, 2) });

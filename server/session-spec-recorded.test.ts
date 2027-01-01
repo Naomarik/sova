@@ -9,8 +9,9 @@ import type { SessionSpecDetail, SessionSpecView, SpecDraftStatus, SpecPart, Spe
 import type { AlignDocument } from '../pi-config/extensions/mode/align.ts';
 import type { AnswerItem, LedgerFact, LineBy } from '../shared/spec-ledger';
 import { rowWords } from '../src/lib/session-spec';
+import { newerWork } from '../src/lib/spec-work';
 import { liveSessionSpec, readSessionSpec } from './session-spec';
-import { saveSnapshot } from './spec-work';
+import { completeMark, prepareMark, saveSnapshot, undoMark } from './spec-work';
 import { store } from './spec-work/works';
 import { review } from './spec-work/tool';
 import { differs, Hands, pid, Shop } from './spec-work/work.test.helper';
@@ -554,4 +555,22 @@ test('a worker\u2019s own tab: what it was asked and what it found itself, nobod
   const v = await readSessionSpec(path, it.deps());
   assert.ok(v.read === 'ok');
   assert.deepEqual(v.needs.map(n => [n.kind, n.line, n.text]), [['stopped', 'A1', 'Which paper?']]);
+});
+
+test('marked again with End review off, over a reviewed mark that new work ended: the tab shows the newer mark and asks for nothing more', async () => {
+  const it = await begun(), HEAD = 'b'.repeat(40);
+  await it.ann.all();
+  const got = await prepareMark({ root: it.s.root, branch: 'feat/prices', commit: SHA, by: it.s.chat(it.id), drafts: [it.s.draft] });
+  assert.ok('id' in got);
+  await completeMark(got.id);
+  it.marks(1);
+  it.s.code('total', 2);
+  await undoMark(got.id, 'new-commit');
+  it.on.endReview = false;
+  it.marks(2);
+  Object.assign((it.entries.at(-1) as { message: { details: { mark: object } } }).message.details.mark, { commit: HEAD });
+  const says = async () => { const v = await it.view(), [g] = v.groups, work = g!.works![0]!; return { at: g!.mark?.commit, earlier: work.earlierMark, needs: v.needs.length, newer: newerWork(g!, [{ path: it.s.root, branch: 'feat/prices', exists: true, status: 'active', readiness: { path: it.s.root, branch: 'feat/prices', state: 'ready', mark: { commit: HEAD, at: 1 } } } as never]) }; };
+  assert.deepEqual(await says(), { at: HEAD.slice(0, 7), earlier: undefined, needs: 0, newer: false });
+  it.on.endReview = true;
+  assert.deepEqual(await says(), { at: HEAD.slice(0, 7), earlier: undefined, needs: 0, newer: false }, 'switched on again');
 });

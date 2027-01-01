@@ -253,3 +253,37 @@ test("a record damaged after the mark holds nothing up: new work still ends the 
   await r.settleMarks();
   assert.deepEqual(undone, ["b"]);
 });
+
+test("a drafts folder, or one draft's, that is there and can't be opened refuses the mark and says so; one that isn't there is no draft", async () => {
+  for (const at of ["drafts", "draft"] as const) {
+    const w = rig(), dir = at === "draft" ? w.shop.dir : join(w.shop.dir, "..");
+    await w.reviewed();
+    chmodSync(dir, 0);
+    try {
+      const no = await w.done();
+      assert.equal(no.status, 409, at);
+      assert.match(no.said, /^Sova can't open .*drafts.*Nothing was marked\.$/);
+      assert.equal(w.kept(), undefined);
+      const setting = join(scratchAgentDir, "end-review.json");
+      writeFileSync(setting, JSON.stringify({ version: 1, on: false }));
+      try { assert.equal((await w.done()).status, 200, "End review off asks nothing of it"); } finally { rmSync(setting); }
+      w.store.clearMark(w.id, w.tree);
+    } finally { chmodSync(dir, 0o700); }
+    assert.equal((await w.done()).status, 200);
+  }
+  const off = rig(["total"], { spec: false });
+  chmodSync(off.shop.dir, 0);
+  try { assert.equal((await off.done()).status, 200, "Spec off"); } finally { chmodSync(off.shop.dir, 0o700); }
+});
+
+test("marked again with End review off, over a reviewed mark: the row has the newer mark, with no counts", async () => {
+  const w = rig(), setting = join(scratchAgentDir, "end-review.json");
+  await w.reviewed();
+  await w.done();
+  Object.assign(w.st, { head: NEWER, realWork: 1 });
+  assert.equal((await w.reads()).mark, undefined);
+  writeFileSync(setting, JSON.stringify({ version: 1, on: false }));
+  try { assert.equal((await w.done()).status, 200); } finally { rmSync(setting); }
+  const { mark } = await w.reads();
+  assert.deepEqual([mark!.commit, mark!.reviewed], [NEWER, undefined]);
+});

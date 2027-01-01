@@ -1,6 +1,7 @@
 // Whether a piece of work's done mark needs its review (§tools.spec-agreed/check): End review on, the chat's spec mode
 // on, and a draft not official yet that holds both an agreed list and its first wording.
-import { statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { checkRequiredDrafts } from "../pi-config/extensions/spec/core/agreed.mjs";
 import { endReviewOn } from "../pi-config/extensions/mode/end-review.ts";
 import { stateViewOf } from "./harness/pi/state";
@@ -23,12 +24,24 @@ export async function specModeOn(path: string): Promise<boolean | { why: string 
   } catch { return { why: "Sova can't read whether this chat has Spec on" }; }
 }
 
+/** The drafts folder of `root`, or one draft's in it, that is there and can't be opened: only one that isn't there is none. */
+function unopened(root: string): string | undefined {
+  const opens = (rel: string) => {
+    try { return readdirSync(join(root, rel), { withFileTypes: true }); } catch (e) { return ["ENOENT", "ENOTDIR"].includes((e as NodeJS.ErrnoException).code ?? "") ? [] : undefined; }
+  };
+  const drafts = ".sova/spec/drafts", all = opens(drafts);
+  if (!all) return drafts;
+  const shut = all.find((e) => e.isDirectory() && !e.name.startsWith(".") && !opens(`${drafts}/${e.name}`));
+  return shut && `${drafts}/${shut.name}`;
+}
+
 /** The drafts in `root` that need their review before the chat at `chatPath` may mark the branch done. */
 export async function draftsToReview(chatPath: string, root: string): Promise<string[] | { why: string }> {
-  const drafts = endReviewOn() ? checkRequiredDrafts(root) : [];
-  if (!drafts.length) return [];
+  if (!endReviewOn()) return [];
+  const drafts = checkRequiredDrafts(root), shut = unopened(root);
+  if (!drafts.length && !shut) return [];
   const on = await specModeOn(chatPath);
-  return typeof on === "object" ? on : on ? drafts : [];
+  return typeof on === "object" ? on : !on ? [] : shut ? { why: `Sova can't open ${shut}, so it can't tell whether its work was reviewed` } : drafts;
 }
 
 /** `chat`: its session id. `why` when it can't be told: the mark is then refused, never guessed. */

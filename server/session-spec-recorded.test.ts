@@ -602,4 +602,11 @@ test('a mark on the record counts in a chat that went back to before it, and in 
   assert.deepEqual([(await it.work()).steps, (await it.view()).needs.length], [{ differences: false, fixes: false, first: false }, 0]);
   await undoMark(got.id, 'taken-back');
   assert.deepEqual(await says(), [undefined, undefined, []]);
+  // This chat marked it, took it back and went back to before that: its messages have the mark and not the taking back.
+  it.marks(1);
+  const own = it.entries.at(-1)!, at = (ms: number) => Object.assign(own, { timestamp: new Date(ms).toISOString() });
+  at(Date.now() - 60_000);
+  assert.deepEqual([(await says())[0], (await it.work()).steps?.differences], [undefined, false], 'taken back stays taken back');
+  at(Math.max(Date.now(), T0) + 60_000);
+  assert.equal((await says())[0], 'aaaaaaa', 'one it gave later stands');
 });

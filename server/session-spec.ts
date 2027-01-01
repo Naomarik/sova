@@ -682,8 +682,11 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   /** A work's record says that it was marked done, whoever did it and wherever this chat went back to. The chat's own word stands
    * for work with no record, and where it is the same mark or a later one, such as one End review off kept in no record. */
   const newestMark = (own: SpecMark | undefined, works: readonly Pick<WorkFacts, 'record'>[]): SpecMark | undefined => {
-    const kept = works.flatMap(w => w.record?.st?.mark ?? []).sort((a, b) => (a.at < b.at ? -1 : 1)).at(-1);
-    return !kept || (own && (own.commit === kept.commit.slice(0, 7) || (own.at ?? '') >= kept.at)) ? own : { commit: kept.commit.slice(0, 7), at: kept.at };
+    const sts = works.flatMap(w => w.record?.st ?? []), newest = <T extends { at: string }>(all: T[]) => all.sort((a, b) => (a.at < b.at ? -1 : 1)).at(-1);
+    const kept = newest(sts.flatMap(st => st.mark ?? [])), taken = newest(sts.flatMap(st => st.markTaken ?? []));
+    // A chat that went back to before it took its mark back has it in its messages still.
+    const mine = taken && (own?.at ?? '') <= taken.at ? undefined : own;
+    return !kept || (mine && (mine.commit === kept.commit.slice(0, 7) || (mine.at ?? '') >= kept.at)) ? mine : { commit: kept.commit.slice(0, 7), at: kept.at };
   };
   const markOf = (group: Group) => newestMark(group.worked ? marks.newest(group.root, branchOf(group)) : undefined, group.works);
   const madeOf = (group: Group, draft: string) => {

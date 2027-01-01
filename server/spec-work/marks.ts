@@ -1,6 +1,7 @@
 // The done mark and what landed, as the record keeps them. A mark is written in two steps, so that a stop between the
 // record and the mark's own store is finished or undone at the next start; only a complete one counts.
 import { randomUUID } from "node:crypto";
+import { isOpenDraft } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import type { HEntry } from "../../shared/harness";
 import type { LandedLine, LedgerCaller, LedgerUnread, MarkCounts, MarkLine, Standing, WorkId } from "../../shared/spec-ledger";
 import { approvedAt, readOpenLists } from "../spec-open-lists";
@@ -35,7 +36,8 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
       }
       if (missing.length) {
         const all = missing.flatMap((m) => m.missing.map((x) => `${missing.length > 1 || desks.length > 1 ? `${m.draft}, ` : ""}${x.subject ? `${nameOf(x.subject)}: ` : ""}${x.why}`));
-        return { refused: `The review isn't complete: ${some(all)}.`, missing };
+        const here = missing.filter((m) => !isOpenDraft(o.root, m.draft)).map((m) => m.draft);
+        return { refused: `The review isn't complete: ${some(all)}.${here.length ? ` This branch's own spec already has ${some(here)}, but that is no landing and no review: have it reviewed, with spec_review's plan.` : ""}`, missing };
       }
       const id = randomUUID(), works = desks.map((d) => d.place.work), line = { kind: "mark" as const, id, root: o.root, branch: o.branch, commit: o.commit, works };
       for (const { d, plan, counts } of at) {

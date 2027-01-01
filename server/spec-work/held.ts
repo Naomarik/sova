@@ -21,6 +21,7 @@ export function promiseRev(id: string, text: string | undefined, record: SpecRec
   const { openFindings: _, authority: _a, evidence: _e, ...rest } = record ?? {};
   return sha(JSON.stringify([id, text ?? null, record ? canonBehavior(rest) : null]));
 }
+export const promiseFull = (id: string, text: string | undefined, record: SpecRecord | undefined): string => sha(JSON.stringify([id, text ?? null, canonRecord(record && withOpenIds(record, []))]));
 export const lineRev = (text: string) => sha(JSON.stringify(["line", text]));
 
 export interface HeldPromise {
@@ -31,6 +32,8 @@ export interface HeldPromise {
   text: string;
   before: string;
   rev: string;
+  /** Its words and its whole record, but for the open list. */
+  full: string;
   words: string;
   pin?: string;
   wordsPin?: string;
@@ -152,9 +155,10 @@ function read(root: string, draft: string, dir: string): HeldDraft | null {
   const rest = (r: SpecRecord | undefined) => canonRecord(r && withOpenIds(r, []));
   const promises = rows.map((row): HeldPromise => {
     const gone = row.change === "removed", record = gone ? undefined : records[row.id], old = record ?? before[row.id];
+    const rev = promiseRev(row.id, gone ? undefined : row.after, record);
     return {
       id: row.id, title: row.title, change: row.change, text: gone ? "" : row.after ?? "", before: row.before ?? "",
-      rev: promiseRev(row.id, gone ? undefined : row.after, record), words: wordsOnly(row.id, gone ? undefined : row.after),
+      rev, full: promiseFull(row.id, gone ? undefined : row.after, record), words: wordsOnly(row.id, gone ? undefined : row.after),
       ...(row.pin ? { pin: row.pin } : {}), ...(row.words ? { wordsPin: row.words } : {}),
       changes: [...((row.before ?? "") !== (gone ? "" : row.after ?? "") ? [`t:${row.id}`] : []), ...(rest(before[row.id]) !== rest(record) ? [`r:${row.id}`] : [])],
       code: [...new Set(strings(old?.code))].sort(), requires: strings(old?.requires).filter(validPromise),

@@ -1,8 +1,8 @@
 // Whether a piece of work's done mark needs its review (§tools.spec-agreed/check): End review on, the chat's spec mode on,
-// and a draft not official yet that holds both an agreed list and its first wording. What can't be told is refused by name.
+// and a draft that hasn't landed and holds both an agreed list and its first wording. What can't be told is refused by name.
 import { lstatSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { AGREED_FILE, FIRST_WORDING_DIR, isOpenDraft, REPORTS_DIR } from "../pi-config/extensions/spec/core/agreed.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR } from "../pi-config/extensions/spec/core/agreed.mjs";
 import { endReviewOn } from "../pi-config/extensions/mode/end-review.ts";
 import { canonical } from "../pi-config/extensions/worktrees/state.ts";
 import { stateViewOf } from "./harness/pi/state";
@@ -34,7 +34,7 @@ export interface Covered { draft: string; work: string }
 
 /** Whether the work of one draft needs its review where both settings are on. Its list or its first wording counts as there
  * when its work's record saw it. `why`: nobody can say, so the mark waits until it is put right. */
-export async function draftNeed(root: string, draft: string): Promise<boolean | { why: string }> {
+export async function draftNeed(root: string, draft: string, main?: ReturnType<typeof import("./spec-work/index").mainOf>): Promise<boolean | { why: string }> {
   const at = `${DRAFTS}/${draft}`, kinds = new Map<string, string>();
   try {
     if (!lstatSync(join(root, at), { throwIfNoEntry: false })) return false;
@@ -43,18 +43,19 @@ export async function draftNeed(root: string, draft: string): Promise<boolean | 
   const has = (part: Part) => kinds.has(part), odd = (Object.keys(PARTS) as Part[]).find((p) => has(p) && kinds.get(p) !== PARTS[p]);
   if (odd) return { why: `${at}/${odd} isn't a ${PARTS[odd]}` };
   if (!has("draft.json")) return has("spec") ? { why: `The draft ${draft} has lost its draft.json, so Sova can't tell whether its work was reviewed: put it back` } : false;
-  const { draftIdentity, keptDraft } = await import("./spec-work/index"), who = draftIdentity(root, draft);
+  const { draftIdentity, hasLanded, keptDraft } = await import("./spec-work/index"), who = draftIdentity(root, draft);
   if (!who || "why" in who) return { why: `The draft ${draft} can't be told from others: ${who?.why ?? "its draft.json is gone"}` };
   const list = has(AGREED_FILE);
+  const open = async () => !(await hasLanded(root, draft, who.work, main));
   let first = has(FIRST_WORDING_DIR), lost = !list && (first || has(REPORTS_DIR));
   if (who.work && !lost && !(list && first)) {
     const kept = await keptDraft(who.work, canonical(root));
-    if (kept && "read" in kept) return isOpenDraft(root, draft) && { why: `Sova can't read the record of the draft ${draft}'s work (${kept.why}), so it can't tell whether it was reviewed` };
+    if (kept && "read" in kept) return await open() && { why: `Sova can't read the record of the draft ${draft}'s work (${kept.why}), so it can't tell whether it was reviewed` };
     lost = !list && !!kept?.list;
     first ||= !!kept?.was.firstWording;
   }
   if (!lost && !(list && first)) return false;
-  return isOpenDraft(root, draft) && (!lost || { why: `The draft ${draft}: its agreed list is gone: put ${AGREED_FILE} back` });
+  return await open() && (!lost || { why: `The draft ${draft}: its agreed list is gone: put ${AGREED_FILE} back` });
 }
 
 /** The drafts of `root` whose work needs its review where both settings are on, but for those `named` already. */
@@ -64,11 +65,11 @@ async function needing(root: string, named: readonly Covered[]): Promise<{ draft
   try { names = readdirSync(join(root, DRAFTS)).filter((n) => DRAFT.test(n)).sort(); } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") whys.push(`Sova can't open ${DRAFTS}, so it can't tell whether its work was reviewed`);
   }
-  const { draftIdentity } = await import("./spec-work/index");
+  const { draftIdentity, mainOf } = await import("./spec-work/index"), main = mainOf(root);
   for (const draft of names) {
     const mine = named.filter((c) => c.draft === draft), who = mine.length ? draftIdentity(root, draft) : null;
     if (who && !("why" in who) && mine.some((c) => c.work === who.work)) continue;
-    const need = await draftNeed(root, draft);
+    const need = await draftNeed(root, draft, main);
     if (typeof need === "object") whys.push(need.why); else if (need) drafts.push(draft);
   }
   return { drafts, whys };

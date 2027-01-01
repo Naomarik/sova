@@ -8,6 +8,7 @@ export { ensureWork, keptDraft, officialStanding, standing, worksOf } from "./wo
 export { catchUp } from "./desk";
 export { draftLanded, landedAs } from "./fold";
 export { forget } from "./forget";
+export { hasLanded, mainOf } from "./landed";
 export { completeMark, linkReplies, type MarkMissing, markOf, openMarks, prepareMark, recordLanded, undoMark } from "./marks";
 export { wantedLists } from "./open-lists";
 export { afterRemoval, beforeRemoval, saveSnapshot, type Touched } from "./snapshots";

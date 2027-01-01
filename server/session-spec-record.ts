@@ -89,7 +89,7 @@ export function placed(f: FindingStanding, side: ChatSide, landed: boolean): Pla
   const dropped = f.dropped || f.state === 'dropped' ? last(f.rounds, r => r.dropped)?.dropped?.why ?? '' : undefined;
   return {
     entry: { key, ...(q ? { q: q.id } : {}), ...(id ? { id } : {}), ...(f.line ? { line: f.line } : {}), ...(row ? { row } : {}), state: stateNow(f, landed), round: f.round,
-      ...(wasPut(f) ? { put: true as const } : {}), ...(worker ? { worker } : {}) },
+      ...(wasPut(f) ? { put: true as const } : {}), ...(f.kind === 'stale' ? { stale: true as const } : {}), ...(worker ? { worker } : {}) },
     text: { key, ...(q ? questionOf(q) : {}), ...(f.kind === 'choice' ? { choice: true as const } : {}), agreed: f.agreed, built: f.built, why: f.why, ...(f.cost ? { cost: f.cost } : {}),
       ...(dropped === undefined ? {} : { dropped }), ...(jump ? { jump } : {}), rounds: f.rounds.map(r => roundText(r, q)) },
   };

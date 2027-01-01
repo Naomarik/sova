@@ -283,6 +283,7 @@ export interface SpecDifferenceEntry {
   round: number; // from 1
   put?: true; // it was put to the user and its question wasn't dropped
   older?: true; // a question from before differences had an identity: never counted as open
+  stale?: true; // found as wording that is out of date, not as something built otherwise than agreed
   worker?: string; // who has the change, or fixed it
 }
 /** The differences of a work, on its cards or on none. */

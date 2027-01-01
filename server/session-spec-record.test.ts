@@ -6,7 +6,7 @@ import type { AlignDocument, AlignQuestion } from '../pi-config/extensions/mode/
 import type { Finding, FindingStanding, GroupStanding, LineBy, ResultStanding, ReviewStanding, RoundStanding, Standing, SubjectStanding } from '../shared/spec-ledger';
 import { SPEC_LEAST_FAR, type SpecDifferenceState } from '../shared/session-spec';
 import type { AlignCard } from './session-spec-differences';
-import { asksUser, type ChatSide, countResults, differenceNeed, differing, factsOf, landedPin, metWhole, namedIn, openOf, optionalSteps, progressOf, resultsOf, signOffs, wasPut } from './session-spec-record';
+import { asksUser, type ChatSide, countResults, differenceNeed, differing, factsOf, landedPin, metWhole, namedIn, openOf, optionalSteps, placed, progressOf, resultsOf, signOffs, wasPut } from './session-spec-record';
 
 const T = (m: number) => new Date(Date.UTC(2027, 0, 1, 9, m)).toISOString();
 const P = '§shop/prices', Q = '§shop/tax', AREA = '§shop/shop';
@@ -114,6 +114,7 @@ test('one item for a promise\u2019s differences, both reasons said, and where it
   const words = { ...STATES.found!, id: 'find_w', kind: 'stale' as const }, need = (...f: FindingStanding[]) => differenceNeed(f, side());
   assert.equal(need(), undefined);
   assert.deepEqual(need(STATES.found!), { kind: 'disagreement', jump: { rowId: 'finish Ann' } });
+  assert.deepEqual([placed(words, side(), false).entry.stale, 'stale' in placed(STATES.found!, side(), false).entry], [true, false], 'the list tells which is only about words');
   assert.deepEqual(need(STATES.found!, words), { kind: 'stale', both: true, jump: { rowId: 'finish Ann' } });
   assert.deepEqual(need({ ...words, by: CHAT }), { kind: 'stale', jump: { rowId: 'call c1' } }, 'the review where this chat made it');
   assert.deepEqual(need({ ...words, by: BEN }), { kind: 'stale', name: 'Ben' }, 'no place in this chat: who said it');

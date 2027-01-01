@@ -206,7 +206,7 @@ test("with alignments off: put to the user, answered, released, each once; an ac
   assert.match(said, /decision 'prices-\d+' --id '§shop\/total' --from-align '\{"spec":"§shop\/total".*"statement":"Keep what was built\.","ask":"Is what was built here fine\?"/);
   assert.doesNotMatch(said, /enough|Numbers|Words only/, "neither the user's words nor the reviewer's are in what gets published");
   assert.equal(said.match(/dec_[0-9a-f-]{36}/g)!.length, 1);
-  assert.match(said, /accepted\. Record it on the promise, as it is here, then call write_open for prices-\d+, both before it lands:\nnode /);
+  assert.match(said, /accepted\. First record it on the promise, as it is here, then call write_open for prices-\d+\. Do both before the branch is next marked done\.\nnode /);
   assert.equal(said.match(/write_open/g)!.length, 1, "the one to be changed has no decision to record");
   await refused(w.chat.call({ op: "sent", differences: [a!], to: "ag_1" }), /nothing to change/);
   w.s.record("total", { decisions: [{ id: /dec_[0-9a-f-]{36}/.exec(said)![0] }] });
@@ -274,7 +274,7 @@ test("with alignments off and the landed work's draft cleaned away: asked, answe
   Object.assign(t, { now: t.was, rec, recWas: rec });
   f.writes(); f.json();
   await refused(other.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "No" }] }), /is no difference of/);
-  assert.match(await say(), new RegExp(`then call write_open for ${f.draft}, both before it lands:\nnode .* decision '${f.draft}' .*"ask":"Is one total enough\\?"`), "with no draft named, the one that is there, and the question as it was asked before the clean-up");
+  assert.match(await say(), new RegExp(`then call write_open for ${f.draft}\\. Do both before the branch is next marked done\\.\nnode .* decision '${f.draft}' .*"ask":"Is one total enough\\?"`), "with no draft named, the one that is there, and the question as it was asked before the clean-up");
   assert.match(await w.ann.call({ op: "result", results: [{ id: TOTAL, result: "met", fixes: b! }] }), /Saved/);
   assert.equal(await kept(b!), "changed");
 });

@@ -19,7 +19,7 @@ const root = scratchRoot('spec-differences-');
 after(() => rmSync(root, { recursive: true, force: true }));
 const T = (m: number) => new Date(Date.UTC(2026, 11, 1, 9, m)).toISOString();
 const key = (...parts: string[]) => parts.join('/');
-const doneMarks = (branch: HEntry[]) => marksOf(branch).newest;
+const doneMarks = (branch: HEntry[]) => (root: string, name: string | undefined) => marksOf(branch).newest(root, name)?.wire;
 
 let n = 0;
 type Extra = Record<string, unknown>;
@@ -88,6 +88,9 @@ test('the done mark: newest per branch, taken back by undone, none for a refused
   assert.ok(of([done({}, [])], '/anywhere'), 'a result that names no worktree goes by the branch');
   assert.ok(of([done({}, [tree('/p/a'), tree('/q/a')])], '/q/a'));
   assert.equal(of([done(), done({ action: 'undone' }, [])]), undefined, 'taken back once the worktree is no longer tracked');
+  // One that names its own folder is that one's alone, also where two worktrees have the branch's name.
+  const two = [tree('/p/a'), tree('/q/a')], own = [done({ path: '/p/a' }, two)];
+  assert.deepEqual([!!of(own), of(own, '/q/a'), marksOf(own).newest('/p/a', 'feat/x')!.recorded, marksOf([done({ path: '/p/a', covers: [] }, two)]).newest('/p/a', 'feat/x')!.recorded], [true, undefined, false, true]);
   for (const line of ['checked; 3 differences not settled', 'phones not looked at']) assert.equal(of([done({ unchecked: line })])!.note, line, 'the words are the chat’s own: no count is read from them');
 });
 

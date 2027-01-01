@@ -1438,7 +1438,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
 // ---- the chat's done mark (§chat.worktrees/tool, `done` / `undone`) ------------------------------------------------
 
 /** The mark route's answer (pi-config/extensions/worktrees/mark.ts MarkAnswer), with its HTTP status. */
-export type MarkResult = { status: 200; body: { ok: true; state: "ready" | "done" | "blocked" | "cleared"; text: string } } | { status: 400 | 403 | 404 | 409 | 500; body: { ok: false; error: string } };
+export type MarkResult = { status: 200; body: { ok: true; state: "ready" | "done" | "blocked" | "cleared"; text: string; covers?: string[] } } | { status: 400 | 403 | 404 | 409 | 500; body: { ok: false; error: string } };
 
 const refuse = (status: 400 | 403 | 404 | 409 | 500, error: string): MarkResult => ({ status, body: { ok: false, error } });
 
@@ -1582,7 +1582,7 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
   // Kept and answered: only now does anyone hear of it, and nothing waits for them.
   emitBranchMarked({ id: s.id, path: s.path, project: projectOfCheckout(tree.path), branch: req.branch, commit: head });
   askAbout({ session: s.id, path: tree.path, madeAt: tree.base }, head);
-  return { status: 200, body: { ok: true, ...answer } };
+  return { status: 200, body: { ok: true, ...answer, ...(mark.covers ? { covers: mark.covers.map((c) => c.draft) } : {}) } };
 }
 
 /** An "already merged" answer stands this long at most with its refs unmoved: all a failed read's "not merged" can last. */

@@ -40,7 +40,7 @@ function chat(names: string[], o: ConstructorParameters<typeof Shop>[1] = {}) {
     /** A fact as the op of its kind saves it. */
     add: (fact: LedgerFact, who: LineBy = by) => store.locked([s.work], () => store.append(s.work, fact, who, { draft: s.draft, made: '2027-01-01T08:00:00.000Z' })),
     step: (find: string, step: AnswerItem['step'], more: Partial<AnswerItem> = {}, round = 1) => it.add({ kind: 'answer', items: [{ find, round, step, source: { from: 'reply', session: id }, ...more }] }),
-    marks: (m: number, line?: string, action = 'done') => entries.push({ id: `mark${m}`, type: 'message', timestamp: new Date(T0 + m * 60000).toISOString(), message: { role: 'toolResult', toolCallId: `m${m}`, toolName: 'worktree', isError: false, content: [], details: { mark: { action, branch: 'feat/x', commit: SHA, ...(line ? { unchecked: line } : {}) }, trees: [{ path: s.root, branch: 'feat/x' }] } } }),
+    marks: (m: number, line?: string, action = 'done', more: object = {}) => entries.push({ id: `mark${m}`, type: 'message', timestamp: new Date(T0 + m * 60000).toISOString(), message: { role: 'toolResult', toolCallId: `m${m}`, toolName: 'worktree', isError: false, content: [], details: { mark: { action, branch: 'feat/x', commit: SHA, ...(line ? { unchecked: line } : {}), ...more }, trees: [{ path: s.root, branch: 'feat/x' }] } } }),
     lands: (pins: Record<string, string>, open: Record<string, string[]> = {}) => it.add({ kind: 'landed', root: s.root, run: 'mr_1', target: 'main', commit: SHA, landedAt: '2027-01-01T12:00:00Z', approvedAt: '2027-01-01T11:00:00Z', pins, open }, { role: 'server' }),
     deps: () => ({ ...liveSessionSpec, listSessions: async () => [], projects: () => [{ id: 'shop', root: s.root, name: 'Shop' }], titles: async () => new Map<string, string>(), endReview: () => it.on.endReview, merged: async () => undefined }) as typeof liveSessionSpec,
     write() {
@@ -638,10 +638,17 @@ test('a mark on the record counts in a chat that went back to before it, and in 
   await undoMark(got.id, 'taken-back');
   assert.deepEqual(await says(), [undefined, undefined, []]);
   // This chat marked it, took it back and went back to before that: its messages have the mark and not the taking back.
-  it.marks(1);
-  const own = it.entries.at(-1)!, at = (ms: number) => Object.assign(own, { timestamp: new Date(ms).toISOString() });
-  at(Date.now() - 60_000);
+  it.marks(1, undefined, 'done', { path: it.s.root, covers: [it.s.draft] });
   assert.deepEqual([(await says())[0], (await it.work()).steps?.differences], [undefined, false], 'taken back stays taken back');
-  at(Math.max(Date.now(), T0) + 60_000);
-  assert.equal((await says())[0], 'aaaaaaa', 'one it gave later stands');
+  it.marks(2, undefined, 'done', { path: it.s.root });
+  assert.equal((await says())[0], 'aaaaaaa', 'one that asked for no review is the chat\u2019s own word');
+});
+test('a mark of another project\u2019s branch of the same name, or one that covers other work, ticks nothing here', async () => {
+  const it = await begun(), says = async () => { const v = await it.view(), w = v.groups[0]!.works![0]!; return [v.groups[0]!.mark?.commit, w.earlierMark, w.review?.state]; };
+  const was = await says();
+  assert.equal(was[0], undefined);
+  it.marks(1, undefined, 'done', { path: '/p/harbor', covers: [it.s.draft] });
+  assert.deepEqual(await says(), was, 'its own folder is named');
+  it.marks(2, undefined, 'done', { path: it.s.root, covers: [] });
+  assert.deepEqual(await says(), was, 'given here while this draft was not there: its record has no mark');
 });

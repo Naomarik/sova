@@ -27,7 +27,7 @@ import { createLandingReader } from './spec-landing';
 import { cleanAll, cleanWork, readDrafted, readKeptList, readWorkPart, rowFacts, worksAt } from './session-spec-blocks';
 import { branchFacts } from './session-spec-branch';
 import { ReviewedCode } from './session-spec-code';
-import { type AlignCard, alignCards, differenceCards, doneMarks } from './session-spec-differences';
+import { type AlignCard, alignCards, differenceCards, doneMarks, type SaidMark } from './session-spec-differences';
 import { needsOf, nameWorkers, oneNamed, openPromiseQuestions, questionNeeds, shownActors, teamQuestions, workerNames, workNeeds, type DecisionReview, type WorkAsks, type WorkerRecord } from './session-spec-needs';
 import { object, passageReader, promiseId } from './session-spec-reads';
 import { asksUser, type ChatSide, countResults, differenceNeed, type Differing, differing, factsOf, metWhole, namedIn, openOf, optionalSteps, type Owed, placed, progressOf, resultsOf, signOffs, subjectKey } from './session-spec-record';
@@ -679,16 +679,16 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const placeOf = (f: Fact): SpecJump | undefined => f.rowId ? { rowId: f.rowId, callId: f.event.callId } : finishOf(f.actor, iso(f.event.at));
   const marks = doneMarks(own.branch);
   const branchOf = (group: Group) => branchFacts(group.root, group.recorded).branch;
-  /** A work's record says that it was marked done, whoever did it and wherever this chat went back to. The chat's own word stands
-   * for work with no record, and where it is the same mark or a later one, such as one End review off kept in no record. */
-  const newestMark = (own: SpecMark | undefined, works: readonly Pick<WorkFacts, 'record'>[]): SpecMark | undefined => {
-    const sts = works.flatMap(w => w.record?.st ?? []), newest = <T extends { at: string }>(all: T[]) => all.sort((a, b) => (a.at < b.at ? -1 : 1)).at(-1);
-    const kept = newest(sts.flatMap(st => st.mark ?? [])), taken = newest(sts.flatMap(st => st.markTaken ?? []));
-    // A chat that went back to before it took its mark back has it in its messages still.
-    const mine = taken && (own?.at ?? '') <= taken.at ? undefined : own;
-    return !kept || (mine && (mine.commit === kept.commit.slice(0, 7) || (mine.at ?? '') >= kept.at)) ? mine : { commit: kept.commit.slice(0, 7), at: kept.at };
+  /** A mark that asked whether the work was reviewed is on the work's own record, whoever gave it and wherever this chat went back
+   * to, and nothing else says it. The chat's word stands for a mark that asked nothing, or from before there were records. */
+  const markFor = (said: SaidMark | undefined, record: WorkRecord | undefined): SpecMark | undefined => {
+    const kept = record?.st?.mark, { wire } = said ?? {};
+    if (wire && !said!.recorded) return wire;
+    return kept && (wire?.commit === kept.commit.slice(0, 7) ? wire : { commit: kept.commit.slice(0, 7), at: kept.at });
   };
-  const markOf = (group: Group) => newestMark(group.worked ? marks.newest(group.root, branchOf(group)) : undefined, group.works);
+  const saidOf = (group: Group) => group.worked ? marks.newest(group.root, branchOf(group)) : undefined;
+  /** The branch's own, for its block: the newest of its works'. */
+  const markOf = (group: Group) => { const said = saidOf(group); return group.works.flatMap(w => markFor(said, w.record) ?? []).sort((a, b) => ((a.at ?? '') < (b.at ?? '') ? -1 : 1)).at(-1); };
   const madeOf = (group: Group, draft: string) => {
     const work = group.works.find(w => w.draft === draft);
     return work ? work.made : group.readable ? draftMade(draftPath(group.root, draft)) : undefined;
@@ -785,7 +785,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const foundBy = (work: Pick<WorkFacts, 'record'>, side: ChatSide, landed: boolean, lists: ReadonlyMap<string, readonly string[]>): Differing | undefined =>
     work.record?.st || side.cards.length ? differing(work.record?.st, side, { landed, lists: work.record?.st ? lists : new Map() }) : undefined;
   for (const group of groups.values()) for (const work of group.works) {
-    const mark = markOf(group), marked = !!mark && !work.wire.lost && !earlierMark(mark, work.made, work.record), at = work.wire.key, st = work.record?.st, side = sideOf(group, cardsAt.get(at) ?? [], work);
+    const mark = markFor(saidOf(group), work.record), marked = !!mark && !work.wire.lost && !earlierMark(mark, work.made, work.record), at = work.wire.key, st = work.record?.st, side = sideOf(group, cardsAt.get(at) ?? [], work);
     const { landed, unread } = work.wire.lost ? { landed: undefined, unread: false } : await landingOf(group, work.draft, work.record, work.made, undefined, marked ? mark : undefined);
     // One found since a mark that no longer stands waits for the next.
     const owed: Owed = f => !!work.needed && !landed && !(marked && (!st?.mark?.ended || f.rounds[0]!.began.seq < st.mark.seq));
@@ -802,7 +802,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const wholeOf = (list: readonly FindingStanding[], side: ChatSide, landed: boolean) => list.map(f => { const { entry, text } = placed(f, side, landed); return { ...entry, ...text }; });
   const earlierOn = async (group: Group, draft: string, { wire, copy, from, before, record }: NonNullable<WorkFacts['earlier']>[number]): Promise<SpecEarlier> => {
     // Of its mark only where it is: what the chat's line on it said can be untrue by now.
-    const { note: _, ...mark } = newestMark(group.worked ? marks.during(group.root, branchOf(group), from, before) : undefined, [{ record }]) ?? {} as SpecMark;
+    const { note: _, ...mark } = markFor(group.worked ? marks.during(group.root, branchOf(group), from, before) : undefined, record) ?? {} as SpecMark;
     const { landed, unread } = await landingOf(group, draft, record, from, before, undefined), side = sideOf(group, cardsAt.get(wire.key) ?? []), st = record?.st;
     const found = foundBy({ record }, side, !!landed, new Map()), steps = optionalSteps(found, { over: !!mark.commit || !!landed, approvedAt: landed ? landed.approvedAt ?? landed.at : null, known: !unread });
     const review = st?.plan ? progressOf(st, key, { needed: false, gone: true, summary: false }) : undefined;

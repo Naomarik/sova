@@ -458,7 +458,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 						const req: MarkRequest = { action: params.action, path: f.path, branch: f.branch, commit: f.head, ...(unchecked ? { unchecked } : {}), call: id };
 						const answer = await markOf(req);
 						if (!answer.ok) throw new Error(answer.error);
-						return done(answer.text, { mark: { action: req.action, branch: f.branch, commit: f.head, state: answer.state, ...(unchecked ? { unchecked } : {}) }, trees: set?.trees ?? [] });
+						return done(answer.text, { mark: { action: req.action, path: f.path, branch: f.branch, commit: f.head, state: answer.state, ...(unchecked ? { unchecked } : {}), ...(answer.covers ? { covers: answer.covers } : {}) }, trees: set?.trees ?? [] });
 					}
 					case "land": {
 						const newest = newestUserMessage(ctx.sessionManager.getBranch());

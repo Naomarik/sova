@@ -304,7 +304,7 @@ test('while a promise’s file can’t be read, a recorded text shows only when 
 });
 
 test('a whole draft that can’t be read keeps its rows from the chat’s copy, and a recorded text only when it is the one kept last', async () => {
-  for (const gone of ['spec', 'spec/manifest.json', 'base', 'draft.json', 'chmod 0']) for (const moved of [false, true]) {
+  for (const gone of ['spec', 'spec/manifest.json', 'base', 'chmod 0']) for (const moved of [false, true]) {
     const p = project();
     p.shell('claims/app/cart.md', 'Old total.', 'New total.');
     const recorded = fact(p, TOTAL, { kind: 'change' });

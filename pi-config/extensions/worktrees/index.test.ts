@@ -982,8 +982,8 @@ test("done marks the branch at its head through Sova's server and prints its ans
 	const r = repo();
 	try {
 		const sent: unknown[] = [];
-		const answers: { ok: true; state: "ready" | "cleared"; text: string }[] = [
-			{ ok: true, state: "ready", text: "feat/m is Ready to land at abc1234." },
+		const answers: { ok: true; state: "ready" | "cleared"; text: string; covers?: string[] }[] = [
+			{ ok: true, state: "ready", text: "feat/m is Ready to land at abc1234.", covers: ["prices"] },
 			{ ok: true, state: "cleared", text: "Took back the done mark on feat/m." },
 		];
 		const f = fakePi();
@@ -998,7 +998,7 @@ test("done marks the branch at its head through Sova's server and prints its ans
 		const head = sh(tree, "rev-parse", "HEAD");
 		const out = await f.call(c, { action: "done", path: "feat/m", unchecked: "  the browser\n view " });
 		assert.equal(out.content[0].text, "feat/m is Ready to land at abc1234.");
-		assert.deepEqual(out.details.mark, { action: "done", branch: "feat/m", commit: head, state: "ready", unchecked: "the browser view" });
+		assert.deepEqual(out.details.mark, { action: "done", path: tree, branch: "feat/m", commit: head, state: "ready", unchecked: "the browser view", covers: ["prices"] });
 		// The default is the worktree this session's folder is in; undone needs no clean tree and sends no line.
 		writeFileSync(join(tree, "scratch.txt"), "x\n");
 		const back = await f.call(f.ctx(tree), { action: "undone", unchecked: "ignored" });

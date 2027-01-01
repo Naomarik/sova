@@ -31,8 +31,11 @@ export function alignCards(branch: readonly HEntry[]): AlignCard[] {
 export const differenceCards = (branch: readonly HEntry[]): Set<string> => new Set(alignCards(branch).flatMap(({ doc }) => doc.differences ? [doc.id] : []));
 
 // ---------------------------------------------------------------- the done mark
-/** The chat's done marks for the branch at a root. Two projects can have branches of one name, so a mark whose result names
- * the worktree is that worktree's alone. */
+/** What the chat's own messages say of a mark. `recorded`: the record of each work it covers says it too, and alone counts. */
+export interface SaidMark { wire?: SpecMark; recorded: boolean }
+/** The chat's done marks for the branch at a root, as its messages have them. Two projects can have branches of one name, so a
+ * mark that names its worktree is that worktree's alone; an older one names it only where one worktree has the branch. One given
+ * while reviews were asked for (`covers`) is in the record of each work it covers, which alone says so. */
 export function doneMarks(branch: readonly HEntry[]) {
   const marks = branch.flatMap(h => {
     if (h.kind !== 'tool-result' || h.tool !== 'worktree' || h.isError) return [];
@@ -40,7 +43,7 @@ export function doneMarks(branch: readonly HEntry[]) {
     if ((mark.action !== 'done' && mark.action !== 'undone') || typeof mark.branch !== 'string' || typeof mark.commit !== 'string') return [];
     const paths = (Array.isArray(trees) ? trees : []).map(object).flatMap(t => t.branch === mark.branch && typeof t.path === 'string' ? [canonical(t.path)] : []);
     const line = typeof mark.unchecked === 'string' ? mark.unchecked.trim() : '';
-    return [{ at: Date.parse(h.at ?? ''), name: mark.branch, path: paths.length === 1 ? paths[0] : undefined, wire: mark.action === 'done' ? {
+    return [{ at: Date.parse(h.at ?? ''), name: mark.branch, path: typeof mark.path === 'string' ? canonical(mark.path) : paths.length === 1 ? paths[0] : undefined, recorded: Array.isArray(mark.covers), wire: mark.action === 'done' ? {
       commit: mark.commit.slice(0, 7), ...(h.at ? { at: h.at } : {}), ...(line ? { note: line } : {}), ...(h.id ? { jump: { rowId: h.id } } : {}),
     } : undefined }];
   });
@@ -49,13 +52,13 @@ export function doneMarks(branch: readonly HEntry[]) {
     return marks.filter(m => m.path ? (isWithin(here, m.path) || isWithin(m.path, here)) && (name === undefined || m.name === name) : m.name === name);
   };
   return {
-    /** The newest, when it wasn't taken back. */
-    newest: (root: string, name: string | undefined): SpecMark | undefined => at(root, name).at(-1)?.wire,
-    /** The newest from while an earlier draft of the root had its place, when it wasn't taken back in that time; `from` and
+    /** The newest: with no `wire` once it was taken back. */
+    newest: (root: string, name: string | undefined): SaidMark | undefined => at(root, name).at(-1),
+    /** The newest from while an earlier draft of the root had its place; `from` and
      * `before` in epoch ms. The branch checked out here since can have another name: the worktree the mark names tells too. */
-    during: (root: string, name: string | undefined, from: number | undefined, before: number): SpecMark | undefined => {
+    during: (root: string, name: string | undefined, from: number | undefined, before: number): SaidMark | undefined => {
       const here = canonical(root), own = new Set(at(root, name));
-      return marks.filter(m => (own.has(m) || (m.path && isWithin(here, m.path))) && ofDraft(m.at, from) && m.at < before).at(-1)?.wire;
+      return marks.filter(m => (own.has(m) || (m.path && isWithin(here, m.path))) && ofDraft(m.at, from) && m.at < before).at(-1);
     },
   };
 }

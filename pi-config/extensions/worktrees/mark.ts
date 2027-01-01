@@ -47,7 +47,8 @@ export interface MarkRequest {
 export type MarkState = "ready" | "done" | "blocked" | "cleared";
 export const MARK_STATES: readonly MarkState[] = ["ready", "done", "blocked", "cleared"];
 
-export type MarkAnswer = { ok: true; state: MarkState; text: string } | { ok: false; error: string };
+/** `covers`: the drafts the mark covers, by name, where it was asked whether their work was reviewed; absent where it wasn't. */
+export type MarkAnswer = { ok: true; state: MarkState; text: string; covers?: string[] } | { ok: false; error: string };
 
 /** A "not checked" line as kept: one line, trimmed, at most UNCHECKED_MAX characters; empty → undefined. */
 export function cleanUnchecked(v: unknown): string | undefined {
@@ -121,7 +122,7 @@ export async function postMark(req: MarkRequest, env: NodeJS.ProcessEnv = proces
 	} catch {
 		// not JSON: judged by its status below
 	}
-	if (isRec(body) && body.ok === true && typeof body.state === "string" && (MARK_STATES as readonly string[]).includes(body.state) && typeof body.text === "string") return { ok: true, state: body.state as MarkState, text: body.text };
+	if (isRec(body) && body.ok === true && typeof body.state === "string" && (MARK_STATES as readonly string[]).includes(body.state) && typeof body.text === "string") return { ok: true, state: body.state as MarkState, text: body.text, ...(Array.isArray(body.covers) ? { covers: body.covers.filter((x) => typeof x === "string") } : {}) };
 	if (isRec(body) && typeof body.error === "string" && body.error.trim()) return { ok: false, error: body.error };
 	return { ok: false, error: `Sova's server refused the mark (HTTP ${res.status}). Nothing was marked.` };
 }

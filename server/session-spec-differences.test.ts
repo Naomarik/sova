@@ -90,7 +90,7 @@ test('the done mark: newest per branch, taken back by undone, none for a refused
   assert.equal(of([done(), done({ action: 'undone' }, [])]), undefined, 'taken back once the worktree is no longer tracked');
   // One that names its own folder is that one's alone, also where two worktrees have the branch's name.
   const two = [tree('/p/a'), tree('/q/a')], own = [done({ path: '/p/a' }, two)];
-  assert.deepEqual([!!of(own), of(own, '/q/a'), marksOf(own).newest('/p/a', 'feat/x')!.recorded, marksOf([done({ path: '/p/a', covers: [] }, two)]).newest('/p/a', 'feat/x')!.recorded], [true, undefined, false, true]);
+  assert.deepEqual([!!of(own), of(own, '/q/a'), marksOf(own).newest('/p/a', 'feat/x')!.covers, marksOf([done({ path: '/p/a', covers: ['views'] }, two)]).newest('/p/a', 'feat/x')!.covers], [true, undefined, undefined, ['views']]);
   for (const line of ['checked; 3 differences not settled', 'phones not looked at']) assert.equal(of([done({ unchecked: line })])!.note, line, 'the words are the chat’s own: no count is read from them');
 });
 

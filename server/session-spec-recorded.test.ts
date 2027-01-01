@@ -646,6 +646,19 @@ test('a mark on the record counts in a chat that went back to before it, and in 
   it.marks(2, undefined, 'done', { path: it.s.root });
   assert.equal((await says())[0], 'aaaaaaa', 'one that asked for no review is the chat\u2019s own word');
 });
+test('a marked work whose record is gone or can\u2019t be read keeps its Marked done by the chat\u2019s saved answer, where that names this draft', async () => {
+  const it = await begun(), file = join(scratchAgentDir, 'sova', 'spec-work', `${it.s.work}.jsonl`);
+  await it.ann.all();
+  const got = await prepareMark({ root: it.s.root, branch: 'feat/x', commit: SHA, by: it.s.chat(it.id), drafts: [it.s.draft] });
+  assert.ok('id' in got);
+  await completeMark(got.id);
+  it.marks(1, undefined, 'done', { path: it.s.root, covers: [it.s.draft] });
+  const says = async () => { const g = (await it.view()).groups[0]!; return [g.mark?.commit, g.works![0]!.earlierMark]; }, whole = readFileSync(file, 'utf8');
+  assert.deepEqual(await says(), ['aaaaaaa', undefined]);
+  for (const lose of [() => writeFileSync(file, `${whole}rubbish\n`), () => rmSync(file)]) { lose(); assert.deepEqual(await says(), ['aaaaaaa', undefined]); }
+  it.marks(2, undefined, 'done', { path: it.s.root, covers: ['another'] });
+  assert.deepEqual((await says())[0], undefined, 'one that covers other work says nothing of this');
+});
 test('marked done before marks asked for a review: its older reviews go on saying how each promise stands, also once its work has a record, until words or the mark change', async () => {
   const it = chat(['total', 'tax']), code = new ReviewedCode();
   for (const [i, id] of [TOTAL, TAX].entries()) {

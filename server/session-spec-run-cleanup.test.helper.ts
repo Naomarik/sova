@@ -115,7 +115,7 @@ export async function olderChat(t: Target, restart: () => Promise<void>) {
   assert.equal(copies.length, 1, "what such a chat saved of its draft");
   work.remove();
   rmSync(work.recordFile);
-  const lines = work.chat.text().trimEnd().split("\n").map((l) => JSON.stringify(JSON.parse(l, (key, v) => (key === "finding" && /^find_/.test(v) ? undefined : key === "differences" && v?.draft ? { draft: v.draft } : v))));
+  const lines = work.chat.text().trimEnd().split("\n").map((l) => JSON.stringify(JSON.parse(l, (key, v) => (key === "finding" && /^find_/.test(v) ? undefined : key === "differences" && v?.draft ? { draft: v.draft } : key === "mark" && v?.covers ? { ...v, path: undefined, covers: undefined } : v))));
   for (const data of copies) lines.push(JSON.stringify({ type: "custom", customType: SPEC_KEPT.type, data, id: `kept${lines.length}`, parentId: JSON.parse(lines.at(-1)!).id, timestamp: new Date().toISOString() }));
   writeFileSync(work.chat.path, `${lines.join("\n")}\n`);
   await restart();

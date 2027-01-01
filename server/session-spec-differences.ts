@@ -31,11 +31,11 @@ export function alignCards(branch: readonly HEntry[]): AlignCard[] {
 export const differenceCards = (branch: readonly HEntry[]): Set<string> => new Set(alignCards(branch).flatMap(({ doc }) => doc.differences ? [doc.id] : []));
 
 // ---------------------------------------------------------------- the done mark
-/** What the chat's own messages say of a mark. `recorded`: the record of each work it covers says it too, and alone counts. */
-export interface SaidMark { wire?: SpecMark; recorded: boolean }
+/** What the chat's own messages say of a mark. `covers`: the drafts it names, whose works' records say it too and are asked first. */
+export interface SaidMark { wire?: SpecMark; covers?: string[] }
 /** The chat's done marks for the branch at a root, as its messages have them. Two projects can have branches of one name, so a
  * mark that names its worktree is that worktree's alone; an older one names it only where one worktree has the branch. One given
- * while reviews were asked for (`covers`) is in the record of each work it covers, which alone says so. */
+ * while reviews were asked for names the drafts it `covers`, and is in the record of each one's work. */
 export function doneMarks(branch: readonly HEntry[]) {
   const marks = branch.flatMap(h => {
     if (h.kind !== 'tool-result' || h.tool !== 'worktree' || h.isError) return [];
@@ -43,7 +43,7 @@ export function doneMarks(branch: readonly HEntry[]) {
     if ((mark.action !== 'done' && mark.action !== 'undone') || typeof mark.branch !== 'string' || typeof mark.commit !== 'string') return [];
     const paths = (Array.isArray(trees) ? trees : []).map(object).flatMap(t => t.branch === mark.branch && typeof t.path === 'string' ? [canonical(t.path)] : []);
     const line = typeof mark.unchecked === 'string' ? mark.unchecked.trim() : '';
-    return [{ at: Date.parse(h.at ?? ''), name: mark.branch, path: typeof mark.path === 'string' ? canonical(mark.path) : paths.length === 1 ? paths[0] : undefined, recorded: Array.isArray(mark.covers), wire: mark.action === 'done' ? {
+    return [{ at: Date.parse(h.at ?? ''), name: mark.branch, path: typeof mark.path === 'string' ? canonical(mark.path) : paths.length === 1 ? paths[0] : undefined, ...(Array.isArray(mark.covers) ? { covers: mark.covers.filter(c => typeof c === 'string') } : {}), wire: mark.action === 'done' ? {
       commit: mark.commit.slice(0, 7), ...(h.at ? { at: h.at } : {}), ...(line ? { note: line } : {}), ...(h.id ? { jump: { rowId: h.id } } : {}),
     } : undefined }];
   });

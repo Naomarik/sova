@@ -493,8 +493,10 @@ so a reopened session rebuilds the head it started with and replays its notes
 (`restoreHead` in `state.ts`). A compaction loses the cached prefix anyway: the
 next run rebuilds the head from the modes active then, and notes the compaction
 kept in its recent tail are dropped from requests (`context`) once it has. A
-major-mode switch, a Delegate routing change, and align in delegate (whose
-bridge paragraph follows the active align) still change the section. Spec-writer
+major-mode switch, a Delegate routing change, align in delegate (whose
+bridge paragraph follows the active align), and a change of End review where
+spec is in the head (its paragraph there is the one for the setting as it is)
+still change the section; End review's change is told in a note as well. Spec-writer
 routing changes the section when spec is in its head; when spec was introduced
 by a note, a new hidden routing note supersedes the earlier writer instead,
 without resending the whole guide. This refresh also runs at a worker-wake turn

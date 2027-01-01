@@ -98,7 +98,8 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    - **End review off** (`end-review.json`, `mode/end-review.ts`, on by default): no review is required, the prompt
      paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and the hand-over say not to run the check or show a card, and the chat
      compares the promises itself through `spec_review`. The list, first wording, hand-out and reports still run. A
-     running chat is told of a change once, at its next turn (`buildEndReviewNote`).
+     running chat is told of a change once, at its next turn (`buildEndReviewNote`). Where the spec block
+     is in its prompt from the start, the paragraph there changes too, so that chat's conversation is sent uncached once.
 4. **Census while working.** After each tool call (bash included), `CensusHook` compares `git status`.
    - Tools that cannot write are skipped by name (`CENSUS_SKIP_TOOLS`). A skipped call doesn't move the
      baseline.

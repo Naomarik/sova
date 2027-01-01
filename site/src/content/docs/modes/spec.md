@@ -456,7 +456,9 @@ and `reports/` byte for byte; only deleting the draft or its worktree removes th
 
 With **End review** off (Settings, not Experimental), no review is required and there is no differences
 card: the chat is not told to run the check, and compares affected promises with the code itself through the
-normal `spec_review` path. A running chat is told of a change of this setting on its next turn. The agreed
+normal `spec_review` path. A running chat is told of a change of this setting on its next turn;
+one that had spec on from its start also gets its instructions rewritten, so its whole conversation is sent again
+once. The agreed
 list, first wording, worker hand-out of the list and promises, division and worker reports still run; the
 agreed-list paragraph keeps its agreed-list steps, including the read instruction beginning "Before code for
 a behavior change, or before checking or finishing work that has an agreed list, read ..." and "A small

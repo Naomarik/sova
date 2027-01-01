@@ -8,6 +8,7 @@ import type { CodingRow } from "./coding-worktrees";
 import { LANDED_KEYS, ordinal, queueRow, type QueueRow, type QueueRowInput } from "./merge-queue";
 import { chatRowsOf } from "./branch-status";
 import { needsYouRows } from "./needs-you";
+import { sessionWorking } from "./workers";
 
 // ---- groups ---------------------------------------------------------------------------------------
 
@@ -57,16 +58,34 @@ export interface SessionFacts {
   lastActive: number;
   /** Its branches' stages, in its own order; empty when it has none. */
   stages: readonly BranchStage[];
+  /** The session is archived: it lists only while it needs you or works. */
+  archived?: boolean;
+}
+
+/**
+ * Whether a coding session is archived and whether it works now, from its row in the page's session list (`s`) and the
+ * project's own reading of it (`row`). The list wins where it holds the session: Archive and Unarchive show there at
+ * once, while the project's reading is a poll old. An archived session's workers count as its work.
+ */
+export function sessionMarks(
+  row: Pick<CodingRow, "running" | "workers" | "archived">,
+  s: Pick<SessionSummary, "archived" | "busy" | "workers" | "live"> | undefined,
+): { archived: boolean; working: boolean } {
+  const archived = s ? !!s.archived : !!row.archived;
+  if (!archived) return { archived, working: row.running || !!s?.busy };
+  return { archived, working: s ? s.busy || sessionWorking(s) > 0 : row.running || row.workers > 0 };
 }
 
 /**
  * The one group a session lists in, first rule that holds: Needs you; Working; Ready to land (a branch is ready,
  * in line, checking or stuck in the queue, or marked done and held); Landed (it has branches and none is still live: each landed, removed,
- * missing or already in its target); Old (no activity for OLD_DAYS or more); else Idle.
+ * missing or already in its target); Old (no activity for OLD_DAYS or more); else Idle. An archived session that neither
+ * needs you nor works lists in none (null), whatever its branches say.
  */
-export function sessionGroup(f: SessionFacts, now: number): SessionGroupKey {
+export function sessionGroup(f: SessionFacts, now: number): SessionGroupKey | null {
   if (f.needsYou) return "needs-you";
   if (f.working) return "working";
+  if (f.archived) return null;
   if (f.stages.some((s) => ON_ITS_WAY.includes(s))) return "ready";
   if (isFinished(f.stages)) return "landed";
   if (isQuiet(f.lastActive, now)) return "old";
@@ -87,7 +106,7 @@ export interface Grouped<T> {
 }
 
 /**
- * The groups in GROUP_ORDER, empty ones left out. Within a group, newest activity first; Ready to land by its best
+ * The groups in GROUP_ORDER, empty ones and the items that list in no group left out. Within a group, newest activity first; Ready to land by its best
  * stage first (ready, checking, in line, stuck, held), then its place in line, then newest activity.
  */
 export function groupSessions<T>(items: readonly T[], facts: (t: T) => SessionFacts & { position?: number }, now: number): Grouped<T>[] {
@@ -95,6 +114,7 @@ export function groupSessions<T>(items: readonly T[], facts: (t: T) => SessionFa
   for (const t of items) {
     const f = facts(t);
     const k = sessionGroup(f, now);
+    if (!k) continue;
     let list = by.get(k);
     if (!list) by.set(k, (list = []));
     list.push({ t, f });
@@ -281,9 +301,10 @@ export function needsYouIds(digest: Pick<AttentionDigest, "items" | "newestListe
   return new Set(needsYouRows(digest, sessions).map((r) => r.session.id));
 }
 
-/** With no digest read: the session waits on your answer (open alignment questions, a dialog, a failed turn). */
-export const waitsOnYou = (s: Pick<SessionSummary, "align" | "pendingDialogs" | "turnError" | "busy">): boolean =>
-  !s.busy && (!!s.align?.openQuestions || !!s.pendingDialogs || !!s.turnError);
+/** With no digest read: the session waits on your answer (open alignment questions, a dialog, a failed turn). Never an
+    archived one: which of its waits still count is the digest's to say. */
+export const waitsOnYou = (s: Pick<SessionSummary, "align" | "pendingDialogs" | "turnError" | "busy" | "archived">): boolean =>
+  !s.archived && !s.busy && (!!s.align?.openQuestions || !!s.pendingDialogs || !!s.turnError);
 
 /** Shown branches: up to 3, or all once opened ("+N more" / "Show fewer"). */
 export const BRANCHES_SHOWN = 3;

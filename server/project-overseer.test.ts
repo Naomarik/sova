@@ -426,6 +426,21 @@ describe("its gathering sessions, as the person sees them", async () => {
     assert.equal(m.soonAt, new Date(now + 60_000).toISOString(), "a look a minute after the first, not pushed back by the second");
   });
 
+  test("the project's two reads of its coding sessions mark an archived one, and only that one", async () => {
+    const { setArchived } = await import("./archived-sessions");
+    const now = Date.now();
+    await seedBuild(org.id, project.id, { sessionId: "S-ARCHIVED-1", kind: "operator-coding", createdAt: now });
+    await seedBuild(org.id, project.id, { sessionId: "S-OPEN-1", kind: "operator-coding", createdAt: now });
+    const marks = async () => {
+      const reads = [(await po.projectOverseerInfo(project.id)).coding, (await po.projectWorktrees(project.id)).sessions];
+      return reads.map((rows) => ["S-ARCHIVED-1", "S-OPEN-1"].map((id) => rows.find((r) => r.sessionId === id)!).map((r) => ("archived" in r ? r.archived : "absent")));
+    };
+    setArchived("S-ARCHIVED-1", true);
+    assert.deepEqual(await marks(), [[true, "absent"], [true, "absent"]]);
+    setArchived("S-ARCHIVED-1", false);
+    assert.deepEqual(await marks(), [["absent", "absent"], ["absent", "absent"]]);
+  });
+
   test("its gathering session's model handing the baton to the operator is a reason to look soon; the operator's own sessions and moves are not", async () => {
     const p = store.projectOverseerPaths(project.id);
     const before = store.readMemo(p).pending.length;

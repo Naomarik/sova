@@ -20,6 +20,7 @@ import {
   needsYouIds,
   OLD_DAYS,
   sessionBranches,
+  sessionMarks,
   rowLand,
   waitsOnYou,
   type BranchState,
@@ -136,7 +137,7 @@ export function SessionsTab(props: {
         branches,
         facts: {
           needsYou: needs().has(row.sessionId),
-          working: row.running || !!s?.busy,
+          ...sessionMarks(row, s),
           lastActive,
           stages: branches.map((b) => b.stage),
           ...(positions.length ? { position: Math.min(...positions) } : {}),
@@ -145,6 +146,8 @@ export function SessionsTab(props: {
     }),
   );
   const groups = createMemo(() => groupSessions(views(), (v) => v.facts, now()));
+  /** The sessions the tab lists: an archived one only while it needs you or works, so everything below reads these. */
+  const shown = createMemo(() => groups().flatMap((g) => g.items));
 
   /** Which group each row is in: what a screen reader hears after its title. */
   const groupOfId = createMemo(() => new Map(groups().flatMap((g) => g.items.map((v) => [v.row.sessionId, g.key] as const))));
@@ -154,7 +157,7 @@ export function SessionsTab(props: {
 
   // Tokens a minute (§app.insights/session-token-rate), the board's rule: a figure only while the session wrote in the
   // last 5 minutes. The app's one agents poll asks for each session's tokens while a row here works or did lately.
-  const anyRecent = createMemo(() => views().some((v) => v.facts.working || now() - v.facts.lastActive < RATE_WINDOW_MS));
+  const anyRecent = createMemo(() => shown().some((v) => v.facts.working || now() - v.facts.lastActive < RATE_WINDOW_MS));
   createEffect(() => {
     if (anyRecent()) onCleanup(wantAgentsTokens());
   });
@@ -163,7 +166,10 @@ export function SessionsTab(props: {
   // Spend (the usage ledger): each listed row's total, its own and its workers', read once a minute.
   const [spends, setSpends] = createSignal<ReadonlyMap<string, number>>(new Map());
   /** The listed rows' session ids, as one string: the poll restarts only when the SET changes. */
-  const spendKey = createMemo(() => [...listed().keys()].filter((sid) => rows().some((r) => r.sessionId === sid)).join(","));
+  const spendKey = createMemo(() => {
+    const ids = new Set(shown().map((v) => v.row.sessionId));
+    return [...listed().keys()].filter((sid) => ids.has(sid)).join(",");
+  });
   const readSpends = async (key: string) => {
     if (!key || document.hidden) return;
     try {
@@ -544,7 +550,7 @@ export function SessionsTab(props: {
       <Show when={unknown() && !po().info.error()}>
         <Placeholder lines={3} label="Coding sessions" />
       </Show>
-      <Show when={!rows().length && !unknown()}>
+      <Show when={!shown().length && !unknown()}>
         <p class="orgs-empty">No coding sessions yet. Yours and the overseer's are listed here.</p>
       </Show>
       <ForKey each={groups()} by={(g) => g.key}>

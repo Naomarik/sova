@@ -39,6 +39,7 @@ import { adoptWorktree, askGapAgain, buildSessionPath, buildSetupEnded, buildSid
 import { acquireChatHandle, BusyError, chatHandle, closeChat, isSessionBusy, onAgentSettled, onAgentStarted, declOfTool, registerSpecialHost, serverToolCall, serveTools, type SessionMarks, specialComposersChanged } from "./chat-handle";
 import type { ChatStreamTrip } from "../shared/chat-runtime";
 import type { HEntry, ToolSpec } from "../shared/harness";
+import { isArchived } from "./archived-sessions";
 import { shuttingDown } from "./wrapup-recovery";
 import { listModels } from "./models";
 import { workingSubagents } from "./live";
@@ -366,6 +367,7 @@ async function codingRow(r: BuildRow, titles: Record<string, string>): Promise<C
     ...(r.removed ? { removedAt: r.removed } : {}),
     running: path ? isSessionBusy(path) : false,
     workers: path ? workingSubagents(path) : 0,
+    ...(isArchived(r.sessionId) ? { archived: true as const } : {}),
     createdAt: r.createdAt,
   };
 }

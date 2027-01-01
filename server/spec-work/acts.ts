@@ -32,7 +32,9 @@ export async function result(caller: LedgerCaller, call: Of<"result">): Promise<
     const said = (l: LineOf<"result">) => [`Saved: ${l.items.map(saying).join(", ")}.`, ...l.items.flatMap((i, n) => (i.said === "stopped" ? [`Your question about ${i.promise ?? i.line} is ${l.seq}.${n}. It stays open until the user answers it or you withdraw it.`] : []))].join("\n");
     // The very same said before: nothing is saved twice. A fix is another one where the difference was given out anew since.
     const mine = d.f.resultLines.filter((l) => l.by.session === caller.session && l.root === d.place.root), had = lastOf(mine, (l) => JSON.stringify(l.items) === JSON.stringify(items));
-    if (had && !items.some((i) => i.fixes && (roundOf(d.known(i.fixes.find)!.x).sent?.seq ?? 0) > had.seq)) {
+    // Each record counts its own lines: an earlier work's has the line that told it of this very result.
+    const anew = ({ find }: FindingRound) => { const k = d.known(find)!, at = k.work === d.place.work ? had!.seq : [...k.from.from.values()].find((l) => l.work === d.place.work && l.line === had!.seq)?.seq; return at !== undefined && (roundOf(k.x).sent?.seq ?? 0) > at; };
+    if (had && !items.some((i) => i.fixes && anew(i.fixes))) {
       const names = new Set(items.map((i) => i.promise ?? i.line)), now = d.f.results.filter((r) => r.by.session === caller.session && r.root === d.place.root && names.has(r.promise ?? r.line) && r.seq > had.seq);
       const over = had.items.flatMap((i, n) => (i.said === "stopped" ? d.f.asked.get(`${had.seq}.${n}`) ?? [] : [])).filter((q) => q.ended);
       if (!now.length && !over.length) return said(had);

@@ -326,6 +326,25 @@ test("accepted in a follow-up: settled while its draft has the decision, open ag
   assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined], "for good");
 });
 
+test("an earlier work's fix recorded in a follow-up and sent again is saved once; given out anew, the same call is a new fix, whichever record is the longer", async () => {
+  for (const longer of ["the first work's", "the follow-up's"]) {
+    const { w, a, later, draft } = await followed(), fix: ReviewCall = { op: "result", draft, results: [{ id: TOTAL, result: "met", fixes: a }] };
+    if (longer === "the follow-up's") for (let i = 0; i < 30; i++) await later.chat.call({ op: "intent", draft, id: TOTAL, reason: `why ${i}` });
+    assert.equal(w.lines().length > later.lines().length, longer === "the first work's");
+    const give = () => later.chat.call({ op: "sent", draft, differences: [a], to: "ben" }), on = () => [later.lines().filter((l) => l.kind === "result").length, w.lines().filter((l) => l.kind === "from").length];
+    await give();
+    const said = await later.ben.call(fix);
+    for (let i = 0; i < 2; i++) assert.equal(await later.ben.call(fix), said);
+    assert.deepEqual([on(), await w.state(a)], [[1, 1], "changed"], `${longer} is the longer`);
+    await give();
+    assert.equal(await w.state(a), "changing");
+    await later.ben.call(fix);
+    assert.deepEqual([on(), await w.state(a)], [[2, 2], "changed"], `${longer} is the longer, given out anew`);
+    await later.ben.call(fix);
+    assert.deepEqual(on(), [2, 2]);
+  }
+});
+
 test("reviewed in a follow-up: the same rule; after it was thrown away the first work goes on from where it was", async () => {
   const settles = async ({ later, a }: Awaited<ReturnType<typeof followed>>) => { const v = await later.ann.begin(TOTAL); await later.ann.report(v, { settled: [a] }); };
   const one = await followed();

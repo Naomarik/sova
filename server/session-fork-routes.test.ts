@@ -102,10 +102,9 @@ test("fork route: a happy fork is a web-owned session with a parent reference", 
   assert.equal(readFileSync(path, "utf8"), before, "the source bytes never change");
 });
 
-test("fork route: a fork of a scratch session is scratch, in its source's folder; neither goes into a group", async () => {
+test("fork route: a fork of a scratch session is scratch, in its source's folder; both can go into a group", async () => {
   const path = source(conversation("src-scratch", later));
   const { isScratch, markScratch } = await import("./scratch-sessions");
-  const { SCRATCH_NO_GROUP } = await import("../shared/scratch-sessions");
   markScratch("src-scratch");
   // This fixture's file name doesn't carry its header's id; the routes that key on a path read the name's.
   markScratch(basename(path, ".jsonl"));
@@ -119,8 +118,8 @@ test("fork route: a fork of a scratch session is scratch, in its source's folder
   const g = (await (await request("POST", "/api/session-groups", { name: "G" })).json()) as { id: string };
   for (const p of [path, summary.path]) {
     const r = await request("POST", "/api/session-groups/assign", { path: p, groupId: g.id });
-    assert.equal(r.status, 409);
-    assert.deepEqual(await r.json(), { error: SCRATCH_NO_GROUP });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true });
   }
   // An ordinary fork stays ordinary.
   const plain = JSON.parse(await (await post({ path: source(conversation("src-plain", later)), entryId: "a1" })).text()) as Record<string, any>;

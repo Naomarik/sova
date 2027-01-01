@@ -10,8 +10,6 @@ export const SCRATCH_WORKING = "The agent is working. Stop it first.";
 export const SCRATCH_IN_TERMINAL = "It is open in a terminal. Close it there first.";
 /** Archive of a scratch session, by anyone: the Archive route, the Overseer's sova_archive, every other archiver (409). */
 export const SCRATCH_NO_ARCHIVE = "That is a scratch session: only you delete scratch sessions, and they are never archived.";
-/** A scratch session put in a group (409): Move to Group is disabled for it. */
-export const SCRATCH_NO_GROUP = "Scratch sessions stay in Scratch.";
 /** A scratch session moved to another computer (409). */
 export const SCRATCH_NO_MOVE = "A scratch session stays on this computer.";
 /** POST /api/sessions with scratch and a target (400). */

@@ -2442,7 +2442,7 @@ summary.sidebar-region-head .icon-twist { transition: transform var(--dur-fast) 
    targets the size of a session row (one column the sessions pane's width,
    then 2 and 3 columns, then shorter rows, then a scroll: dropListLayout, whose
    sizes DropOverlay writes inline), and a bar with a wider Cancel and, 12px
-   away at the far end, Archive. Centred on a wide window, a bottom sheet when
+   away at the far end, Archive (a scratch row: Delete). Centred on a wide window, a bottom sheet when
    folded. The page stays visible under the --scrim, as behind a dialog: the
    panel is small, and the dimmed list says where the row came from. No blur
    (never-rules). The target under the pointer takes the accent tint, an accent
@@ -2545,8 +2545,6 @@ summary.sidebar-region-head .icon-twist { transition: transform var(--dur-fast) 
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--space-3);           /* the destructive target never touches Cancel */
 }
-/* A scratch row's bar holds only Cancel (its Delete is in the list): Cancel takes the whole bar. */
-.drop-overlay-bar > :only-child { grid-column: 1 / -1; }
 
 /* A target: a session row's shape — an icon, the name on the first line, what it holds on the
    second, each one line. The full name is its title. Under the pointer only colour and outline
@@ -2605,13 +2603,16 @@ summary.sidebar-region-head .icon-twist { transition: transform var(--dur-fast) 
 .drop-tile[aria-disabled="true"] { border-color: var(--color-border); background: var(--color-sunken); color: var(--color-ink-muted); }
 .drop-tile[aria-disabled="true"] .drop-tile-icon { color: var(--color-ink-muted); }
 /* The bar's targets: 48px, over the 44px floor, with room for a label and one line.
-   Archive's reason is there from the start and is read whole: it wraps, and the bar is as
-   tall as it needs. */
+   Archive's reason and Delete's line are there from the start and are read whole: they wrap,
+   and the bar is as tall as it needs. */
 .drop-tile-archive,
+.drop-tile-delete,
 .drop-tile-cancel { min-height: 48px; justify-content: center; padding-block: var(--space-1); cursor: default; }
 .drop-tile-archive .drop-tile-words,
+.drop-tile-delete .drop-tile-words,
 .drop-tile-cancel .drop-tile-words { flex: 0 1 auto; }
-.drop-tile-archive .drop-tile-line { white-space: normal; overflow: visible; }
+.drop-tile-archive .drop-tile-line,
+.drop-tile-delete .drop-tile-line { white-space: normal; overflow: visible; }
 /* Cancel: the way out, and the bigger of the two. */
 .drop-tile-cancel .drop-tile-icon { color: var(--color-ink-2); }
 .drop-tile-cancel.drop-tile-over {
@@ -2620,13 +2621,12 @@ summary.sidebar-region-head .icon-twist { transition: transform var(--dur-fast) 
   outline-color: var(--color-ink-2);
 }
 /* Archive, and a scratch row's Delete: outlined in the error colour, as a destructive button is —
-   never filled. Each is also set apart by its icon and its word (Archive by place too), so hue is
-   never the only sign. Delete's reason, while it can't run, wraps and is read whole. */
+   never filled. Each is also set apart by its place, its icon and its word, so hue is never the
+   only sign. */
 .drop-tile-archive,
 .drop-tile-delete { border-color: var(--status-error); }
 .drop-tile-archive .drop-tile-icon,
 .drop-tile-delete .drop-tile-icon { color: var(--status-error); }
-.drop-tile-delete .drop-tile-line { white-space: normal; overflow: visible; }
 .drop-tile-archive.drop-tile-over,
 .drop-tile-delete.drop-tile-over {
   background: var(--status-error-bg);

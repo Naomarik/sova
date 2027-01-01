@@ -1,11 +1,10 @@
 import type { SessionSummary } from "../../shared/protocol";
 import { isQuietChat } from "../../shared/quiet-chats";
-import { SCRATCH_NO_GROUP } from "../../shared/scratch-sessions";
 
 /**
  * Whether a session is a scratch session (`SessionSummary.scratch`): a throwaway chat in an empty folder of Sova's own,
- * deleted by hand and never archived. It lives only in the Scratch place under Folders (never Folders, a project, a
- * group or the Archive); Recent, Needs you and search still show it. A server that predates `scratch` sends none.
+ * deleted by hand and never archived. Its place is Scratch, under Folders (never Folders, a project or the Archive);
+ * Recent, Needs you, search and its group still show it. A server that predates `scratch` sends none.
  */
 export const isScratch = (s: Partial<Pick<SessionSummary, "scratch">>): boolean => s.scratch === true;
 
@@ -68,26 +67,27 @@ export const isOrdinarySession = (s: Pick<SessionSummary, "workerSession" | "ove
   isMainThread(s) && !isOrgSession(s) && (!isProjectOwned(s) || isArchivedStandaloneBuild(s));
 
 /**
- * Whether a session can be in a group (§app.session-list/groups): every main thread no organization owns, a registered
- * project's own sessions included (its overseer's conversations, the builds it or the operator started). It decides only
+ * Whether a session can be in a group (§app.session-list/groups): every main thread no organization owns, a scratch
+ * session and a registered project's own sessions included (its overseer's conversations, the builds it or the operator started). It decides only
  * the groups — their sections, counts, the drag lock, Move into group, the group workspace — never `isOrdinarySession`,
- * so a project's sessions stay out of Folders, Needs you, Recent and the Archive and show in their project's block too.
+ * so a project's sessions stay out of Folders, Needs you, Recent and the Archive and show in their project's block too, and
+ * a scratch session stays under Scratch too.
  */
-export const canJoinGroup = (s: Pick<SessionSummary, "workerSession" | "overseer" | "org"> & Partial<Pick<SessionSummary, "scratch">>): boolean =>
-  isMainThread(s) && !isOrgSession(s) && !isScratch(s);
+export const canJoinGroup = (s: Pick<SessionSummary, "workerSession" | "overseer" | "org">): boolean =>
+  isMainThread(s) && !isOrgSession(s);
 
 /** A group's members, in the list's order: the rows assigned to it that can be in a group. The sidebar's group and the
     group workspace both read this, so they list the same sessions (an org session assigned before that rule is kept but
     not drawn). */
-export const groupMembersOf = <T extends Pick<SessionSummary, "workerSession" | "overseer" | "org" | "groupId"> & Partial<Pick<SessionSummary, "scratch">>>(sessions: readonly T[], id: string): T[] =>
+export const groupMembersOf = <T extends Pick<SessionSummary, "workerSession" | "overseer" | "org" | "groupId">>(sessions: readonly T[], id: string): T[] =>
   sessions.filter((s) => s.groupId === id && canJoinGroup(s));
 
 export const ORG_GROUP_REASON = "Organization sessions stay with their project.";
 
 /** Why a row can't join a group, in the words the controls say (the server's 400 or 409 says the same); null when it can.
-    Taking one out of a group always works. A scratch session stays in Scratch. */
-export const groupRefusal = (s: Pick<SessionSummary, "org"> & Partial<Pick<SessionSummary, "scratch">>): string | null =>
-  isOrgSession(s) ? ORG_GROUP_REASON : isScratch(s) ? SCRATCH_NO_GROUP : null;
+    Taking one out of a group always works. */
+export const groupRefusal = (s: Pick<SessionSummary, "org">): string | null =>
+  isOrgSession(s) ? ORG_GROUP_REASON : null;
 
 /**
  * A session a project of this computer lists (§app.projects/folder-sessions): in a registered, not archived project's

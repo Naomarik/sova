@@ -28,29 +28,36 @@ mode on afterwards. The mode menu never offers to save a scratch session's setup
 ## Where it is listed
 
 The sidebar has a **Scratch** region of its own, directly under Folders, with the most recently
-active session first. It collapses like Folders and hides when it holds nothing. A scratch session
-is listed only there, never in Folders, under a project or in the Archive; Needs you, Recent and
-search still show it. Its row and its open session's head carry a plain **Scratch** chip.
+active session first. It collapses like Folders and hides when it holds nothing. That is a scratch
+session's one place in the list: it is never in Folders, under a project or in the Archive. Needs
+you, Recent and search still show it. Its row and its open session's head carry a plain **Scratch**
+chip.
+
+A scratch session can join a group like any other session: drag its row onto the group, or use Move
+to Group… in its menu. The group lists it with its chip, beside your other sessions, and it stays
+under Scratch too.
 
 Sova never offers a scratch folder back to you: not as a recent folder, and not as a project.
 
 ## Deleting
 
 A scratch session is never archived. Where Archive would be (the Session tab, the row's menu, the
-Agents board's ⋯ menu, dragging the row) it offers **Delete**, and nothing, including the Overseer,
-can archive one. It can't be moved to a group or transported to another computer either.
+Agents board's ⋯ menu, dragging the row, its pane's menu in a group's workspace) it offers
+**Delete**, and nothing, including the Overseer, can archive one. It can't be transported to another
+computer either.
 
 **Delete** removes the session at once, with no confirm and no undo: its conversation, its home with
 its helpers' conversations and records, its shell commands' saved output, Claude Code's own copies
-of its conversations, and its folder once no other chat runs there. "Deleted “{title}”." shows only
-once the server says it's done; otherwise Sova says why it couldn't. While the agent or one of its
-helpers is working, Delete waits: "The agent is working. Stop it first." A session open in a
-terminal is refused until you close it there.
+of its conversations, and its folder once no other chat runs there. If it was in a group, it leaves
+the group, which stays. "Deleted “{title}”." shows only once the server says it's done; otherwise
+Sova says why it couldn't. While the agent or one of its helpers is working, Delete waits: "The
+agent is working. Stop it first." A session open in a terminal is refused until you close it there.
 
-**Delete All…** on the Scratch head deletes every scratch session on this computer, after a
-confirm that says how many will go and how many are still working and will stay. It then says what
-went and what stayed, and why. While an extension's filter on the session list hides something, or
-might, it isn't offered, since it would act on sessions you can't see.
+**Delete All…** on the Scratch head deletes every scratch session on this computer, the ones in
+groups too, after a confirm that says how many will go, how many of those are in groups, and how
+many are still working and will stay. It then says what went and what stayed, and why. While an
+extension's filter on the session list hides something, or might, it isn't offered, since it would
+act on sessions you can't see.
 
 Nothing deletes a scratch session on its own: no age, idle time or restart. Clean Up's sweeps by age
 and of empty sessions, which you start yourself, may include one, and take its folder with it.

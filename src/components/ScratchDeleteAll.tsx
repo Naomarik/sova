@@ -49,8 +49,9 @@ function ScratchDeleteAllDialog(props: { rows: readonly SessionSummary[]; onClos
   const [pending, setPending] = createSignal(false);
   // Counted once, as it opens: a poll under the dialog doesn't change what it asked.
   const count = props.rows.length;
-  const working = props.rows.filter((s) => scratchDeleteBlock({ ...s, busy: localRunning()[s.path] ?? s.busy }) !== null).length;
-  const copy = deleteAllConfirm(count, working);
+  const going = props.rows.filter((s) => scratchDeleteBlock({ ...s, busy: localRunning()[s.path] ?? s.busy }) === null);
+  const working = count - going.length;
+  const copy = deleteAllConfirm(count, working, going.filter((s) => s.groupId).length);
   let cancelButton!: HTMLButtonElement;
   onMount(() => cancelButton.focus());
   const cancel = () => !pending() && props.onClose();
@@ -81,6 +82,7 @@ function ScratchDeleteAllDialog(props: { rows: readonly SessionSummary[]; onClos
         </div>
         <div class="modal-body" id="scratch-delete-all-body">
           <p class="message-text">{copy.body}</p>
+          <Show when={copy.groups}>{(g) => <p class="message-text">{g()}</p>}</Show>
           <Show when={copy.stays}>{(s) => <p class="text-caption text-muted">{s()}</p>}</Show>
         </div>
         <div class="modal-foot">

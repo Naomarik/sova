@@ -2612,7 +2612,11 @@ export async function deleteScratchSession(path: string): Promise<ScratchDeleteO
     return { ok: true, id };
   } catch (err) {
     console.error(`[sessions] scratch session ${id} was not deleted: ${err instanceof Error ? err.message : String(err)}`);
-    return existsSync(path) ? { ok: false, status: 500, error: "Couldn't delete it. Try again." } : { ok: true, id };
+    if (existsSync(path)) return { ok: false, status: 500, error: "Couldn't delete it. Try again." };
+    // Its file is gone, so it is deleted whatever failed after: its group lets go of it here too (neither call throws).
+    dropGroupAssignments([id]);
+    flushSavedRemovals();
+    return { ok: true, id };
   }
 }
 

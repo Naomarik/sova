@@ -332,7 +332,7 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
   const besideFor = (path: string): Beside => {
     const cur = sessionOf(props.host.current());
     const picked = sessionOf(path);
-    return besideOf(cur ? { path: cur.path, groupId: cur.groupId } : null, { path, groupId: picked?.groupId, scratch: picked?.scratch }, {
+    return besideOf(cur ? { path: cur.path, groupId: cur.groupId } : null, { path, groupId: picked?.groupId }, {
       name: (id) => groupNameOf(sessionGroups(), id),
       href: (id, p) => groupHref(id, p),
     });

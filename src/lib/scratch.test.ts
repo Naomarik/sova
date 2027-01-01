@@ -18,19 +18,22 @@ test("one Delete says the title once it went, and the server's reason when it di
   assert.equal(deleteFailedText("Try regex", SCRATCH_WORKING), "Couldn't delete “Try regex”. The agent is working. Stop it first.");
 });
 
-test("Delete All's confirm: the count, no undo, and how many stay working", () => {
-  assert.deepEqual(deleteAllConfirm(4, 0), {
+test("Delete All's confirm: the count, no undo, how many are in groups, and how many stay working", () => {
+  assert.deepEqual(deleteAllConfirm(4, 0, 0), {
     title: "Delete 4 scratch sessions?",
     button: "Delete 4 Scratch Sessions",
     body: "Their conversations and their folders go for good. There is no undo.",
+    groups: null,
     stays: null,
   });
-  const one = deleteAllConfirm(1, 0);
-  assert.deepEqual([one.title, one.button, one.body], ["Delete 1 scratch session?", "Delete Scratch Session", "Its conversation and its folder go for good. There is no undo."]);
-  assert.equal(deleteAllConfirm(4, 1).stays, "1 still working stays.");
-  assert.equal(deleteAllConfirm(4, 2).stays, "2 still working stay.");
-  assert.equal(deleteAllConfirm(2, 2).stays, "All of them are working, so nothing would be deleted now.");
-  assert.equal(deleteAllConfirm(1, 1).stays, "It is working, so nothing would be deleted now.");
+  const one = deleteAllConfirm(1, 0, 1);
+  assert.deepEqual([one.title, one.button, one.body, one.groups], ["Delete 1 scratch session?", "Delete Scratch Session", "Its conversation and its folder go for good. There is no undo.", "It is in a group."]);
+  assert.equal(deleteAllConfirm(4, 0, 1).groups, "1 of them is in a group and goes too.");
+  assert.equal(deleteAllConfirm(4, 1, 2).groups, "2 of them are in groups and go too.");
+  assert.equal(deleteAllConfirm(4, 1, 0).stays, "1 still working stays.");
+  assert.equal(deleteAllConfirm(4, 2, 0).stays, "2 still working stay.");
+  assert.equal(deleteAllConfirm(2, 2, 0).stays, "All of them are working, so nothing would be deleted now.");
+  assert.equal(deleteAllConfirm(1, 1, 0).stays, "It is working, so nothing would be deleted now.");
 });
 
 test("Delete All's result: what went, then each one left and why", () => {

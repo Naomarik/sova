@@ -19,7 +19,7 @@ mkdirSync(sessionsDir, { recursive: true });
 mkdirSync(liveDir, { recursive: true });
 
 const { archiveSession, deleteAllScratch, deleteScratchSession, getSessionSummary, recentCwds, setWorkerStopper } = await import("./sessions-index");
-const { isScratch, isScratchFolder, makeScratchFolder, markScratch, removeScratchFolder, scratchIds, scratchRoot } = await import("./scratch-sessions");
+const { forgetScratch, isScratch, isScratchFolder, makeScratchFolder, markScratch, removeScratchFolder, scratchIds, scratchRoot } = await import("./scratch-sessions");
 const { chatSharedFolder } = await import("../pi-config/extensions/sandbox/shared-folder.ts");
 const { isArchived } = await import("./archived-sessions");
 const { addWebSession } = await import("./web-sessions");
@@ -85,6 +85,74 @@ test("a scratch session written 10 s ago is deleted at once: its file, mark, fol
   assert.equal(existsSync(own.replace(/\.jsonl$/, "")), false, "the CLI's folder beside the record goes too");
   assert.equal(existsSync(login), false, "an added login's copy goes too");
   assert.equal(existsSync(other), true, "another chat's record stays");
+});
+
+test("a grouped scratch session's Delete takes it out of its group, which stays; a refused one leaves it there", async () => {
+  const { assignSession, createGroup, readAssignments, readGroup } = await import("./session-groups");
+  const made = createGroup("Mixed");
+  assert.ok(made.ok);
+  const g = made.group.id;
+  const s = chat();
+  const plain = chat({ scratch: false });
+  for (const id of [s.id, plain.id]) assert.deepEqual(assignSession(id, g), { ok: true });
+  const members = () => readGroup(g)?.members?.map((m) => m.id);
+
+  live("own.json", process.pid, s.path, 1);
+  assert.equal((await deleteScratchSession(s.path)).ok, false);
+  assert.deepEqual(members(), [s.id, plain.id], "refused: still a member");
+
+  rmSync(join(liveDir, "own.json"));
+  assert.deepEqual(await deleteScratchSession(s.path), { ok: true, id: s.id });
+  assert.deepEqual(members(), [plain.id]);
+  assert.equal(readAssignments()[s.id], undefined);
+
+  const last = chat();
+  assert.deepEqual(assignSession(plain.id, null), { ok: true });
+  assert.deepEqual(assignSession(last.id, g), { ok: true });
+  assert.equal((await deleteScratchSession(last.path)).ok, true);
+  assert.deepEqual(readGroup(g)?.members ?? [], [], "its last member gone, the group stands empty");
+  assert.ok(readGroup(g));
+});
+
+test("a delete that fails partway leaves the group exactly when the file is gone, by Delete and by Delete All", async () => {
+  const { assignSession, createGroup, readAssignments, readGroup } = await import("./session-groups");
+  const { getDraft, setDraft } = await import("./drafts");
+  const { stateRoot } = await import("./state-root");
+  const made = createGroup("Partway");
+  assert.ok(made.ok);
+  const g = made.group.id;
+  const [one, all, kept] = [chat(), chat(), chat()];
+  for (const s of [one, all, kept]) assert.deepEqual(assignSession(s.id, g), { ok: true });
+  const members = () => readGroup(g)?.members?.map((m) => m.id);
+  for (const s of [one, all]) setDraft(s.id, "unsent");
+  // A folder where the drafts file's temp copy goes: dropping a draft, a step after the unlink, throws for any user.
+  const blocker = join(stateRoot(), `drafts.json.${process.pid}.tmp`);
+  mkdirSync(blocker);
+  // The file can't be unlinked: a folder takes its place once the delete has begun (root can't unlink one either).
+  setWorkerStopper(async (sid) => {
+    if (sid !== kept.id) return;
+    rmSync(kept.path, { force: true });
+    mkdirSync(kept.path);
+  });
+  try {
+    assert.deepEqual(await deleteScratchSession(one.path), { ok: true, id: one.id });
+    assert.equal(existsSync(one.path), false);
+    assert.ok(getDraft(one.id), "the later step did fail");
+    assert.deepEqual(members(), [all.id, kept.id]);
+    assert.equal(readAssignments()[one.id], undefined);
+
+    const r = await deleteAllScratch();
+    assert.ok(r.deletedIds.includes(all.id), JSON.stringify(r));
+    assert.ok(getDraft(all.id), "the later step did fail");
+    assert.ok(r.refused.some((x) => x.id === kept.id), JSON.stringify(r));
+    assert.deepEqual(members(), [kept.id], "not deleted: still a member");
+    assert.equal(readAssignments()[kept.id], g);
+  } finally {
+    setWorkerStopper(null);
+    rmSync(blocker, { recursive: true, force: true });
+    rmSync(kept.path, { recursive: true, force: true });
+    forgetScratch(kept.id);
+  }
 });
 
 test("while its agent works (this server's runtime with a helper working) Delete is refused with the reason; nothing goes", async () => {

@@ -16,7 +16,6 @@ import {
   DROP_LIST_FIT,
   dropListLayout,
   dropTiles,
-  dropTitleVerb,
   GHOST_LIFT_PX,
   ghostPlacement,
   ghostTarget,
@@ -349,25 +348,29 @@ test("ghostPlacement: above a finger, trailing a mouse, always inside the window
   assert.deepEqual(ghostPlacement({ x: 1300, y: 850 }, size, wide, false), { x: 984, y: 730 }, "flipped left and up at the edges");
 });
 
-test("a scratch row: one target, Delete, in place of the groups and New group; anything else cancels", () => {
-  const scratch = info({ scratch: true, id: "s1", archive: { kind: "none" }, groupRefusal: groupRefusal({ org: undefined, scratch: true }) });
+test("a scratch row: every group target any row gets, and Delete in the bar where Archive is", () => {
+  const scratch = info({ scratch: true, id: "s1", groupId: "g1", archive: { kind: "none" } });
   const t = dropTiles(scratch, GROUPS, COUNTS);
+  const plain = dropTiles(info({ groupId: "g1" }), GROUPS, COUNTS);
+  assert.deepEqual([t.groupNote, t.newDisabled, t.remove, t.groups], [plain.groupNote, plain.newDisabled, plain.remove, plain.groups]);
+  for (const tile of [NEW_TILE, REMOVE_TILE, "g1", "g2", CANCEL_TILE, null]) {
+    assert.deepEqual(dropAction(tile, t), dropAction(tile, plain), String(tile));
+    assert.deepEqual(ghostTarget(tile, t, scratch), ghostTarget(tile, plain, scratch), String(tile));
+  }
   assert.equal(t.archiveShown, false);
+  assert.deepEqual(dropAction(ARCHIVE_TILE, t), { kind: "none" });
   assert.deepEqual(t.delete, { disabled: null });
   assert.deepEqual(dropAction(DELETE_TILE, t), { kind: "delete" });
   assert.deepEqual(ghostTarget(DELETE_TILE, t, scratch), { text: "Delete", refused: false });
-  // Every other tile, even one still on screen from a group list, does nothing: the drop cancels.
-  for (const tile of [ARCHIVE_TILE, NEW_TILE, REMOVE_TILE, "g1", "g2", CANCEL_TILE, null]) {
-    assert.deepEqual(dropAction(tile, t), { kind: "none" }, String(tile));
-    assert.equal(ghostTarget(tile, t, scratch).refused, false, String(tile));
-  }
-  assert.deepEqual(ghostTarget("g1", t, scratch), { text: "Let go to cancel", refused: false });
-  assert.equal(dropHint(true), "Drop it on Delete. Let go anywhere else to cancel.");
-  assert.equal(openAnnouncement("Try it", true), "Moving “Try it”. Drop it on Delete or Cancel.");
-  assert.equal(dropTitleVerb(true), "Delete");
+  assert.equal(dropHint(true), "Drop it on a group or on Delete. Let go anywhere else to cancel.");
+  assert.equal(openAnnouncement("Try it", true), "Moving “Try it”. Drop it on a group, Delete, New group, or Cancel.");
   assert.equal(DELETE_TILE_LINE, "It goes at once. There is no undo.");
-  // The row menu still reads Scratch's words from the tiles.
-  assert.equal(t.groupNote, "Scratch sessions stay in Scratch.");
+});
+
+test("a peer's scratch row: the peer's note, like any of its sessions", () => {
+  const t = dropTiles(info({ scratch: true, id: "s1", archive: { kind: "none" }, peer: "desk" }), GROUPS, COUNTS);
+  assert.equal(t.groupNote, "Groups hold this host's sessions only. That one lives on desk.");
+  assert.equal(dropAction("g1", t).kind, "refused");
 });
 
 test("a scratch row that is working: Delete refused with the Delete button's reason", () => {
@@ -382,7 +385,6 @@ test("a scratch row that is working: Delete refused with the Delete button's rea
 test("any other row: no Delete target, and its words are unchanged", () => {
   const t = dropTiles(info(), GROUPS, COUNTS);
   assert.equal(t.delete, null);
-  assert.equal(dropTitleVerb(), "Move");
   assert.equal(t.archiveShown, true);
   assert.deepEqual(dropAction(DELETE_TILE, t), { kind: "none" });
   assert.equal(dropHint(), "Drop it on a group or on Archive. Let go anywhere else to cancel.");

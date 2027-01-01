@@ -1584,7 +1584,7 @@ export function Sidebar(props: {
   const isTop = isTopSession;
   const topHits = createMemo(() => ordinaryHits().filter((s) => inFolders(s, here(s))));
   const archiveHits = createMemo(() => ordinaryHits().filter(inArchive));
-  /** Scratch (§app.session-list/scratch): every scratch session, and only here, one flat list, the most recently active
+  /** Scratch (§app.session-list/scratch): every scratch session, a grouped one too, one flat list, the most recently active
       first (Recent's order). */
   const scratchHits = createMemo(() => ordinaryHits().filter(inScratch).sort(byRecentActivity));
   const scratchTotal = () => ordinary().filter(inScratch).length;

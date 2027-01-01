@@ -246,8 +246,9 @@ function mainSteps(work: StepWork, { n, whole, marked, unread }: { n: number; wh
   if (review || checked) all.push(stepOf("check", "End check", checked, checkSaid(review), review?.at ?? (review?.report?.state === "present" ? review.report.at : was?.checkAt)));
   all.push(stepOf("marked", "Marked done", !!marked, marked?.fact, marked?.at));
   all.push(stepOf("landed", "Landed", !!landed, landed ? [landed.target, landed.commit && `at ${landed.commit}`].filter(Boolean).join(" ") : unread && UNREAD, landed?.at));
-  // Once a later one is ticked, one with nothing on record is left out: never ticked, never an empty place in the line.
-  const ticked = all.map(s => s.state).lastIndexOf("done"), steps = all.filter((s, i) => i > ticked || s.state !== "todo" || (s.fact && s.fact !== NONE_YET));
+  // Once a later one is ticked, one that didn't happen is left out, a review begun and never finished too: never ticked, never
+  // an empty place in the line. One that can't be read stays and says so.
+  const ticked = all.map(s => s.state).lastIndexOf("done"), steps = all.filter((s, i) => i > ticked || s.state !== "todo" || s.fact === UNREAD);
   // A step only counts as reached for something on record: a check that is only owed isn't, nor one or a landing nobody can read.
   const reached = (s: Step) => s.state === "done" || (s.fact && s.key !== "landed" && (s.key !== "check" || begun(review)));
   return { steps, now: steps.filter(reached).at(-1) ?? steps[0]! };

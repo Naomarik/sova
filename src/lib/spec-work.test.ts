@@ -132,6 +132,16 @@ test("each step is ticked only for its own fact, with that fact and its time", (
   assert.equal(step({ mark: mark() }, "marked")!.at, "2026-12-30T15:00:00Z");
 });
 
+test("a review begun and never finished is left out of the line once a later step is ticked; its section and the sentence still say how far it got", () => {
+  const review = progress({ done: 2, of: 5 }), half = { mark: mark(), work: { review }, ctx: { endReview: "off" } } satisfies At;
+  const check = (at: At) => told(at, "check"), section = (at: At) => seen({ rows: rows(3), ...at }).sections.find(x => x.key === "check");
+  for (const at of [half, { ...LANDED, work: { ...LANDED.work, review } }]) assert.deepEqual([check(at), section(at)?.meta, section(at)?.bar], [undefined, "2 of 5 reviewed", undefined]);
+  assert.equal(seen({ rows: rows(3), ...half }).sentence, "2 of 5 reviewed.");
+  assert.equal(seen({ rows: rows(3), ...half }).now.key, "marked");
+  assert.deepEqual([check({ work: { review } }), check({ mark: mark(), work: { review: progress({ state: "unreadable" }) } }), check({ mark: mark(), work: { was: { check: true }, review } })],
+    [["todo", "2 of 5 reviewed"], ["todo", "Can't be read"], ["done", "2 of 5 reviewed"]], "before the mark, unreadable, and once finished");
+});
+
 test("how the branch stands now: its own row's landing whole, else the queue's; follow-up work takes it back", () => {
   assert.deepEqual(landingOf(group([]), [tree]), { target: "main", commit: "9c41e07", at: 5 });
   assert.equal(landingOf(group(rows(2)), []), undefined);
@@ -182,7 +192,7 @@ test("the optional steps' facts, and the one the closed line names", () => {
   is(["2 answered", "2 changed and reviewed again", "Fixes"], [d(1, "settled-changed"), d(2, "settled-changed")]);
 });
 
-test("no main step is drawn empty before a ticked one but one with something on record, in every combination; none that is on record as having happened is empty", () => {
+test("no main step is drawn empty before a ticked one but one that can't be read, in every combination; none that is on record as having happened is empty", () => {
   const no = { why: "x" }, unread = { state: "unreadable", ...no } as const, there = { state: "present" } as const, gone = { state: "not-kept" } as const, none = { state: "none" } as const;
   const lists: Partial<SpecWork>[] = [{}, { agreed: unread }], divisions = [none, there, gone, unread, { ...unread, tooLong: true as const }];
   const reviews: (SpecReviewProgress | undefined)[] = [undefined, owed, progress(), progress({ state: "owed", again: 2 }), reviewed(2), reviewed(1, 1), progress({ state: "unreadable" }), progress({ state: "older", report: there }), progress({ state: "older", report: unread })];
@@ -200,7 +210,7 @@ test("no main step is drawn empty before a ticked one but one with something on 
     for (const s of v.steps.slice(0, Math.max(0, last))) if (s.state === "todo") holes.add(`${s.name} · ${s.fact}`);
   }
   assert.equal(n, 6 * 2 * 2 * 5 * 9 * 5 * 2 * 2);
-  assert.deepEqual([...holes].sort(), ["Agreed list · Can't be read", "Divided · Can't be read", "End check · 8 of 12 reviewed", "End check · 8 of 12 reviewed · 2 to review again", "End check · Can't be read", "Promises written · Can't be read"]);
+  assert.deepEqual([...holes].sort(), ["Agreed list · Can't be read", "Divided · Can't be read", "End check · Can't be read", "Promises written · Can't be read"]);
 });
 
 test("the closed step line names the furthest step on record, never one only owed", () => {

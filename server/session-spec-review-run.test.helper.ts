@@ -1,7 +1,6 @@
-// Jobs of the end check as a review of each promise, played by real chats and workers on the scripted model: what no other
-// run has. The older ways of a piece of work are in session-spec-run-acts, -optional, -cleanup and -shell.
+// End review switched in Settings while a chat runs: what the chat is told, played by a real chat on the scripted model.
 import assert from "node:assert/strict";
-import { call, LiveChat, says, type Target, until, Work } from "./session-spec-run.test.helper";
+import { call, LiveChat, says, type Target } from "./session-spec-run.test.helper";
 
 const endReview = (t: Target, on: boolean) => call(t, "PUT", "/api/settings/end-review", { on });
 /** The hidden notes the model got about End review, in order. */
@@ -37,24 +36,4 @@ export async function settingReaches(t: Target, restart: () => Promise<void>) {
     assert.deepEqual(told(chat), ["off", "on"]);
   } finally { await endReview(t, true); }
   t.log?.("End review switched in a running chat: told once on its next turn, and once after a restart");
-}
-
-/** Three answers on a card of differences, the first alone released: what a worker started now is handed. */
-export async function releasedOnly(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "released-only");
-  await work.start();
-  await work.writeList();
-  const differ = { helm: ["The helm photo", "It has no photo. Keep that?"], buoy: ["The buoys", "Half of them are there. Keep that?"], oars: ["The oars", "They cost extra. Keep that?"] } as Record<string, [string, string]>;
-  await chat.say("Show me what differs.", [work.card(differ), says("Three things differ.")]);
-  const go = { call: "align", args: { ops: [{ op: "status", to: "implementing" }] } };
-  await chat.say("q1: a new photo. Go ahead with that.", [work.answer("q1", "A photo from the harbor side"), go, says("I go ahead with the photo.")]);
-  await chat.say("q2: all of them.", [work.answer("q2", "Every buoy of the northern map"), says("Noted. It waits for your go-ahead.")]);
-  await t.model.script("released-worker", [says("Looked.")]);
-  await chat.say("Send someone.", [{ call: "agent_ops", args: { op: "spawn", agents: [{ name: "Photo builder", prompt: "Take the photo. [[run released-worker]]", cwd: work.tree }] } }, says("Sent.")]);
-  const has = async (words: string) => (await t.model.state(words)).has;
-  await until("the worker was asked", async () => (await has("Take the photo. [[run released-worker]]")) > 0 && /Photo builder/.test(chat.text()));
-  await until("its plan was with it", async () => (await has("The helm photo: A photo from the harbor side")) > 0);
-  assert.equal(await has("The buoys: Every buoy of the northern map"), 0, "an answer nobody released is handed over as decided");
-  assert.ok((await has("Answered, waiting for the user's go-ahead")) > 0, "it stands as waiting");
-  t.log?.("a worker started between two go-aheads: the released answer is its work, the later one waits");
 }

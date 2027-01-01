@@ -140,9 +140,27 @@ test("on a card: its open question is named with why; dropped, nothing moves; an
     assert.deepEqual("mistaken" in got && got.mistaken, { q1: "It is there." });
     assert.deepEqual([(await w.finding()).state, (await w.finding()).open], ["settled-mistake", false], "its open question holds nothing");
     if (ends === "dropped") doc.questions[0]!.dropped = { why: "It is there.", at: "" };
-    else doc.questions[0]!.decision = { id: "dec_00000000-0000-4000-8000-00000000000a", text: "Change it", ask: "a", basis: "stated", recordedBy: "c", at: "", outcome: "change" };
+    else { doc.questions[0]!.decision = { id: "dec_00000000-0000-4000-8000-00000000000a", text: "Change it", ask: "a", basis: "stated", recordedBy: "c", at: "", outcome: "change" }; doc.differences!.released = ["dec_00000000-0000-4000-8000-00000000000a"]; }
     const after = await putCard(w.chat.who, { doc: { ...doc, rev: 3 } }), f = await w.finding();
     assert.equal("mistaken" in after, false);
     assert.deepEqual([f.state, f.dropped, f.round], ends === "dropped" ? ["settled-mistake", undefined, 1] : ["to-change", undefined, 2]);
+  }
+});
+
+test("answered in an earlier round, or answered and then asked again: it is the user's to end, never found by mistake", async () => {
+  for (const after of ["a failed fix", "asked again"] as const) {
+    const w = await looked();
+    await w.chat.call({ op: "answer", answers: [{ difference: w.a, choice: "change", text: "Change it back", released: true }] });
+    if (after === "a failed fix") {
+      await w.chat.call({ op: "sent", differences: [w.a], to: "ag_9" });
+      await w.ben.call({ op: "result", results: [{ id: TOTAL, result: "met", fixes: w.a }] });
+      w.s.code("total", 2);
+      await w.chat.call({ op: "again" });
+      await w.eve.call({ op: "take" });
+      await refused(w.eve.report(await w.eve.begin(TOTAL), { mistaken: [{ difference: w.a, why: "None." }] }), /their answer stands/);
+      await w.eve.reviews(TOTAL, { result: "differs", still: [w.a] });
+    } else await w.chat.call({ op: "shown", differences: [w.a] });
+    await refused(w.look(), /their answer stands/);
+    assert.equal((await w.finding()).state, after === "a failed fix" ? "still" : "asked", after);
   }
 });

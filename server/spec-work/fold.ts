@@ -55,6 +55,8 @@ export function lastOf<T>(list: readonly T[], is: (x: T) => unknown): T | undefi
   for (let i = list.length - 1; i >= 0; i--) if (is(list[i]!)) return list[i];
 }
 export const roundOf = (f: FoldedFinding): RoundStanding => f.rounds.at(-1)!;
+/** The user ever answered it, in whatever round and whatever became of the answer. */
+export const wasAnswered = (f: FoldedFinding): boolean => f.decided.size > 0;
 export const decisionAt = (home: string | undefined, decision: string | undefined) => `${home} ${decision}`;
 /** In a decision's place: the draft removes the promise, so none can go there any more. */
 export const GONE = "*";
@@ -96,8 +98,8 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
   };
   const never = (line: LedgerLine, at: FindingRound & { why: string }, root: string, work?: WorkId) => {
     const got = current(at);
-    // Once the user has answered it, their answer stands.
-    if (!got || got.r.answer) return;
+    // Once the user has answered it, in whatever round, it is theirs to end.
+    if (!got || wasAnswered(got.x)) return;
     got.r.ended = { seq: line.seq, at: line.at, by: line.by, settled: true, mistaken: true, why: at.why };
     got.x.settledAt = { root, seq: line.seq, ...(work ? { work } : {}) };
   };

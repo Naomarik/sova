@@ -9,7 +9,7 @@ import { execGit, gitRunOf, queueTargetOfTree } from "../worktrees";
 import { difference, division, inParts, nameOf, progress, SAID, some, stateWords } from "./answers";
 import { Desk, heldBy, type Known, placeOf, type Place, refuse, rootsFor } from "./desk";
 import { divide, settle, weightOf } from "./division";
-import { fold, type FoldedAssign, lastOf, roundOf } from "./fold";
+import { fold, type FoldedAssign, lastOf, roundOf, wasAnswered } from "./fold";
 import { draftIdentity, holds, officialPromise, sha } from "./held";
 import { sessions } from "./sessions";
 import { assignedOnly, covers, crossed, isChoice, listTrouble, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
@@ -189,7 +189,7 @@ export async function secondLook(caller: LedgerCaller, call: Of<"second_look">):
     const id = call.difference.trim(), k = d.known(id) ?? refuse(`${id} is no difference of ${d.place.draft}.`), r = roundOf(k.x);
     if (isChoice(k.x)) refuse(`${id} is a choice left to you: it needs no second look.`);
     if (settled(d.state(k))) refuse(`${id} is settled already: ${stateWords(d.state(k))}.`);
-    if (r.answer) refuse(`The user has answered ${id}, so their answer stands.`);
+    if (wasAnswered(k.x)) refuse(`The user has answered ${id}, so their answer stands.`);
     const at: { s: Subject; begin: LineOf<"begin">; current: boolean }[] = [];
     for (const s of d.reviewed.all()) {
       const got = await d.reviewed.of(s), v = got.review;
@@ -474,7 +474,7 @@ async function saves(o: Saving): Promise<string> {
     if (!o.d || b.assign === undefined) refuse("Only a reviewer who was given this can say that a difference never was one.");
     if (who.has(r.fixed?.by.session ?? "")) refuse(`${find} was fixed by you: someone else has to say that it never was one.`);
     if (findersOwn(o.d!, caller, k)) refuse(`You found ${find} yourself: another reviewer has to say that it never was one.`);
-    if (r.answer) refuse(`The user has answered ${find} meanwhile, so their answer stands. Report again without it in mistaken.`);
+    if (wasAnswered(k.x)) refuse(`The user has answered ${find}, so their answer stands. Report again without it in mistaken.`);
   }
   for (const { find } of settledNow) {
     const { x, from } = o.known(find)!, fix = roundOf(x).fixed;

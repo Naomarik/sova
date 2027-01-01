@@ -169,7 +169,7 @@ for (const layout of [1, 2]) {
     assert.deepEqual(changedIds(root, "feat"), []);
   });
 
-  test(`${L} where no default branch can be told, or the draft says something else since, its base is current as before`, () => {
+  test(`${L} where no default branch can be told its base is current as before; reworded since its own landing, a draft's base is the default branch's text`, () => {
     for (const how of ["no default branch", "reworded since"]) {
       const root = project(layout);
       git(root, "checkout", "-q", "-b", "feat");
@@ -181,10 +181,64 @@ for (const layout of [1, 2]) {
       if (how === "no default branch") git(root, "branch", "-q", "-D", "main");
       else put(join(root, D("feat")), "claims/a/top.md", "# §a/top\n\nThe top does Z.\n");
       const w = run(root, "refresh", "feat", "--write");
-      assert.deepEqual([w.exit, w.kept], [0, undefined], how);
-      assert.deepEqual(files(join(root, B("feat"))), claimsOf(root), how);
+      assert.deepEqual([w.exit, w.kept], [0, how === "reworded since" ? ["§a/top"] : undefined], how);
+      if (how === "reworded since") assert.equal(read(root, `${B("feat")}/claims/a/top.md`), TOP);
+      else assert.deepEqual(files(join(root, B("feat"))), claimsOf(root), how);
       assert.deepEqual(changedIds(root, "feat"), how === "reworded since" ? ["§a/top"] : []);
     }
+  });
+
+  const SAYS = (...ps) => `# §a/top\n\n${ps.join("\n\n")}\n`, OFFICIAL = ".sova/spec/claims/a/top.md", MINE = "The top does X and Y.", OTHERS = "Other work says Z.";
+  /** Made official in its own branch, and the default branch says `words` of the same promise. */
+  const ownAndOthers = (words) => {
+    const root = project(layout);
+    git(root, "checkout", "-q", "-b", "feat");
+    assert.equal(run(root, "new", "feat", "--write").exit, 0);
+    put(join(root, D("feat")), "claims/a/top.md", SAYS(MINE));
+    note(root, "feat", "§a/top");
+    assert.equal(land(root, "--write").exit, 0);
+    git(root, "commit", "-qam", "official here");
+    if (words) { git(root, "checkout", "-q", "main"); put(root, OFFICIAL, words); git(root, "commit", "-qam", "other work"); git(root, "checkout", "-q", "feat"); }
+    return root;
+  };
+  const catchUp = (root, words) => { spawnSync("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-commit", "main"]); put(root, OFFICIAL, words); git(root, "add", OFFICIAL); git(root, "commit", "-qm", "catch up"); };
+
+  test(`${L} official in this folder only, and other work on the same promise is merged in: what this branch adds to it stays the draft's own change, whoever wrote the two together`, () => {
+    for (const first of [false, true]) {
+      const root = ownAndOthers(SAYS("The top does X.", OTHERS)), both = SAYS(MINE, OTHERS);
+      catchUp(root, both);
+      if (first) put(join(root, D("feat")), "claims/a/top.md", both);
+      const w = run(root, "refresh", "feat", "--write");
+      assert.deepEqual([w.exit, w.kept, w.conflicts.map((c) => c.id)], first ? [0, ["§a/top"], []] : [1, ["§a/top"], ["§a/top"]]);
+      put(join(root, D("feat")), "claims/a/top.md", both);
+      assert.equal(read(root, `${B("feat")}/claims/a/top.md`), SAYS("The top does X.", OTHERS), "its base is what the default branch says");
+      assert.deepEqual(changedIds(root, "feat"), ["§a/top"]);
+      const again = run(root, "refresh", "feat", "--write");
+      assert.deepEqual([again.exit, again.rebased, changedIds(root, "feat")], [0, false, ["§a/top"]]);
+      // On the default branch it is forgotten.
+      git(root, "checkout", "-q", "main"); git(root, "merge", "-q", "feat"); git(root, "checkout", "-q", "feat");
+      assert.deepEqual([run(root, "refresh", "feat", "--write").kept, changedIds(root, "feat")], [undefined, []]);
+    }
+  });
+
+  test(`${L} landed on the default branch and changed there since, by other work or put back on purpose: a folder that hasn't that yet proposes nothing against it, and takes it once it is merged in`, () => {
+    for (const since of [SAYS("The top does Z."), TOP]) {
+      const root = ownAndOthers();
+      git(root, "checkout", "-q", "main"); git(root, "merge", "-q", "--no-ff", "feat", "-m", "landed");
+      put(root, OFFICIAL, since); git(root, "commit", "-qam", "since"); git(root, "checkout", "-q", "feat");
+      const w = run(root, "refresh", "feat", "--write");
+      assert.deepEqual([w.exit, w.kept, changedIds(root, "feat")], [0, undefined, []]);
+      git(root, "merge", "-q", "main");
+      const then = run(root, "refresh", "feat", "--write");
+      assert.deepEqual([then.exit, then.kept, changedIds(root, "feat"), read(root, `${D("feat")}/claims/a/top.md`)], [0, undefined, [], since]);
+    }
+  });
+
+  test(`${L} put back in this folder on purpose before it landed: it stays put back, and is no change`, () => {
+    const root = ownAndOthers();
+    put(root, OFFICIAL, TOP); git(root, "commit", "-qam", "put back"); put(join(root, D("feat")), "claims/a/top.md", TOP);
+    const w = run(root, "refresh", "feat", "--write");
+    assert.deepEqual([w.exit, w.kept, changedIds(root, "feat"), read(root, `${D("feat")}/claims/a/top.md`), read(root, OFFICIAL)], [0, undefined, [], TOP, TOP]);
   });
 
   test(`${L} refresh where master changed the same declaration: both texts in one marked block in spec/, base/ current; land refuses until the chat rewrites it`, () => {

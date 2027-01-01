@@ -179,6 +179,25 @@ test("a catch-up merge in between keeps them too; once the default branch has th
   assert.deepEqual(changed(w), []);
 });
 
+test("other work on the same promise merged in after it was made official in its own branch: refreshed and written together, it is still asked for", async () => {
+  const w = work(), OTHERS = "\nOther work says this too.\n", official = ".sova/spec/claims/shop/total.md", mine = join(w.s.dir, "spec/claims/shop/total.md");
+  w.lands(); w.commits();
+  writeFileSync(join(w.main, official), readFileSync(join(w.main, official), "utf8") + OTHERS); w.git("commit", "-qam", "other work");
+  const both = readFileSync(join(w.root, official), "utf8") + OTHERS;
+  try { w.at("merge", "-q", "--no-commit", "main"); } catch { /* a clash, written by hand */ }
+  writeFileSync(join(w.root, official), both); w.at("add", official); w.at("commit", "-qm", "catch up");
+  assert.throws(() => w.refreshes(), "the two are for the chat to write together");
+  writeFileSync(mine, both);
+  assert.deepEqual(changed(w), [pid("tax"), pid("total")]);
+  await w.lead.call({ op: "plan", draft: "mine" });
+  const no = await w.mark();
+  assert.match("refused" in no ? no.refused : "", /\u00a7shop\/total: no review yet/);
+  await w.reviewer.all();
+  assert.ok("id" in await w.mark());
+  w.git("merge", "-q", "feat/one");
+  assert.equal(await w.needs(), false, "the default branch says it now");
+});
+
 test("one promise landed and one official in this folder alone, in one draft: refreshed, the landed one rests with its review, and the other is the draft's own change and is asked for", async () => {
   const w = work();
   await w.lead.call({ op: "plan" });

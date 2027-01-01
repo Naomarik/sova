@@ -2307,36 +2307,44 @@ async function cmdLand(root, o) {
 const MARK_OPEN = (id) => `<<<<<<< current: ${id} changed here since the draft was made`, MARK_MID = "=======", MARK_CLOSE = ">>>>>>> draft";
 const nl = (t) => (t === "" || t.endsWith("\n") ? t : `${t}\n`);
 const markBlock = (id, c, p) => `${MARK_OPEN(id)}\n${nl(c)}${MARK_MID}\n${nl(p)}${MARK_CLOSE}\n`;
-// The new base: current, but for what only this folder has official and by this draft's own receipt. The default branch's
-// committed spec lacks that, so it stays the draft's own change: its base there is what it was. Where no default branch
-// can be told, the base is current whole. → {files: Map path→{buf, sha256}, kept: [§ id]}
+/** The spec committed at `commit`: its records, and of its claim files those in `paths`. → {files, manifest, decls} | null (unreadable) */
+function committedSpec(root, g, commit, paths) {
+  const s = readSpecGit(root, commit, { prefix: g.prefix ?? "", specRel: SPEC }), at = (p) => `${commit}:${g.prefix ? `${g.prefix}/` : ""}${SPEC}/${p}`;
+  const blobs = s.state === "present" && s.manifest ? gitBlobs(root, [...paths].map(at)) : s.state === "absent" ? new Map() : null;
+  if (!(blobs instanceof Map)) return null;
+  const files = new Map([...paths].flatMap((p) => (blobs.get(at(p)) == null ? [] : [[p, { buf: Buffer.from(blobs.get(at(p))) }]])));
+  return { files, manifest: { claims: s.records ?? {} }, decls: new Map([...files].filter(([p]) => p.endsWith(".md")).flatMap(([file, f]) => declarationSpans(f.buf.toString("utf8")).map((d) => [d.id, { file, lines: d.lines }]))) };
+}
+// The new base: current, but for what this draft's own receipts wrote and only this folder says now, whatever was merged
+// into it since. That stays the draft's own change: its base is the default branch's text as far as this branch has
+// merged it in, never a newer one, which would make of work that landed a proposal to undo what came after it. Where no
+// default branch can be told, the base is current whole. → {files: Map path→{buf, sha256}, kept: [§ id]}
 async function refreshedBase(root, rel, a, cc) {
   const g = await gitInfo(root), branch = g.git ? defaultBranch(root) : null, tip = branch && (resolveCommit(root, `refs/heads/${branch}`) ?? resolveCommit(root, `refs/remotes/origin/${branch}`));
-  const wrote = new Map(), paths = new Set(), files = new Map([...a.cur.files].map(([p, f]) => [p, { buf: f.buf, sha256: f.sha256 }]));
+  const wrote = new Set(), paths = new Set(), files = new Map([...a.cur.files].map(([p, f]) => [p, { buf: f.buf, sha256: f.sha256 }]));
   for (const pr of tip ? withStored(join(root, rel), a.d).promotions : []) if (receiptClaims(pr) && Array.isArray(pr.files)) {
     for (const p of pr.files) paths.add(p);
-    for (const [k, v] of Object.entries(receiptClaims(pr))) if (/^[tr]:/.test(k) && Array.isArray(v)) wrote.set(k, v);
+    for (const k of Object.keys(receiptClaims(pr))) if (/^[tr]:/.test(k)) wrote.add(k);
   }
   if (!wrote.size) return { files, kept: [] };
-  const at = (p) => `${tip}:${g.prefix ? `${g.prefix}/` : ""}${SPEC}/${p}`, blobs = gitBlobs(root, [...paths].map(at));
-  if (!(blobs instanceof Map)) return { files, kept: [] };
-  const units = (read) => new Map([...paths].flatMap((p) => [...claimUnits(p, read(p))]));
-  const mine = units((p) => a.prop.files.get(p)?.buf ?? null), here = units((p) => a.cur.files.get(p)?.buf ?? null), there = units((p) => { const t = blobs.get(at(p)); return t == null ? null : Buffer.from(t); });
-  const keeps = new Set([...wrote].filter(([k, [said, w]]) => (mine.get(k) ?? null) === said && (here.get(k) ?? null) === w && (there.get(k) ?? null) !== w).map(([k]) => k));
+  const fork = git(root, ["merge-base", "HEAD", tip]), was = (fork.status === 0 && committedSpec(root, g, fork.out.trim(), paths)) || { ...a.base, decls: a.bc.decls }, main = committedSpec(root, g, tip, paths) ?? was;
+  // What a side says of a unit, its open differences aside: they merge by themselves.
+  const says = (t, k) => { const id = k.slice(2), file = t.decls.get(id)?.file; return k[0] === "t" ? (file && claimTexts(file, t.files.get(file)?.buf ?? null).get(k)) ?? null : recOf(t, id) ? canon(withOpenIds(recOf(t, id), [])) : null; };
+  const here = { ...a.cur, decls: cc.decls }, keeps = new Set([...wrote].filter((k) => says(here, k) !== says(main, k) && says(here, k) !== says(was, k)));
   // A promise one side hasn't at all goes whole, its words and its record.
-  const ids = uniqSorted([...keeps].map((k) => k.slice(2))), whole = (id) => !recOf(a.base, id) || !recOf(a.cur, id), has = (u, id) => keeps.has(`${u}:${id}`) || whole(id), kept = new Set(ids);
+  const ids = uniqSorted([...keeps].map((k) => k.slice(2))), whole = (id) => !recOf(was, id) || !recOf(a.cur, id), has = (u, id) => keeps.has(`${u}:${id}`) || whole(id), kept = new Set(ids);
   const put = (p, text) => { if (text === null) files.delete(p); else { const buf = Buffer.from(text); files.set(p, { buf, sha256: sha(buf) }); } };
-  for (const p of uniqSorted(ids.filter((id) => has("t", id)).flatMap((id) => [a.bc.decls.get(id)?.file, cc.decls.get(id)?.file]).filter(Boolean))) {
-    const [b, c] = [[a.base, a.bc], [a.cur, cc]].map(([t, x]) => (t.files.has(p) ? cutFile(t.files.get(p).buf, x.decls, p) : { pre: "", spans: [] }));
+  for (const p of uniqSorted(ids.filter((id) => has("t", id)).flatMap((id) => [was.decls.get(id)?.file, cc.decls.get(id)?.file]).filter(Boolean))) {
+    const [b, c] = [was, here].map((t) => (t.files.has(p) ? cutFile(t.files.get(p).buf, t.decls, p) : { pre: "", spans: [] }));
     const theirs = (id) => ids.includes(id) && has("t", id);
-    if (!b || !c) { for (const [id, d] of [...a.bc.decls, ...cc.decls]) if (d.file === p) kept.delete(id); continue; }
-    const was = new Map(b.spans.map((s) => [s.id, s])), out = c.spans.flatMap((s) => (!theirs(s.id) ? [s] : was.has(s.id) ? [{ ...s, text: was.get(s.id).text }] : []));
+    if (!b || !c) { for (const [id, d] of [...was.decls, ...cc.decls]) if (d.file === p) kept.delete(id); continue; }
+    const old = new Map(b.spans.map((s) => [s.id, s])), out = c.spans.flatMap((s) => (!theirs(s.id) ? [s] : old.has(s.id) ? [{ ...s, text: old.get(s.id).text }] : []));
     b.spans.forEach((s, i) => { if (theirs(s.id) && !c.spans.some((x) => x.id === s.id)) out.splice(out.findLastIndex((x) => b.spans.slice(0, i).some((y) => y.id === x.id)) + 1, 0, s); });
     const text = (c.spans.length ? c.pre : b.pre) + out.map((s) => s.text + s.gap).join("");
     put(p, text.trim() ? text : null);
   }
   const m = structuredClone(a.cur.manifest), records = recordsIn(m);
-  for (const id of kept) if (has("r", id)) { const was = recOf(a.base, id); if (was) records[id] = withOpenIds(was, openIdsOf(recOf(a.cur, id))); else delete records[id]; }
+  for (const id of kept) if (has("r", id)) { const old = recOf(was, id); if (old) records[id] = withOpenIds(old, openIdsOf(recOf(a.cur, id))); else delete records[id]; }
   // Only the files whose records are others now: the rest keep their bytes.
   for (const [p, buf] of recordWrites(a.cur.layout, m, a.cur)) if (canon(Object.fromEntries(claimUnits(p, buf))) !== canon(Object.fromEntries(claimUnits(p, a.cur.files.get(p)?.buf ?? null)))) put(p, buf && buf.toString("utf8"));
   return { files, kept: [...kept] };

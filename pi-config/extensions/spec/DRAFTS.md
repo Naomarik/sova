@@ -201,10 +201,11 @@ The machine can't tell which label is correct.
    findings, 2 when it can't read the drafts. It needs Git (`not-git`): without Git, promote by hand.
 6. **`refresh NAME [--write]`** moves a draft onto the current spec: `base/` becomes current byte for
    byte (and `draft.json`'s `base.files` and `base.commit`), but for what only this folder has official:
-   a claim this draft's own promotion or landing wrote, that the draft still says so, and that the
-   default branch's committed spec doesn't have. That stays the draft's own change, with the base it
-   had, and the answer names it in `kept`, with why in `keptWhy`; once the default branch has it, the
-   next refresh takes it into `base/`. Where no default branch can be told, `base/` is current whole.
+   a claim this draft's own promotion or landing wrote, and that the folder's spec says otherwise than the
+   default branch's, whatever was merged into it since. That stays the draft's own change: its base is the
+   default branch's text as far as this branch has merged it in, never newer. The answer names it in `kept`,
+   with why in `keptWhy`; once the default branch has it, the next refresh takes it into `base/`. Where no
+   default branch can be told, `base/` is current whole.
    `spec/` is the per-declaration
    three-way merge promotion computes. A declaration both sides changed is written as one block for the
    chat to rewrite as one text, then delete the marker lines:

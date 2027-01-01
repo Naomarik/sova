@@ -66,7 +66,7 @@ export type SpecAgreed =
   | { state: 'ok'; lines: number; replaced: number; at?: string; cut?: true }; // lines: those that stand. cut: the kept copy stopped at 64 KB
 export interface SpecReport {
   key: string;
-  name: string; // whose it is: its first line, else the file's name
+  name: string; // whose it is, by the file Sova gave that worker; else the file's name
   promises: string[]; // the § ids it has a heading for; none: it is in another form, or empty
   empty?: true; // nothing in it but its title, or nothing at all
   blank?: true; // nothing at all, not even its title: with `empty`
@@ -113,7 +113,8 @@ export interface SpecWork {
   division: SpecBeside;
   reports: SpecReport[];
   reportsNotKept?: number; // how many there were
-  reportsUnread?: SpecUnread; // their folder, or those past the first 50
+  reportsUnread?: SpecUnread; // their folder
+  reportsMore?: number; // how many past the first 50 aren't read
   promisesUnread?: SpecUnread; // a file of the draft's spec can't be read: promises in it may be missing from the rows, so never say "all"
   promisesNotKept?: number; // source kept: how many changed promises past the first 500 the copy left out. Never "all" either
   made?: string; // when the draft was made, when known

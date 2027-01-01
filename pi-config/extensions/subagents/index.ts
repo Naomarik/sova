@@ -128,7 +128,7 @@ import { draftsFor, handedLine, specRootOf, startHandout, steerHandout, type Han
 import { reviewCoordinatorTask, reviewerLine, reviewTeamLine } from "./review-brief.ts";
 import { checkReviewMembers, REVIEW_KIND, reviewDuty, reviewRoot, withoutEditing } from "./review-start.ts";
 import type { WorkerReview } from "./worker-host.ts";
-import { AGREED_STATE_ENV, readAgreedState, writeAgreedState } from "../mode/agreed-watch.ts";
+import { AGREED_STATE_ENV, agreedStateFile, readAgreedState, SPEC_HOOK_STATE, workerKeyOf, writeAgreedState } from "../mode/agreed-watch.ts";
 import { usageOut } from "../provider-limits/usage-out.ts";
 import { PROJECT_TOOLS_FILE_ENV, PROJECT_TOOLS_WORKER_SLOT, writeWorkerToolsFile } from "../mode/project-tools.ts";
 import { restoreActive as restoreWorktrees, treeOf, workerCwdRefusal as worktreeCwdRefusal, type WorktreesActive } from "../worktrees/state.ts";
@@ -497,8 +497,7 @@ const listedExtensions = (worker: Worker): string[] =>
 	);
 /** The trusted spec tools (pi-config/extensions/spec/core/) a spec-on worker's brief and hooks name. */
 export const SPEC_CORE_DIR = realpathOr(path.join(SELF_DIR, "..", "spec", "core"));
-/** Under the agent dir: a spec-on worker's census state (`landed/<worker key>.json`). */
-export const SPEC_HOOK_STATE = "spec-hooks";
+export { SPEC_HOOK_STATE };
 /**
  * The remote extension (a sibling directory, never under SELF_DIR). A pi worker of a remote
  * session (a Claude Code worker included) loads it with `-e` and `--target <name>`, so its
@@ -989,9 +988,9 @@ export function registerSubagents(
 		return `Shared folder (this chat and all its workers read and write it; put briefs and shared files here): ${dir}`;
 	};
 	/** A worker's session-qualified id: the sandbox's owner of its scope, and the name of its state files. */
-	const workerKey = (id: string) => `${sessionKey().slice(0, 112)}-${id}`;
+	const workerKey = (id: string) => workerKeyOf(sessionKey(), id);
 	/** What a spec worker was handed of the agreed list and its promises (agreed-handout.ts): its own file, durable across a reload and a resume. */
-	const agreedFile = (id: string) => path.join(agentDir(), SPEC_HOOK_STATE, "agreed", `${workerKey(id)}.json`);
+	const agreedFile = (id: string) => agreedStateFile(agentDir(), workerKey(id));
 	/** What the hand-out of a worker's start came to, for the answer that names it. */
 	const handedAtStart = new WeakMap<Worker, Handed[]>();
 	/** One line per different hand-out, naming its workers; none when nobody was handed anything. */

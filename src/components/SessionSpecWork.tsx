@@ -5,7 +5,7 @@ import { shortDate, stampTime } from "../lib/format";
 import { memberStatus } from "../lib/insights";
 import { asWritten } from "../lib/spec-prose";
 import {
-  agreedParts, type EarlierView, goneParts, lineParts, liveNamed, notKeptLine, type OptionalBlock, reportOn, saidLine, type Section, type SectionKey, type Step, stepSaid, type StepsView, teamLine, unreadLine, type WorkView,
+  agreedParts, type EarlierView, goneParts, lineParts, liveNamed, moreReportsLine, notKeptLine, type OptionalBlock, reportOn, saidLine, type Section, type SectionKey, type Step, stepSaid, type StepsView, teamLine, unreadLine, type WorkView,
 } from "../lib/spec-work";
 import { Doc, Part, Prose, type SpecTab } from "./SessionSpecParts";
 import { Check, Differences } from "./SessionSpecReview";
@@ -247,6 +247,7 @@ function Team(props: WorkProps) {
       </div>;
     }}</For>
     {unread(props.work.reportsUnread)}
+    <Show when={props.work.reportsMore}>{n => <p class="spec-note">{moreReportsLine(n())}</p>}</Show>
     <Show when={went()?.reports}><p class="spec-note">What each worker reported went with the draft.</p></Show>
   </div>;
 }

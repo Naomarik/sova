@@ -1,12 +1,16 @@
 // What a draft with an agreed list keeps beside it, read for the Spec tab: the list, its first wording, the division,
 // the reports and the end check's report. One draft's own files, never the whole spec trees. Reads only.
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
+import { agreedStateFile, readAgreedState, workerKeyOf } from '../pi-config/extensions/mode/agreed-watch.ts';
+import { sessionDirKey } from '../pi-config/extensions/sandbox/shared-folder.ts';
+import { canonical } from '../pi-config/extensions/worktrees/state.ts';
 import { AGREED_FILE, FIRST_WORDING_DIR, needsYou, parseAgreed, REPORTS_DIR, rewordedPromises } from '../pi-config/extensions/spec/core/agreed.mjs';
 import { claimFileOf, claimsRootOf, dirKindsOf, ROOT_FILE } from '../pi-config/extensions/spec/core/layout.mjs';
 import { specFile, validPromise } from './spec-comparison';
 import type { DraftRow } from './spec-draft-rows';
 import type { WorkCopy } from './spec-kept';
+import { agentRoot } from './state-root';
 import type { LedgerUnread, Standing } from '../shared/spec-ledger';
 import type { HEntry } from '../shared/harness';
 import { reportSections, type ReportSection } from '../shared/spec-report';
@@ -124,17 +128,32 @@ function openingIds(sections: readonly ReportSection[]): string[] {
   const text = [title?.heading ?? '', ...lines.filter(l => !l.quoted).map(l => l.text)].join('\n');
   return (text.match(ID) ?? []).filter(validPromise);
 }
-/** The promises a title ends with, in brackets: they are no part of whose report it is. */
-const TITLE_IDS = /(?:\s{0,8}\([`*_]*§[^()]*\))+$/u;
-export interface Told { name?: string; empty: boolean; promises: string[] }
+/** empty: nothing in it but the title Sova writes as it makes the file. */
+export interface Told { empty: boolean; promises: string[] }
 export function readReport(text: string): Told {
   const lines = text.split(/\r?\n/);
   const title = lines.findIndex(l => l.trim());
-  const titled = /^#\s+Report:\s*(\S.*)$/.exec(lines[title]?.trimEnd() ?? '')?.[1];
-  const name = titled?.replace(TITLE_IDS, '').trimEnd() || undefined;
-  const empty = !lines.some((l, i) => l.trim() && !(i === title && titled !== undefined));
+  const empty = !lines.some((l, i) => l.trim() && !(i === title && /^#\s+Report:\s*\S/.test(l)));
   const sections = reportSections(text), promises = [...new Set(sections.flatMap(({ ids }) => ids))];
-  return { name, empty, promises: promises.length || empty ? promises : [...new Set(openingIds(sections))] };
+  return { empty, promises: promises.length || empty ? promises : [...new Set(openingIds(sections))] };
+}
+
+/** One worker, whichever chat started it. */
+export const workerOf = (chat: string, worker: string): string => workerKeyOf(sessionDirKey(chat, ''), worker);
+/** Names each report by the worker Sova gave that very file to, as it saved it at that worker's start. What the report calls
+ * itself is never read: one with no such path goes by its file. `results`: the names they recorded under. */
+export function ownReports(works: readonly WorkFacts[], workers: Iterable<string>, results: ReadonlyMap<string, string>): void {
+  const states = [...new Set(workers)].flatMap(worker => { const state = readAgreedState(agreedStateFile(agentRoot(), worker)); return state ? [{ worker, state }] : []; });
+  for (const work of works) {
+    work.owners = new Map();
+    for (const { worker, state } of states) {
+      const given = state.drafts[work.draft]?.report, file = given && canonical(dirname(given)) === canonical(join(draftPath(work.root, work.draft), REPORTS_DIR)) ? basename(given) : undefined;
+      const report = file && work.wire.reports.find(r => work.files.get(r.key) === file);
+      if (!report) continue;
+      work.owners.set(report.key, worker);
+      report.name = results.get(worker) ?? state.worker?.name ?? report.name;
+    }
+  }
 }
 
 // ---------------------------------------------------------------- one draft
@@ -161,6 +180,8 @@ export interface WorkFacts {
   check: SpecBeside;
   /** Report file by its key: the only way a caller's key becomes a file. */
   files: Map<string, string>;
+  /** Whose each is, by its key, where Sova gave it to one: workerOf's key. */
+  owners?: Map<string, string>;
   /** Its work's identity, once it has one. */
   id?: string;
   /** What Sova recorded of it: absent where nothing is. */
@@ -236,13 +257,13 @@ export function readWork(root: string, draft: string, key: Key, group: string, c
   const dividing = readPart(root, draft, `${REPORTS_DIR}/${DIVISION}`), divided: Part = dividing.state === 'ok' && !dividing.text.trim() ? { state: 'none' } : dividing;
   const checked = readPart(root, draft, `${REPORTS_DIR}/${CHECK}`);
   const reports: SpecReport[] = [], files = new Map<string, string>();
-  let reportsUnread: SpecUnread | undefined;
+  let reportsUnread: SpecUnread | undefined, more = 0;
   const folder = entryAt(root, draft, REPORTS_DIR);
   if (folder.kind === 'folder') {
     let names: string[] = [];
     try { names = readdirSync(folder.path).filter(n => n.endsWith('.md') && n !== DIVISION && n !== CHECK).sort(); }
     catch (e) { reportsUnread = { why: failed(e) }; }
-    if (names.length > MAX_REPORTS) reportsUnread = { why: `there are ${names.length}, and only the first ${MAX_REPORTS} are read` };
+    more = Math.max(0, names.length - MAX_REPORTS);
     for (const file of names.slice(0, MAX_REPORTS)) {
       const reportKey = key('report', workKey, file), stem = file.slice(0, -3);
       const part = readPart(root, draft, `${REPORTS_DIR}/${file}`);
@@ -253,8 +274,8 @@ export function readWork(root: string, draft: string, key: Key, group: string, c
         reports.push({ key: reportKey, name: stem, promises: [], unreadable });
         continue;
       }
-      const { name, empty, promises } = readReport(part.text);
-      reports.push({ key: reportKey, name: name ?? stem, promises, at: part.at, ...(empty ? { empty: true as const } : {}), ...(part.text.trim() ? {} : { blank: true as const }) });
+      const { empty, promises } = readReport(part.text);
+      reports.push({ key: reportKey, name: stem, promises, at: part.at, ...(empty ? { empty: true as const } : {}), ...(part.text.trim() ? {} : { blank: true as const }) });
     }
   } else if (folder.kind !== 'none') reportsUnread = { why: folder.kind === 'bad' ? folder.why : 'it is not a folder' };
 
@@ -263,7 +284,7 @@ export function readWork(root: string, draft: string, key: Key, group: string, c
     division: divided.state === 'ok' ? divisionLines(divided.text) : new Map(), check: checked.state === 'ok' && !checked.text.trim() ? { state: 'none' } : beside(checked),
     wire: {
       key: workKey, draft, source: 'files', ...(saved ? keptAt(copy!) : {}), agreed, ...(copy ? { was: wasOf(copy) } : {}), firstWording, division: beside(divided), reports,
-      ...(reportsUnread ? { reportsUnread } : {}),
+      ...(reportsUnread ? { reportsUnread } : {}), ...(more ? { reportsMore: more } : {}),
     },
   };
 }

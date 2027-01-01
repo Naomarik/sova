@@ -13,11 +13,17 @@
  * Node builtins and the spec core only; no pi imports.
  */
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { agreedStamp, changedPromises, listedDrafts, type ChangedPromise, type ListedDraft } from "../spec/core/agreed.mjs";
 
 /** Names the worker's state file to its process (set at spawn, spec on). */
 export const AGREED_STATE_ENV = "SOVA_SPEC_AGREED_FILE";
+
+/** Under the agent dir: what a spec-on worker was handed (`agreed/`) and its census state (`landed/`), a file for each by its worker key. */
+export const SPEC_HOOK_STATE = "spec-hooks";
+/** One worker in every chat: the key of the session that started it (sessionDirKey) and its ag_NN. */
+export const workerKeyOf = (sessionKey: string, id: string): string => `${sessionKey.slice(0, 112)}-${id}`;
+export const agreedStateFile = (agentDir: string, workerKey: string): string => join(agentDir, SPEC_HOOK_STATE, "agreed", `${workerKey}.json`);
 
 /** One text the worker has: its hash, and when it got it (ms). */
 export interface Had { hash: string; at: number }

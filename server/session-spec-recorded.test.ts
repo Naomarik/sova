@@ -3,10 +3,11 @@
 import { dropScratchAgentDir, scratchAgentDir } from './testing/scratch-agent-dir';
 import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import type { SessionSpecDetail, SessionSpecView, SpecDraftStatus, SpecPart, SpecWork } from '../shared/session-spec';
 import type { AlignDocument } from '../pi-config/extensions/mode/align.ts';
+import { agreedStateFile, workerKeyOf } from '../pi-config/extensions/mode/agreed-watch.ts';
 import type { AnswerItem, LedgerFact, LineBy } from '../shared/spec-ledger';
 import { needLine, needReporter, needTitle, rowWords } from '../src/lib/session-spec';
 import { differencePlace, newerWork, signOffWords } from '../src/lib/spec-work';
@@ -182,6 +183,10 @@ const ben = (it: ReturnType<typeof chat>, name = 'Ben'): LineBy => ({ role: 'wor
 const result = (it: ReturnType<typeof chat>, items: Extract<LedgerFact, { kind: 'result' }>['items'], who = ben(it)) => it.add({ kind: 'result', root: it.s.root, items }, who);
 test('a part never counts as the whole promise, whatever a report says of it, and one that says otherwise stands in the way', async () => {
   const it = await begun();
+  const handed = agreedStateFile(scratchAgentDir, workerKeyOf(it.id, 'ag_2'));
+  mkdirSync(dirname(handed), { recursive: true });
+  writeFileSync(handed, JSON.stringify({ v: 1, roots: [it.s.root], worker: { name: 'Ben', writes: true }, drafts: { [it.s.draft]: { promises: {}, report: join(it.s.dir, 'reports/ben.md') } } }));
+  it.entries.push({ type: 'custom', customType: 'subagents-worker-manifest', data: { v: 1, kind: 'worker-manifest', workerId: 'ag_2', backend: 'pi', at: 1, name: 'Ben', status: 'waiting' } });
   it.s.put(`${it.s.dir}/reports/ben.md`, `# Report: Ben\n\n## ${TOTAL} \u2014 Total\n- **Met**: Yes. Only my part.\n`);
   const says = async () => { const w = await it.work(), { results } = await it.row(); return [results?.map(r => `${r.name} ${r.said}${r.part ? ` (${r.part})` : ''}`), w.results && [w.results.whole, w.results.any, w.results.of], w.team?.map(t => [t.name, !!t.report, t.promises, t.met])]; };
   assert.deepEqual(await says(), [undefined, [0, 0, 2], [['Ben', true, 1, undefined]]], 'a report with no recorded result says nothing of having met it');

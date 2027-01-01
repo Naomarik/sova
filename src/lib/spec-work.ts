@@ -311,7 +311,7 @@ export function workView(work: SpecWork, rows: readonly SessionSpecRow[], ctx: W
   if (work.agreed.state !== "none") sections.push({ key: "agreed", name: "What you agreed", meta: listSaid(work.agreed) });
   if (rows.length || work.promisesUnread) sections.push({ key: "promises", name: "Promises", meta: rows.length ? String(rows.length) : UNREAD });
   // With the draft still there a part that went is said by its head alone; what else there is to read still opens.
-  const team = work.team?.length ?? 0, saidIn = work.reports.filter(r => !r.empty).length;
+  const team = work.team?.length ?? 0, saidIn = work.reports.filter(r => !r.empty).length + (work.reportsMore ?? 0);
   if (work.division.state !== "none" || team || work.reports.length || work.reportsUnread || gone.division || gone.reports) {
     const bare = !kept && work.division.state === "none" && !team && !work.reports.length && !work.reportsUnread;
     sections.push({ key: "team", name: "Team", meta: work.reports.length ? (saidIn > 0 ? count(saidIn, "report") : "") : gone.division || gone.reports ? "Not kept" : "", ...(bare && { bare }) });
@@ -377,6 +377,8 @@ export const liveLine = (busy: boolean, workers: number): string =>
 
 /** At the end of a kept copy's rows. */
 export const notKeptLine = (n: number): string => (n === 1 ? "1 more promise wasn't kept." : `${n} more promises weren't kept.`);
+/** Under the reports that are shown. */
+export const moreReportsLine = (n: number): string => (n === 1 ? "1 more report isn't shown." : `${n} more reports aren't shown.`);
 /** Why a part can't be shown, in the tab's words. */
 export const unreadLine = (u: SpecUnread): string => (u.tooLong ? "This is too long to show here." : `Can't be read: ${u.why}`);
 

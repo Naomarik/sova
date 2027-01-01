@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import { agreedStateFile, workerKeyOf } from '../pi-config/extensions/mode/agreed-watch.ts';
 import type { SessionSummary } from '../shared/protocol';
 import type { SpecPart, SpecPartName, SpecWork } from '../shared/session-spec';
 
@@ -202,7 +203,7 @@ for (const [part, file] of Object.entries(FILES) as [keyof typeof FILES, string]
     const whole = { 'agreed.md': LIST, 'reports/division.md': `- ${P} — Ann\n`, 'reports/check.md': 'Fine.', 'reports/w.md': `# Report: Ann\n\n## ${P}\n**Met**: yes\n` };
     const state = (w: SpecWork) => ({ agreed: w.agreed, division: w.division, check: w.review?.report, report: w.reports.find(r => r.name === 'w')?.unreadable })[part] as { why?: string; tooLong?: true } | undefined;
     const others = (w: SpecWork) => [part === 'agreed' || w.agreed.state === 'ok', part === 'division' || w.division.state === 'present', part === 'check' || w.review?.report?.state === 'present',
-      part === 'report' || w.reports.some(r => r.name === 'Ann' && r.promises.length === 1)];
+      part === 'report' || w.reports.some(r => r.name === 'w' && r.promises.length === 1)];
     const secret = join(tmp, 'outside.md');
     writeFileSync(secret, '- A1. You said: outside words\n');
     const cases: [string, (path: string) => void, RegExp, true | undefined][] = [
@@ -327,7 +328,7 @@ test('the names a division’s line gives come first, in its order; whole names 
 });
 test('a row and its opened row name first who the division gives the promise; counts and the Team section stay, and without a line so does the order', async () => {
   const report = (who: string, p: string, says = 'yes') => `# Report: ${who}\n\n## ${p}\n**Met**: ${says}\n`;
-  const files = { 'agreed.md': LIST, 'reports/a.md': `${report('Checker-2', P)}\n## ${Q}\n**Met**: yes\n`, 'reports/b.md': report('Checker-4', P, 'no'), 'reports/c.md': `${report('Facts builder-2', P)}\n## ${Q}\n**Met**: yes\n`, 'reports/d.md': report('List builder', P) };
+  const files = { 'agreed.md': LIST, 'reports/Checker-2.md': `${report('Checker-2', P)}\n## ${Q}\n**Met**: yes\n`, 'reports/Checker-4.md': report('Checker-4', P, 'no'), 'reports/Facts builder-2.md': `${report('Facts builder-2', P)}\n## ${Q}\n**Met**: yes\n`, 'reports/List builder.md': report('List builder', P) };
   const divided = await read({ ...files, 'reports/division.md': `- ${P} — List builder (page); Facts builder (wire). Checked by all.\n` }), before = await read(files);
   const names = (d: { reports?: { name: string }[] }) => d.reports!.map(r => r.name);
   const first = ['List builder', 'Facts builder-2', 'Checker-2', 'Checker-4'], today = ['Checker-2', 'Checker-4', 'Facts builder-2', 'List builder'];
@@ -350,7 +351,7 @@ test('who has a promise is cut at 200 characters and leaks no half a path; what 
 
 test('a report that holds nothing at all is blank; one just begun, with only its title, is not', async () => {
   const { data } = await read({ 'agreed.md': LIST, 'reports/a.md': '', 'reports/b.md': ' \n\n', 'reports/c.md': '# Report: Cy\n', 'reports/d.md': 'Done.\n' });
-  assert.deepEqual(workOf(data).reports.map(r => [r.name, r.empty, r.blank]), [['a', true, true], ['b', true, true], ['Cy', true, undefined], ['d', undefined, undefined]]);
+  assert.deepEqual(workOf(data).reports.map(r => [r.name, r.empty, r.blank]), [['a', true, true], ['b', true, true], ['c', true, undefined], ['d', undefined, undefined]]);
 });
 
 test('a row names each report that covers it; one with only its title, one in another form and one with no title each read as they are', async () => {
@@ -358,8 +359,8 @@ test('a row names each report that covers it; one with only its title, one in an
     'reports/ann.md': `# Report: Ann of /home/someone/x\n\n## ${P}\n**Met**: yes\n\n## ${Q}\n**Met**: no\n`, 'reports/bo.md': `# Report: Bo\n\n## ${P}\n**Met**: only my part\n`,
     'reports/cy.md': '# Report: Cy\n', 'reports/dee.md': 'All of it is done.\n', 'reports/division.md': '- free words, no ids\n', 'reports/check.md': ' \n', 'reports/notes.txt': 'x' });
   const work = workOf(data);
-  assert.deepEqual(work.reports.map(r => [r.name, r.promises, r.empty]), [['Ann of [private]', [P, Q], undefined], ['Bo', [P], undefined], ['Cy', [], true], ['dee', [], undefined]]);
-  assert.deepEqual(rowOf(data, P).reports, [{ report: work.reports[0]!.key, name: 'Ann of [private]' }, { report: work.reports[1]!.key, name: 'Bo' }]);
+  assert.deepEqual(work.reports.map(r => [r.name, r.promises, r.empty]), [['ann', [P, Q], undefined], ['bo', [P], undefined], ['cy', [], true], ['dee', [], undefined]]);
+  assert.deepEqual(rowOf(data, P).reports, [{ report: work.reports[0]!.key, name: 'ann' }, { report: work.reports[1]!.key, name: 'bo' }]);
   assert.equal(rowOf(data, Q).reports!.length, 1);
   assert.deepEqual([rowOf(data, P).who, work.division.state, work.review], [undefined, 'present', undefined]);
   const opened = await partOf(chat.path, root, work.key, 'report', work.reports[1]!.key);
@@ -368,35 +369,45 @@ test('a row names each report that covers it; one with only its title, one in an
 });
 
 test('a report with no section for any promise covers those named above its first heading', () => {
-  const told = (text: string) => { const { name, empty, promises } = readReport(text); return [name, empty, [...promises]] as const; };
+  const told = (text: string) => { const { empty, promises } = readReport(text); return [empty, [...promises]] as const; };
   const said = (...ids: string[]) => ids;
   // The two shapes a coordinator's own brief gave.
-  assert.deepEqual(told(`# Report: quantity (builder)\n\nPromises: ${P}, \`${Q}\`. Draft: \`views\`.\n\n## What changed\n**Met**: yes\nYes. ${LONG} is not mine.\n\n## What I ran\nMet: yes\n`), ['quantity (builder)', false, said(P, Q)]);
-  assert.deepEqual(told(`# Report: clear-confirm (${P})\n\n## What changed\n${Q} is not mine.\n`), ['clear-confirm', false, said(P)]);
+  assert.deepEqual(told(`# Report: quantity (builder)\n\nPromises: ${P}, \`${Q}\`. Draft: \`views\`.\n\n## What changed\n**Met**: yes\nYes. ${LONG} is not mine.\n\n## What I ran\nMet: yes\n`), [false, said(P, Q)]);
+  assert.deepEqual(told(`# Report: clear-confirm (${P})\n\n## What changed\n${Q} is not mine.\n`), [false, said(P)]);
   // Each once, whole, whatever it opens with.
-  assert.deepEqual(told(`# Report: Ann (${P}, ${Q})\n\nYes. Met: yes, for ${P} and all of §app.page.\n\n${LONG}\n\n## What changed\n`)[2], said(P, Q, LONG));
+  assert.deepEqual(told(`# Report: Ann (${P}, ${Q})\n\nYes. Met: yes, for ${P} and all of §app.page.\n\n${LONG}\n\n## What changed\n`)[1], said(P, Q, LONG));
   // One section of a promise's own, and it is read by its sections alone.
-  assert.deepEqual(told(`# Report: Ann (${Q})\n\nSee ${LONG}.\n\n## What changed\nx\n\n## ${P}\n**Met**: yes\n`), ['Ann', false, [P]]);
+  assert.deepEqual(told(`# Report: Ann (${Q})\n\nSee ${LONG}.\n\n## What changed\nx\n\n## ${P}\n**Met**: yes\n`), [false, [P]]);
   // What a code block holds is no heading, no section and no promise named.
-  assert.deepEqual(told(`# Report: Ann\n\n\`\`\`\n## ${LONG}\n### ran it\n**Met**: yes\n\`\`\`\n${P}\n\n## What changed\n${Q}\n`)[2], said(P));
+  assert.deepEqual(told(`# Report: Ann\n\n\`\`\`\n## ${LONG}\n### ran it\n**Met**: yes\n\`\`\`\n${P}\n\n## What changed\n${Q}\n`)[1], said(P));
   // A smaller heading ends the opening too, as another title does.
-  for (const heading of ['### Notes', '# Notes']) assert.deepEqual(told(`# Report: Ann\n${P}\n${heading}\n${Q} is not mine.\n## What changed\n`)[2], said(P), heading);
+  for (const heading of ['### Notes', '# Notes']) assert.deepEqual(told(`# Report: Ann\n${P}\n${heading}\n${Q} is not mine.\n## What changed\n`)[1], said(P), heading);
   // With no heading below the title: the title and the first paragraph alone.
-  assert.deepEqual(told(`# Report: Ann (${P})\n\n- ${Q}\n- the rest\n\n${LONG} is not mine.\n`)[2], said(P, Q));
-  assert.deepEqual(told(`${P} is done.\nAll of it.\n\n${Q} is not mine.\n`), [undefined, false, said(P)]);
-  assert.deepEqual(told(`## What changed\n${P} is not mine.\n`)[2], []);
+  assert.deepEqual(told(`# Report: Ann (${P})\n\n- ${Q}\n- the rest\n\n${LONG} is not mine.\n`)[1], said(P, Q));
+  assert.deepEqual(told(`${P} is done.\nAll of it.\n\n${Q} is not mine.\n`), [false, said(P)]);
+  assert.deepEqual(told(`## What changed\n${P} is not mine.\n`)[1], []);
   // Nothing in it yet but its title says nothing of anyone's promise.
-  assert.deepEqual(told(`# Report: Ann (${P})\n\n`), ['Ann', true, []]);
+  assert.deepEqual(told(`# Report: Ann (${P})\n\n`), [true, []]);
 });
-test('a report’s name loses the promises in brackets at its end, and nothing else', () => {
-  const name = (title: string) => readReport(`# Report: ${title}\n\n## What changed\n`).name;
-  for (const [title, left] of [[`clear (${P})`, 'clear'], [`Facts builder-2 (${P}, ${Q})`, 'Facts builder-2'], [`clear (\`${P}\`)  `, 'clear'], [`clear (list) (${P})`, 'clear (list)'], [`clear (${P}) (${Q})`, 'clear'],
-    ['quantity (builder)', 'quantity (builder)'], [`(${P}) clear`, `(${P}) clear`], [`clear ${P}`, `clear ${P}`], [`clear (all of ${P})`, `clear (all of ${P})`], [`(${P})`, undefined]] as const) assert.equal(name(title), left, title);
-  assert.equal(readReport(`# Report: (${P})\n`).empty, true, 'a title that names nobody is still only a title');
+/** What Sova saves as it starts a worker: who it is, and the report it is given of each draft. */
+const gives = (chat: string, worker: string, name: string, report: string, draft = 'views') => {
+  const file = agreedStateFile(agent, workerKeyOf(chat, worker));
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ v: 1, roots: ['/x'], worker: { name, writes: true }, drafts: { [draft]: { promises: {}, report } } }));
+};
+test('a report is its worker’s by the file Sova gave it, whatever its first line says; one that was given to nobody here goes by its file', async () => {
+  const said = `# Report: Long\n\n## ${P}\nDone.\n`, { chat, dir, again } = await read({ 'agreed.md': LIST, 'reports/Long.md': said, 'reports/Long-2.md': said, 'reports/notes.md': said }, {}, [SPEC_ON,
+    ...['ag_01', 'ag_02', 'ag_03'].map(workerId => ({ type: 'custom', customType: 'subagents-worker-manifest', data: { v: 1, kind: 'worker-manifest', workerId, backend: 'pi', at: 1, name: workerId, status: 'waiting' } }))]);
+  const seen = async () => { const d = await again(), w = workOf(d); return [w.team!.map(t => [t.name, w.reports.find(r => r.key === t.report)!.name, t.promises]), rowOf(d, P).reports!.map(r => r.name)]; };
+  assert.deepEqual(await seen(), [[['Long-2', 'Long-2', 1], ['Long', 'Long', 1], ['notes', 'notes', 1]], ['Long-2', 'Long', 'notes']]);
+  gives(chat.id, 'ag_01', 'List builder', join(dir, 'reports/Long.md'));
+  gives(chat.id, 'ag_02', 'Mail builder', join(dir, 'reports/Long-2.md'));
+  gives(chat.id, 'ag_03', 'Elsewhere', join(dir, '../other/reports/notes.md'));
+  assert.deepEqual(await seen(), [[['Mail builder', 'Mail builder', 1], ['List builder', 'List builder', 1], ['notes', 'notes', 1]], ['Mail builder', 'List builder', 'notes']]);
 });
 test('a report in another form: its worker is on the row and first where the division says so, by one name everywhere, and the row opens it whole', async () => {
   const text = `# Report: clear-confirm (${P})\n\n## What changed\nYes. Kept at /home/someone/x, with \`make 2>/dev/null\`.\n${Q} is not mine.\n\n## What I ran\n**Met**: yes\n`;
-  const { data, chat, root } = await read({ 'agreed.md': LIST, 'reports/a.md': `# Report: Ann\n\n## ${P}\n**Met**: yes\n`, 'reports/b.md': text, 'reports/division.md': `- ${P} — clear-confirm; Ann\n` });
+  const { data, chat, root } = await read({ 'agreed.md': LIST, 'reports/Ann.md': `# Report: Ann\n\n## ${P}\n**Met**: yes\n`, 'reports/clear-confirm.md': text, 'reports/division.md': `- ${P} — clear-confirm; Ann\n` });
   const work = workOf(data), [ann, own] = work.reports;
   assert.deepEqual([own!.name, own!.promises, own!.empty], ['clear-confirm', [P], undefined]);
   const reports = [{ report: own!.key, name: 'clear-confirm' }, { report: ann!.key, name: 'Ann' }];
@@ -413,7 +424,7 @@ test('past 50 reports the rest is said, never dropped quietly', async () => {
   const many = Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`reports/w-${String(i).padStart(2, '0')}.md`, `# Report: W${i}\n`]));
   const work = workOf((await read({ 'agreed.md': LIST, ...many })).data);
   assert.equal(work.reports.length, 50);
-  assert.match(work.reportsUnread!.why, /there are 51/);
+  assert.deepEqual([work.reportsMore, work.reportsUnread], [1, undefined]);
 });
 
 // ---------------------------------------------------------------- the end check

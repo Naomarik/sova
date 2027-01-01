@@ -31,7 +31,7 @@ import { type AlignCard, alignCards, differenceCards, doneMarks, type SaidMark }
 import { needsOf, nameWorkers, oneNamed, openPromiseQuestions, questionNeeds, shownActors, workerNames, workNeeds, type DecisionReview, type WorkAsks, type WorkerRecord } from './session-spec-needs';
 import { object, passageReader, promiseId } from './session-spec-reads';
 import { asksUser, type ChatSide, countResults, differenceNeed, type Differing, differing, factsOf, metWhole, namedIn, openOf, optionalSteps, type Owed, placed, progressOf, resultsOf, signOffs, subjectKey } from './session-spec-record';
-import { cut, draftPath, draftThere, iso, namedFirst, scrub, unlistedWork, type Drafted, type DraftedRow, type WorkFacts, type WorkRecord } from './session-spec-work';
+import { cut, draftPath, draftThere, iso, namedFirst, ownReports, scrub, unlistedWork, workerOf, type Drafted, type DraftedRow, type WorkFacts, type WorkRecord } from './session-spec-work';
 import { type CardPlace, copiesWith, joined, liveRecords, olderSignOff, placeCards, recordEvents, recordOf, revisionOf } from './session-spec-works';
 import { pendingDraftIds } from './spec-draft-capture';
 import { draftIdentity, draftMade, ofDraft, trackedRoot, type WorkCopy } from './spec-kept';
@@ -721,6 +721,8 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   /** What this tab calls who a line is by. In a worker's own tab nobody else's is shown. */
   const actorOf = (by: LineBy): string | undefined => by.session === session ? isWorker ? 'Worker' : 'Chat'
     : labels.get(by.session ?? '') ?? (isWorker ? undefined : by.role === 'chat' ? 'Another chat' : by.name ?? 'Worker');
+  const results = works.flatMap(w => w.record?.st?.results ?? []);
+  ownReports(works, [...branchWorkers(own.branch).map(w => workerOf(session, w.id)), ...results.map(x => recordedBy(x.by))], new Map(results.flatMap(x => x.by.name ? [[recordedBy(x.by), x.by.name] as const] : [])));
   const callRows = new Map(own.branch.flatMap(h => h.kind === 'assistant' && h.id ? h.blocks.flatMap((b, i) => b.type === 'toolCall' ? [[b.id, `${h.id}:${i}`] as const] : []) : []));
   const here = new Set(own.branch.flatMap(h => h.id ? [h.id] : []));
   const callOf = (by: LineBy): SpecJump | undefined => {
@@ -1047,17 +1049,18 @@ function reviewOf(work: WorkFacts, o: { over: boolean; promises: number }): Spec
   if (!work.needed || o.over || wire.keptAt) return;
   return (st && progressOf(st, key, { needed: true, gone, summary: false })) ?? { ...NO_REVIEW, of: o.promises + work.lines.length + 1, lines: { done: 0, of: work.lines.length, open: work.lines.map(line => ({ line, key: '', state: 'never' })) } };
 }
-/** One line for each worker that wrote a report or recorded a result. */
-function teamOf({ wire, record }: WorkFacts): SpecTeamLine[] {
-  const by = new Map<string, { report?: string; promises: Set<string>; results?: Map<string, { said: string; part?: string }[]> }>();
-  for (const { key: report, name, promises } of wire.reports) by.set(name, { report, promises: new Set(promises) });
+/** One line for each worker that wrote a report or recorded a result, and for each report that is nobody's here. */
+function teamOf({ wire, record, owners }: WorkFacts): SpecTeamLine[] {
+  const by = new Map<string, { name: string; report?: string; promises: Set<string>; results?: Map<string, { said: string; part?: string }[]> }>();
+  for (const { key: report, name, promises } of wire.reports) by.set(owners?.get(report) ?? report, { name, report, promises: new Set(promises) });
   for (const r of record?.st?.results ?? []) {
-    const name = r.by.name ?? (r.by.role === 'chat' ? 'Chat' : 'Worker'), one = by.get(name) ?? { promises: new Set<string>() };
-    by.set(name, one);
+    const who = recordedBy(r.by), one = by.get(who) ?? { name: r.by.name ?? (r.by.role === 'chat' ? 'Chat' : 'Worker'), promises: new Set<string>() };
+    by.set(who, one);
     one.results ??= new Map();
     if (!r.promise) continue;
     one.promises.add(r.promise);
     one.results.set(r.promise, [...one.results.get(r.promise) ?? [], r]);
   }
-  return [...by].map(([name, { report, promises, results }]) => ({ name, ...(report ? { report } : {}), promises: promises.size, ...(results ? { met: [...results.values()].filter(r => metWhole(r as never)).length } : {}) }));
+  return [...by.values()].map(({ name, report, promises, results }) => ({ name, ...(report ? { report } : {}), promises: promises.size, ...(results ? { met: [...results.values()].filter(r => metWhole(r as never)).length } : {}) }));
 }
+const recordedBy = (by: LineBy): string => by.chat && by.worker ? workerOf(by.chat, by.worker) : by.session ?? '';

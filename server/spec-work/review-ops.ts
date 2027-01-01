@@ -79,7 +79,7 @@ export async function again(caller: LedgerCaller, call: Of<"again">): Promise<st
       if (got.outdated) out.set(s, got.state === "words" ? "its words changed" : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 5)}` : got.state === "code-unreadable" ? `it was read with a file that can't be read now: ${some(got.files ?? [], 5)}` : "it couldn't be checked at an earlier commit");
     }
     for (const s of mended) if (s !== JOURNEY && !out.has(s)) out.set(s, "a difference on it was fixed");
-    const adds = headingsToAdd(d).map((h) => `Add ${h} to the draft, a title is enough: an open difference that no promise covers goes there. Then call again, and it is reviewed too.`);
+    const adds = headingsToAdd(d).map((h) => `Add ${h} to the draft, a title is enough: an open difference that no promise covers goes there. Then call spec_review with op "again", and it is reviewed too.`);
     if (!out.size && !fresh.length && !mended.length && !(await r.of(JOURNEY)).outdated) refuse(["Nothing that was reviewed has changed, and no fix waits for a review.", ...adds].join("\n"));
     const subjects = [...out.keys(), JOURNEY], had = lastOf(d.f.agains, (a) => a.root === d.place.root);
     // The same call again, before anything of it was looked at.

@@ -550,8 +550,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T17:35Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
+      "at": "2026-12-29T13:07Z",
+      "source": "pi-session:ffacd368-ab28-40ce-9549-f415f1c88e1e#fd859648"
     }
   },
   "§app.session-list/extension-filter": {
@@ -700,13 +700,25 @@
       "server/state-stores.test.ts",
       "server/session-fork-routes.test.ts",
       "src/components/SessionRowMenu.tsx",
-      "src/lib/drag-overlay.ts"
+      "src/lib/drag-overlay.ts",
+      "src/lib/drag-overlay.test.ts",
+      "src/lib/session-context-menu.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T17:35Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
-    }
+      "at": "2026-12-29T13:07Z",
+      "source": "pi-session:ffacd368-ab28-40ce-9549-f415f1c88e1e#fd859648"
+    },
+    "decisions": [
+      {
+        "id": "dec_b36e6f60-627a-41ed-a6c8-5871251d851c",
+        "at": "2026-12-29T13:06:18.967Z",
+        "statement": "A scratch session can be put into a group, like any other session.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "spec writer"
+      }
+    ]
   },
   "§app.session-list/guide-lines": {
     "kind": "behavior",
@@ -1056,8 +1068,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-29T13:07Z",
+      "source": "pi-session:ffacd368-ab28-40ce-9549-f415f1c88e1e#fd859648"
     }
   },
   "§app.session-list/organizations": {
@@ -1208,8 +1220,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-29T13:07Z",
+      "source": "pi-session:ffacd368-ab28-40ce-9549-f415f1c88e1e#fd859648"
     }
   },
   "§app.session-list/saved-listing": {
@@ -1249,14 +1261,15 @@
       "§app.session-list/ordinary-surfaces",
       "§app.session-list/archive-cleanup",
       "§app.chat-homes/lifetime",
-      "§app.chat-homes/layout"
+      "§app.chat-homes/layout",
+      "§app.session-list/groups"
     ],
     "authority": "accepted",
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T17:35Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
+      "at": "2026-12-29T13:07Z",
+      "source": "pi-session:ffacd368-ab28-40ce-9549-f415f1c88e1e#fd859648"
     },
     "code": [
       "shared/scratch-sessions.ts",
@@ -1299,7 +1312,25 @@
       "src/lib/home-sessions.test.ts",
       "shared/scratch-sessions.test.ts",
       "server/default-start.ts",
-      "src/lib/start-session-sova.ts"
+      "src/lib/start-session-sova.ts",
+      "src/components/GroupView.tsx",
+      "src/lib/group-pane.ts",
+      "src/lib/session-actions.test.ts",
+      "server/session-fork-routes.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_8aa3d76f-a218-4fda-abd8-1eedd2c9f516",
+        "ask": "When a scratch session is in a group, should Delete All… on the Scratch heading still delete it?",
+        "chosenOption": "Delete them too, and say how many",
+        "recommendation": "Delete them too, and say how many",
+        "rationale": "A scratch session is still a throwaway chat wherever it is filed, and it is still listed under Scratch, so the button under that heading should clear what the heading lists. The added line covers the one real risk.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-29T13:03:23.488Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Delete them too, and say how many"
+      }
     ]
   },
   "§app.session-list/search": {

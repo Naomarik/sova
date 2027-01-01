@@ -194,6 +194,26 @@
     ],
     "note": "Read the guide's page against the changed words. The site was not built and the page was not opened in a browser for this. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
+  "§site.docs/scratch-sessions": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "80d759d14affea13a5c5d777d68c4da2b64bebb6b7a406ba59514fdbfc972c7f",
+    "wordsSha256": "119c53ade8e4e46cbdd920475cabf08c4196feb58432ce512155d703c3d325c8",
+    "files": [
+      {
+        "path": "site/src/content/docs/scratch-sessions.md",
+        "state": "present",
+        "sha256": "2754a20b93b7cd75546e0de8254bc3c0e1e97586f5f54999f20b10fd08981a20"
+      },
+      {
+        "path": "site/src/data/docs.ts",
+        "state": "present",
+        "sha256": "e1b87d1294559395c3ccdb95fd29958d2bb13660ded252c47161a8308addd55e"
+      }
+    ],
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. Read the help page's source against this list. The site was not built and the page was not opened."
+  },
   "§site.docs/spec-mode": {
     "by": "the user (Land)",
     "at": "2027-01-01T18:48:21.504Z",

@@ -30,7 +30,7 @@ a group, and no group that can't be opened as a workspace.
 | The group composer is a mode, off by default | A workspace opens with each member's own composer and nothing else at the foot. `Send to All` in the head swaps every pane composer for the one group composer, and its `×` swaps them back. There is one kind of composer on screen at a time, never two rows of them |
 | The pre-check is also what makes this surface testable for nothing | A refused batch has no side effects, so the whole refusal path — parsing, the banner, every member named in Sova's words, `Send to the Rest`, the draft surviving — can be exercised against a real server with **zero model calls**, e.g. by a group whose members are all TUI-live. A transactional design would have something to undo on every run. Noted beside the decision because it is a property of it, not a testing trick |
 | All-or-nothing is a **pre-check**, not a transaction | The server checks every member before it prompts any of them, so the refusal is complete and nothing is half-sent by our own doing. A member lost *between* the check and the send (a TUI grabs it in the same second) makes the batch partial, and we say so — a prompt a model is already answering cannot be recalled, and claiming otherwise would be the one lie this surface can't afford |
-| Promote removes from the group; Archive removes and archives | Neither deletes a transcript. Both are the group's writes, never the session file's |
+| Promote removes from the group; Archive removes and archives | Neither deletes a transcript. Both are the group's writes, never the session file's. A scratch member has Delete in Archive's place, and that one does delete the session (§workspace.groups/group-lifecycle) |
 | A group survives being emptied | See "Emptying a group". Every group, an older build's `autoDissolve` group included (§workspace.groups/legacy-groups): nothing deletes a group but Dissolve and Delete group |
 | Announcements and DOM ids are pane-scoped | Three panes finishing in the same second must read as three facts, each naming its member |
 
@@ -353,7 +353,9 @@ apply verbatim. What changes is scoping and chrome:
   `Archive` is absent rather than relabelled, because the archive half isn't available (§app/session-list
   "Archiving") and a word that only sometimes archives is the lie this set exists to avoid.
   `Remove From Group` is what a member you want out but not archived has always needed — without
-  it the only remove-and-stay gesture would be `Promote`, which doesn't stay.
+  it the only remove-and-stay gesture would be `Promote`, which doesn't stay. A scratch session
+  (§app.session-list/scratch) is never archived: its menu has `Delete` in `Archive`'s place, which
+  deletes the session itself (§workspace.groups/group-lifecycle).
 - **`Open`** is a link to `#/s/{path}`: the member alone, at full width, out of the workspace but
   still in the group.
 - **Scroll** is the pane's own `.pane`. Jump to Latest (§chat/transcript) is per pane and sits inside it.
@@ -368,7 +370,7 @@ apply verbatim. What changes is scoping and chrome:
 | Archived **while still a member** — archived from its own pane, or from anywhere else, without leaving the group | The chat, read normally, with a neutral `.chip` "Archived" in the pane head and no composer, only its bar: the line "This session is archived. Unarchive it to send." and an `Unarchive` button (§chat.transcript/instant-open, "An archived chat") **Archiving is the close gesture**: the server disposes the held runtime, so this pane's `/ws/chat` closes from the server side while the pane is still mounted. That close is **expected** — the pane keeps rendering the transcript it has and shows the Archived chip, never the disconnected or busy banner a single-session view would show for the same event. This is the only state in which that happens; an **archived-out** session is not a member and has no pane (see Archive) | Excluded, reason "archived" |
 | Config error | The §app/shell open-failure banner, in the pane's own banner slot, with its own actions (Reconnect · Archive, as appropriate to the diagnosis). The transcript area keeps whatever loaded | Excluded, reason "can't be opened" |
 | Foreign-write busy | The `busy` banner the single-session view already shows, with its `Reconnect (force)` action, and the composer disabled | Excluded, reason "another program is writing to it" |
-| Gone from disk (the session file, checked by shape plus one async stat — never a sync stat, and never the member's `cwd`) | The pane is replaced by an `.empty` inside the pane: **"This session's file is gone."** Its transcript was deleted outside Sova. Removing it from the group is all that's left. · button `Remove From Group` | Excluded, reason "the file is gone" |
+| Gone from disk (the session file, checked by shape plus one async stat — never a sync stat, and never the member's `cwd`), but not a scratch member seen here (below) | The pane is replaced by an `.empty` inside the pane: **"This session's file is gone."** Its transcript was deleted outside Sova. Removing it from the group is all that's left. · button `Remove From Group` | Excluded, reason "the file is gone" |
 **The gone member keeps its pane, its place and its name.** The `.empty` renders at the member's
 position in the row and in its tab, called what this tab last saw it called (a `lastSeen` summary
 cache), because a member that silently drops out between polls is exactly the loss this state
@@ -380,8 +382,16 @@ moment before the workspace opened may not be in the first list yet, and a just-
 one thing "file is gone" must never be said about; before that load a member with no row is absent, the
 same as it ever was.
 
-**The assignment outlives the file on purpose.** `dropGroupAssignments` runs only from Archive
-cleanup (ids it deleted itself), never on the listing pass — a prune there would race this pane's
+**A scratch member leaves with no message.** When the row of a member this workspace last saw as a
+scratch session (§app.session-list/scratch), or of one deleted in this tab, disappears from the list,
+the member is taken as deleted (`goneMembers` in `src/lib/group-pane.ts`): its pane leaves without
+"This session's file is gone.", in every window with the workspace open. A scratch member whose file
+was removed outside Sova leaves the same way. It is still assigned to the group, so the message
+appears for it only when the workspace is next opened with nothing seen of it yet (after a reload,
+say). An ordinary member whose file is missing still shows the message.
+
+**The assignment outlives the file on purpose.** `dropGroupAssignments` runs only where Sova itself
+deleted the session (Archive cleanup, archiving an empty session, a scratch session's Delete), never on the listing pass — a prune there would race this pane's
 own `Remove From Group`, and the member would vanish silently instead of rendering this state.
 Removing the ghost is the user's gesture, **by session id** (`POST /api/session-groups/assign
 { id, groupId: null }` — there is no file left to resolve a path through; the id form is
@@ -389,7 +399,7 @@ removal-only), and like any other last-member removal it leaves the group standi
 (§workspace.groups/group-lifecycle). The group composer counts these members in its foot (`· 1 file gone`) so a
 send the server refuses on one is a confirmation, not a discovery.
 
-The assignment outlives the file **on purpose**: the server prunes a member's group assignment only from Archive cleanup (ids it deleted itself, inside Sova), never on the listing pass — a prune there would race this pane's own Remove From Group and the member would vanish silently instead of rendering this state. Removing the ghost is the user's gesture (`POST …/assign { id, groupId: null }`, the store keys on ids so no file is needed), and like any last-member removal it leaves the group standing. A reader tempted to "clean up" stale assignments in the lister owns re-deriving who else deletes members.
+The assignment outlives the file **on purpose**: the server prunes a member's group assignment only for a session it deleted itself, never on the listing pass — a prune there would race this pane's own Remove From Group and the member would vanish silently instead of rendering this state. Removing the ghost is the user's gesture (`POST …/assign { id, groupId: null }`, the store keys on ids so no file is needed), and like any last-member removal it leaves the group standing. A reader tempted to "clean up" stale assignments in the lister owns re-deriving who else deletes members.
 
 The excluded count is always visible in the group composer's foot, never discovered at send time.
 
@@ -625,7 +635,8 @@ follows the mode alone — never where the caret is or what a box holds.
 
 ## §workspace.groups/group-lifecycle — Group lifecycle
 
-All three are writes to the group registry. None of them touches a session's JSONL. The workspace
+Promote, Archive and Dissolve are writes to the group registry. None of them touches a session's
+JSONL; only a scratch member's Delete does, by deleting the session. The workspace
 takes members out and dissolves the group; it never adds one. A session joins a group only from
 the sidebar (§app.session-list/groups: dragging a row onto the group),
 the session details' `Move into group` (§app.subagents-pane/tabs), or the Overseer
@@ -658,6 +669,16 @@ the session details' `Move into group` (§app.subagents-pane/tabs), or the Overs
   `Remove From Group`, and its `title` says why: "This session wasn't started in Sova, so
   removing it is all we can do — nothing is archived." One word for two behaviors would be the
   lie here.
+- **Delete, for a scratch member** — a scratch session (§app.session-list/scratch) is never archived,
+  so its menu shows **Delete** where Archive is for the other members; Promote and Remove From Group
+  work as for any member. It is the same Delete as everywhere else: one press, at once, no confirm
+  and no undo, through `POST /api/sessions/delete {path}` alone, with the same toasts. While the agent
+  or a helper of it works, or a terminal holds the session, it is `aria-disabled` with Delete's own
+  reason ("The agent is working. Stop it first." · "It is open in a terminal. Close it there
+  first."). The server takes the session out of the group as it deletes it, so there is no separate
+  removal to half-succeed: a refused or failed Delete leaves the member and its pane where they are.
+  Once it is deleted its pane leaves, focus moves to its neighbour as after Archive, and the workspace
+  stays open; the member isn't left behind as "This session's file is gone."
 - **Dissolve** — `DELETE /api/session-groups/{id}`, the existing route, asked in place in the
   head: "Dissolve “{name}”? Its 4 sessions stay in the list." Then route to `#/`. Sessions are
   never touched, exactly as §app/session-list already promises. **The word differs from the sidebar's on
@@ -668,7 +689,7 @@ the session details' `Move into group` (§app.subagents-pane/tabs), or the Overs
 ### Emptying a group
 
 **A group stands empty.** Its name is the user's work, so taking out its last member — Promote,
-Remove From Group, Archive, or removing a member whose file is gone — leaves the group in the
+Remove From Group, Archive, a scratch member's Delete, or removing a member whose file is gone — leaves the group in the
 sidebar and the workspace on screen, showing the empty state below. There is no exception: a
 group an older build marked `autoDissolve` (§workspace.groups/legacy-groups) stands empty like any
 other. `POST /api/session-groups/assign` answers `{ok: true}` and never deletes a group; only

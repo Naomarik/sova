@@ -191,10 +191,8 @@ label and does nothing. A right-click opens no menu (menus open only through Sov
 - **Open beside this chat** opens the picked chat in the workspace of the group both chats are in
   (§workspace/groups). It never moves a chat into a group; otherwise it's disabled and says why:
   "Open a chat first: it opens beside that one.", "This is the chat that's open.", "Chats stand
-  side by side in a group's workspace. This chat isn't in one.", "It isn't in {group}, this chat's
-  group. Move it there first (right-click it in the list, then Move to Group).", or, for a scratch
-  session (§app.session-list/scratch), "It can't go in {group}, this chat's group: scratch sessions
-  stay in Scratch."
+  side by side in a group's workspace. This chat isn't in one.", or "It isn't in {group}, this chat's
+  group. Move it there first (right-click it in the list, then Move to Group)."
 - **Session details** opens Session details on that session's Session tab. **Rename…** and
   **Archive** do what Rename this session and Archive this session do, on that session.
 - **New session in {project}** opens New Session with the project's root chosen.

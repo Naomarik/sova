@@ -1306,16 +1306,16 @@
   },
   "§design.copy-deck/sidebar": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
     "recordSha": "5837c0e4478c527ba8090c03cb79606703de5f9aa96b0441fa591572c1cf6d3f",
-    "wordsSha256": "4dc8581a96b23befc65a76c586c8a28575d4abcfc568b6436610c196cd5b0d81",
+    "wordsSha256": "2eb58af123ba7ee18018db871e49ea762ee0e6bbddd4ae9a513aec1ec6a27820",
     "files": [
       {
         "path": "shared/scratch-sessions.ts",
         "state": "present",
-        "sha256": "559ae8a773f409363b750bee3585a501337a6fdc36560f726ee4805aac913249",
-        "oid": "d6e1567b4270dcec88b131e71a189bdb19fa8355"
+        "sha256": "a436601c0887ce8ba81f6ee54b2b71d1412d5825841beb63390df914908ec87d",
+        "oid": "97a7ec7b1aa1efd68ab2ba4544e3184958d6579c"
       },
       {
         "path": "src/components/NeedsYouRow.tsx",
@@ -1326,26 +1326,26 @@
       {
         "path": "src/components/ScratchDeleteAll.tsx",
         "state": "present",
-        "sha256": "bde5ed5b74f4e4fb9d013c780363c3130c86cdbbf1c5663bcdc2c2fcb7da2a59",
-        "oid": "1cc6bc7dbeded280c204cbd9b6a190eecfc7d277"
+        "sha256": "b263bfef27d030054034a16e668131e3043034a3290d9997d4196d099080492c",
+        "oid": "3837154df6b61435a0392847d894550b7ed9f8ee"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a",
-        "oid": "d9c2ac0b05b6afe82fbfa7b483df0e49555ed50b"
+        "sha256": "8583136d51b6e10ec3894b835780bf431acbe1f3202a2525693219de9858a9c4",
+        "oid": "6fe93bd4c01546ea844010fd2917a5d7e3ac1389"
       },
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2",
-        "oid": "a0cde0e56db9cf6b24ea625a589bcdd95d2af7ec"
+        "sha256": "7d58b8ba127f9a9fd594f35f4c231aaf7f767011520aea7569e8a27e61138dd7",
+        "oid": "e0fff2cf5d10dc6ba94f6e045ffb11a6fc1abc9d"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0",
-        "oid": "4d35d3406821a17392add0853b26b06c3644e95f"
+        "sha256": "e6a2d84fd03b8fad73766d9163c8abe2ee36925a52b1da95b26685bb9361bb6c",
+        "oid": "e50630fd66120c4022ed07c5017e81cc2264432d"
       },
       {
         "path": "src/lib/archive-block.ts",
@@ -1380,8 +1380,8 @@
       {
         "path": "src/lib/drag-overlay.ts",
         "state": "present",
-        "sha256": "7ca9debb0a9695a6d975191b80fdff5d6997f2ed53ae1c9c3e868334e7835a27",
-        "oid": "daeca1d039b5c3189caf127ffe5bdef3db693b46"
+        "sha256": "491cd7f15ca11c095fa333969e3b6204368327e26527673f77859d41fe63ee86",
+        "oid": "5e9c6ca80e0be05e540c71d8278579264691bfaa"
       },
       {
         "path": "src/lib/needs-you-row.ts",
@@ -1416,26 +1416,26 @@
       {
         "path": "src/lib/regions.ts",
         "state": "present",
-        "sha256": "660387844dfe63425e871b8c5c6ebc5c58ae6dbb6bdc8a95ad61d7d9d5b24a06",
-        "oid": "e8f6514a797b647cfafd72da16688f658caebd8e"
+        "sha256": "cc30e1fc957a9dd542f351fb094cfb74768525d9def1239e63c4314e454b85af",
+        "oid": "39c9d146537e759dfa080c26ccfdd9f4c2c6e735"
       },
       {
         "path": "src/lib/row-card.ts",
         "state": "present",
-        "sha256": "ec76ee8bb85991f59094e9dbf5a14404e9889060541e8587fb052b25037684bd",
-        "oid": "82781e73e6a9ceed2b05df44d6c13c0952771751"
+        "sha256": "7b04b5ec233aba30502e5c5dd6ea1f6d9c28f7bddbff44c11b847fee79dba895",
+        "oid": "ed023e904ec0e70261736c181ba56d239a05e01c"
       },
       {
         "path": "src/lib/row-place.ts",
         "state": "present",
-        "sha256": "0e588105df986d7ba022174c98424d5eb4475ae27374f40f8a1c691206c4074a",
-        "oid": "3bbabfd2d5887203a0515c427329c71beaf9c105"
+        "sha256": "57cb1a7d91eb2e3c6e43b238a9d4e5e42e5981ad5576ab5f5c4b5724d9eddbf1",
+        "oid": "5dedca7762861b9c35f5c98df93b576e26ffb226"
       },
       {
         "path": "src/lib/scratch.ts",
         "state": "present",
-        "sha256": "aa59ac33aa0827646b8b74ed6a8af5fb00c585c42d53ba3d37e0440cf333835a",
-        "oid": "4d7052f41ab5dd8148e0edb090e2a63a49819174"
+        "sha256": "4c2c7f5c558e54a6c9d44bf8c10e440ba21d89950a78e176a2972138f52f3040",
+        "oid": "6126ea7d310a9e9109566a0d9b5e593bfde6dda1"
       },
       {
         "path": "src/lib/session-row.test.ts",
@@ -1452,17 +1452,17 @@
       {
         "path": "src/lib/signals.ts",
         "state": "present",
-        "sha256": "e00cdb3c490514617a9941e379b2d6ffea46cb96259e2762f3dc5365ba756299",
-        "oid": "0b1659d1ee8c6cdd169871864eb05928d4e28b55"
+        "sha256": "56566ecc6a49ddbfd9a2c4be8493bfee76d910199476692f36fdf035c20549a8",
+        "oid": "2fff750e3b3a4ab419e2521359f487aa0198b54f"
       },
       {
         "path": "src/lib/waiting.ts",
         "state": "present",
-        "sha256": "a8368052122c2cf9b69526f54d5948f33d6a273e21f19baba60cae4ddc699c88",
-        "oid": "29bb9a35dc6de3db7aaadc505845547599897ffa"
+        "sha256": "fc6821b802a8e43b1e9e3df4059caa2ff799e1e137b73971b15962964a95cee7",
+        "oid": "7c67add94a4aa28fc05b0303d1cd9ec7afbdec30"
       }
     ],
-    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: the Overseer button's title in Sidebar.tsx, which adds its key in brackets through withKey. Master's scratch-session wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: sidebar hover text."
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. Each new string read against the code; the hint, announcement, Delete line and Delete All lines are pinned by unit tests, and the checker read them on screen at 1440 and 390. The terminal reason is by unit test only."
   },
   "§design.copy-deck/spec-tab": {
     "by": "the user (Land)",
@@ -1668,6 +1668,15 @@
     "wordsSha256": "e861693ee9d9c8c1a6a0209d0dd479d4d0f3c6ecaba7bd677d3455e843d1f966",
     "files": [],
     "note": "At 016da34cf. Compared each changed string with timeline.ts and timeline-workers.ts and with the titles, lines, spoken text and tooltips the tests assert, the names in full for a start of 30 workers included. Timeline, timeline-workers, timeline-idle and worker-history tests: 84 pass. Rows of the table this change didn't touch were not rechecked. Not looked at in a browser."
+  },
+  "§design.copy-deck/workspace": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "9f9b30a0143d487877576380c73a77d3ea23b49d20ef70b842520170c7bb3ec2",
+    "wordsSha256": "d2e43f265c8898165f97aff0000c5f9fe6a69b8f544ec3408ef38ec8a16b28c4",
+    "files": [],
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. Each new string read against the code. The checker saw the pane menu's Delete and its title at 1440 and 390, and the missing-file message for an ordinary member at 1440 only. The terminal reason is by unit test only."
   },
   "§design.copy-deck/your-click": {
     "by": "the user (Land)",

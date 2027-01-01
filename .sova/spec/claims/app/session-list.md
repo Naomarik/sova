@@ -1159,12 +1159,12 @@ loses nothing. A damaged file is kept aside and the region starts with no groups
 one shows none and refuses every change (500); a newer Sova's is used (§app.server-runtime/state-files). `GET /api/session-groups` lists them; the other routes are in `shared/protocol.ts`.
 
 **A group is additive.** It never moves a session out of its region or out of its own place in the
-list: a grouped session still shows under Folders, its project's block or the Archive, so the same row can
+list: a grouped session still shows under Folders, its project's block, Scratch or the Archive, so the same row can
 appear in a group and below it at once. A session belongs to **at most one** group.
 
 **Who can be grouped.** Every main thread that no organization owns (`canJoinGroup` in
-`src/lib/regions.ts`): every ordinary session (§app.session-list/ordinary-surfaces), and a
-registered project's own sessions as well — its overseer's conversations and its builds, whether
+`src/lib/regions.ts`): every ordinary session (§app.session-list/ordinary-surfaces), scratch
+sessions included, and a registered project's own sessions as well — its overseer's conversations and its builds, whether
 the operator or the project's overseer started them. A group draws and counts such a session like any
 other member while it keeps its place in its project's block; it still stays out of Folders, Needs
 you, Recent and the Archive as before. **Organization sessions are never grouped**, like the
@@ -1172,11 +1172,12 @@ Overseer's files and worker sessions: the Groups region never draws one, and the
 group tiles, the session pane's `Move into group`, the Overseer and the server
 (`POST /api/session-groups/assign`, 400) all refuse it with "Organization sessions stay with their
 project." — on the disabled control, as its reason, before the press (the Overseer says the
-server's reason in its reply). **Scratch sessions are never grouped** either
-(§app.session-list/scratch): the row menu's Move to Group… and the session pane's `Move into
-group` are disabled with "Scratch sessions stay in Scratch.", dragging one offers no group at all
-(only Delete, §app.session-list/drop-overlay), and the server refuses the assignment with that sentence (409). An assignment made before this rule is kept on the server and not
-drawn; a group left holding only such sessions shows as empty. A group opened as a workspace
+server's reason in its reply). An assignment made before this rule is kept on the server and not
+drawn; a group left holding only such sessions shows as empty. **A scratch session joins a group
+like any other** (§app.session-list/scratch), through every way in: dragging it, the menus' Move to
+Group…, the session pane's `Move into group`, the Overseer and the server. Its group draws it with
+its `Scratch` chip and counts it, it stays listed under Scratch too, and one group may hold scratch
+and other sessions together. A group opened as a workspace
 (§workspace.groups/data) lists exactly the sessions its sidebar group draws, by the same rule
 (`groupMembersOf`).
 
@@ -1451,7 +1452,7 @@ order, `role="link"` and `aria-disabled`, so its reason is read before any press
 
 Dragging a session row doesn't aim at a target in the list. It opens a **drop overlay**: one
 compact panel that holds every place the row can go, a target per group, `+ New group`, and
-Archive (a scratch row's one place is Delete, below). In the list a group or the Archive region is usually off screen or scrolled away; the
+Archive (for a scratch row, Delete in its place, below). In the list a group or the Archive region is usually off screen or scrolled away; the
 overlay puts every target in view at once, each the size of a session row, as a list the eye
 can read without travelling across the window. It grows with the number of groups toward
 filling the window, and only then do its rows get shorter. A copy of the dragged row floats over
@@ -1538,8 +1539,8 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   accent `+`. With no groups yet its second line reads "No groups yet. Drop here to start one."
   `Remove from “{name}”` comes next, for a grouped row only, dashed with a close mark. The
   groups follow in their creation order, each with a folder icon and its session count. **The
-  bar** holds `Cancel` (three fifths, first) and then, 12px away at the far end, Archive, both
-  48px tall with the icon and label centred. Archive is outlined in the error colour with an
+  bar** holds `Cancel` (three fifths, first) and then, 12px away at the far end, Archive (Delete
+  for a scratch row, below), both 48px tall with the icon and label centred. Archive is outlined in the error colour with an
   error-coloured icon, as a destructive button is, and never filled; its reason, when it can't
   archive, wraps under the label and is read whole. The bar is part of the panel, so it is
   always in view: only the list scrolls. Near the list's top or bottom edge (56px) the list
@@ -1575,14 +1576,15 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   "Already archived.", and an external row the Archive already lists says "Already in the
   Archive." A drop on a disabled tile does nothing but say its reason, as a toast and through
   the polite region.
-- **A scratch row** (§app.session-list/scratch) has one target, **Delete**, in place of the
-  groups and `+ New group`: the list holds that one row and nothing else, and the bar holds `Cancel`
-  alone, since a scratch session is never archived and never grouped. Delete is drawn as Archive
-  is (outlined in the error colour with an error-coloured icon, never filled), with the trash icon,
-  "Delete" and, on its second line, "It goes at once. There is no undo." The bar's `Cancel` takes
-  its whole width. The head reads "Delete “{title}”" in place of "Move “{title}”", the hint "Drop it
-  on Delete. Let go anywhere else to cancel.", and the head has no note. Where Delete can't run now,
-  it is disabled and its second line says why, wrapped and read whole, in Delete's words: "The agent
+- **A scratch row** (§app.session-list/scratch) gets the list any other row gets: `+ New group`,
+  `Remove from “{name}”` when it is in a group, and every group, its own marked `Current`. Only the
+  bar differs: a scratch session is never archived, so **Delete** stands in Archive's place and there
+  is no Archive. Delete has Archive's size and look (outlined in the error colour with an
+  error-coloured icon, never filled), with the trash icon, "Delete" and, under the label, "It goes at
+  once. There is no undo.", wrapped and read whole. The head reads "Move “{title}”" as for any row,
+  with the hint "Drop it on a group or on Delete. Let go anywhere else to cancel." Another
+  computer's scratch row gets the head's note like any of that computer's sessions. Where Delete
+  can't run now, it is disabled and its second line says why, wrapped and read whole, in Delete's words: "The agent
   is working. Stop it first." while its agent is mid-reply or a helper of it works, "It is open in
   a terminal. Close it there first." while a terminal holds it. A drop on it then says "Couldn't
   delete “{title}”. {reason}" as a toast and through the polite region, and deletes nothing.
@@ -1605,8 +1607,7 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   (§app.session-list/scratch): "Deleted “{title}”." only once the server's answer names its id,
   otherwise "Couldn't delete “{title}”." with the server's reason (a refusal while it works
   included), and the home page (`#/`) if that session was open. The row leaves the list at the
-  server's `chat.removed` event. A delete is a drop only here: no other row has a Delete target,
-  and on a scratch row every other place, Cancel included, cancels.
+  server's `chat.removed` event. No other row has a Delete target.
   On `+ New group`, the overlay closes and the New
   group dialog opens (below). On `Cancel`, on empty space, or on Escape, a `pointercancel` or the
   window losing focus, the overlay closes and nothing happens. The drop's `click` never reaches
@@ -1625,8 +1626,8 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   card still follows the pointer, since that is position rather than animation.
 
 **Accessibility.** Opening it announces "Moving “{title}”. Drop it on a group, Archive, New
-group, or Cancel." through the polite region (for a scratch row, whose one target is Delete:
-"Moving “{title}”. Drop it on Delete or Cancel."). Escape cancels. Every tile carries its words, and
+group, or Cancel." through the polite region (for a scratch row: "Moving “{title}”. Drop it on a
+group, Delete, New group, or Cancel."). Escape cancels. Every tile carries its words, and
 disabled tiles carry `aria-disabled` and their reason. The overlay is a pointer gesture: a
 keyboard files a session with the session pane's `Move into group`, which does the same change.
 
@@ -1693,7 +1694,7 @@ same toasts.
   - **A scratch session** (§app.session-list/scratch) has **Delete** in Archive's place. It deletes
     the session at once, with no confirm and no Undo, and says "Deleted “{title}”." once the
     server confirms. While its agent or a helper works it is disabled with "The agent is working.
-    Stop it first." Its Move to Group… is disabled with "Scratch sessions stay in Scratch."
+    Stop it first." Its Move to Group… is any session's, above.
 - **While it is open.** The menu stays on its session: a list refresh redraws its rows from the
   session as it is now, and closes the menu when the session has left the list.
 
@@ -2208,7 +2209,8 @@ for the same reason: something other than the operator runs them.
 A **scratch session** (§app.session-list/scratch) is not special: it stays ordinary, so Needs you,
 Recent, the search and the overview's counts list it as before. Only its place differs: Folders,
 a project's block and the Archive with its date sections leave it out, and the Scratch region
-lists it instead. The Groups region never holds one.
+lists it instead. It joins a group like any other ordinary session, and stays in Scratch too
+(§app.session-list/groups).
 
 **The ordinary surfaces**, each of which leaves every special kind out:
 
@@ -2257,8 +2259,8 @@ numbers: §app.session-list/search, "Count".
 ## §app.session-list/scratch — Scratch sessions: throwaway chats you delete by hand
 
 A **scratch session** is a chat for a quick question or a try-out. It doesn't belong to any folder
-of yours, never mixes with your real work, and when you're done with it you delete it outright. It
-is a session like any other while it runs (same composer, same model menu, same tools). It differs
+of yours, is listed apart from your real work (and beside it only in a group you put it in), and when
+you're done with it you delete it outright. It is a session like any other while it runs (same composer, same model menu, same tools). It differs
 in four ways: where it runs, where it is listed, that it can never be archived, and how it goes.
 
 - **Starting one.** In the New Session dialog (§app/new-session-dialog), **Create Scratch
@@ -2329,27 +2331,30 @@ in four ways: where it runs, where it is listed, that it can never be archived, 
   when it holds no session (or no hit). Collapsed, its head carries Busy's pulsing dot while an agent
   works in one of its sessions, as the Folders head does. It has no door on the collapsed spine
   and no Name {n} sessions button (§app.session-list/auto-titles): its head's only tool is
-  **Delete All…**. A scratch session is listed **only** there: never in Folders, never under a project,
-  never in the Archive or its date sections. Needs you, Recent and search still show it
-  (§app.session-list/ordinary-surfaces). The row (first on its meta line), and the open session's
+  **Delete All…**. Scratch is a scratch session's one place in the list: it is never in Folders, never
+  under a project, never in the Archive or its date sections. Needs you, Recent and search still show
+  it (§app.session-list/ordinary-surfaces), and so does its group while it is in one (below). The row (first on its meta line), and the open session's
   head (before the TUI chip), carry a plain `Scratch` chip, a tag with no dot
   (§app.session-list/chip), titled "A scratch session: delete it when you're done."
 - **Never archived.** A scratch session has no Archive anywhere. The Session tab's trash button
   reads **Delete Scratch Session**. The row's menu (§app.session-list/row-menu) and the Agents
-  board's ⋯ menu (§app.insights/team-cards) show **Delete** where Archive would be. Dragging its row
-  offers Delete alone, never Archive or a group (§app.session-list/drop-overlay). The open-failure banner offers no Archive
+  board's ⋯ menu (§app.insights/team-cards) show **Delete** where Archive would be, and so do the drop
+  overlay a dragged row opens (§app.session-list/drop-overlay) and its pane's menu in a group's
+  workspace (§workspace.groups/group-lifecycle). The open-failure banner offers no Archive
   (§app.shell/the-open-failure-banner), and the profile chip has no Stop {Label}, which archives
   (§chat.profiles/after-first-message). `POST /api/sessions/archive` refuses it
   (409), and so does every other archiver, the Overseer's `sova_archive` (§app.overseer/tools)
   included: "That is a scratch session: only you delete scratch sessions, and they are never
   archived." As a safeguard, landing a branch and removing a worktree never archive a scratch
   session, even one that somehow ran in that worktree.
-- **Not filed elsewhere.** Move to Group… is disabled on a scratch row, reading "Scratch sessions
-  stay in Scratch.", and the server refuses to put one in a group with the same sentence (409).
-  Transport (moving it to another computer) is not offered, and the server refuses it too (409):
+- **It can be in a group.** A scratch session joins, changes and leaves a group in every way any
+  other session does (§app.session-list/groups), with the same toasts. It stays a scratch session
+  there: it keeps its chip and its row under Scratch, is still never archived, and Delete deletes it
+  for good and takes it out of the group, which stays, even empty.
+- **It stays on this computer.** Transport (moving it to another computer) is not offered, and the server refuses it (409):
   "A scratch session stays on this computer." (§app.transport/start).
 - **Deleting one: one click, no confirm, no undo.** Delete (the Session tab's button, the row
-  menu, the board's ⋯, a drop on the drop overlay's Delete) removes the session at once, through `POST /api/sessions/delete {path}`. It
+  menu, the board's ⋯, the pane menu in a group's workspace, a drop on the drop overlay's Delete) removes the session at once, through `POST /api/sessions/delete {path}`. It
   removes everything Clean Up's delete of one session removes (the conversation, the chat's home
   with its helpers' conversations and records, its draft, title, tags, group and the rest,
   §app.chat-homes/lifetime), and what an ordinary chat loses when it is archived: the files holding
@@ -2365,7 +2370,8 @@ in four ways: where it runs, where it is listed, that it can never be archived, 
   - **Said only once it's done.** The toast "Deleted “{title}”." shows only when the server's answer
     names this session's id as deleted. Any other answer says "Couldn't delete “{title}”." with the
     server's reason, or "The server didn't say it was deleted." If that session was open, the page
-    goes to the home page (`#/`). The row leaves the list at the server's `chat.removed` event.
+    goes to the home page (`#/`); a group's workspace stays open and only the session's pane leaves it
+    (§workspace.groups/group-lifecycle). The row leaves the list at the server's `chat.removed` event.
   - **Refused with its reason, never silently.** While the agent is mid-reply, or a helper of it
     is working, Delete is disabled and says "The agent is working. Stop it first." (a press on the
     disabled Session-tab button says it as a toast, since a phone has no hover). The server
@@ -2379,8 +2385,10 @@ in four ways: where it runs, where it is listed, that it can never be archived, 
   Up…), shown while this computer has a scratch session: a peer's scratch rows aren't counted,
   since the route deletes only this computer's own. It opens an `alertdialog`, like Clean Up's
   confirm (§app.session-list/archive-cleanup), with focus starting on Cancel and Escape cancelling.
-  The dialog names how many scratch sessions will go, says it can't be undone, and says how many
-  are still working and will stay; when all of them are, nothing can be deleted now and its
+  It deletes the ones in groups too, and the dialog says so. The dialog names how many scratch
+  sessions will go, says it can't be undone, says on a line of its own how many of those that will go
+  are in groups ("2 of them are in groups and go too."; no line when none is), and says how many are
+  still working and will stay, whether in a group or not; when all of them are, nothing can be deleted now and its
   destructive button is disabled. An extension's filter can take the button away
   (§app.session-list/extension-filter). Confirming sends
   `POST /api/sessions/delete-scratch`, which deletes each scratch session the way Delete does and

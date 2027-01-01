@@ -1,17 +1,151 @@
 {
-  "§workspace.groups/group-lifecycle": {
+  "§workspace.groups/a-pane": {
     "by": "the user (Land)",
-    "at": "2026-12-14T23:53:28.206Z",
-    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
-    "recordSha": "c4795221c1cfaab7988470d06cbe285d7c16a73fd2f0249fd395818df6308981",
-    "wordsSha256": "49ea23579d2c434d825369c01949b395dd141cc7dfac512db8312edaa0b75fac",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "81431566f11bfe4b3e19b67637d32f6ff8860e2ef9b556fccfdd85345973f368",
+    "wordsSha256": "28990add32be7edcc6ac427c99f8fbbc2bd342696f9dd96a4d3d764c7142396f",
     "files": [
       {
         "path": "src/components/GroupView.tsx",
         "state": "present",
-        "sha256": "1b89155a933d032bff15eec7b7153ccd46604e7aa511d03fd9db0115532ec79a"
+        "sha256": "39bc9efc611d086eaed46c9f4ff6adace2ac6f6007e25667997603223aad91b4"
+      },
+      {
+        "path": "src/components/HostStateNotices.tsx",
+        "state": "present",
+        "sha256": "f41f3a8f46219a2a22ef57b88086995496123d2918a26f6a602424462f4757de"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
+      },
+      {
+        "path": "src/lib/group-pane.test.ts",
+        "state": "present",
+        "sha256": "eade2fcdf773cf851eadf474aa1a9a2cd9b3e10fec4ae8f56118026d3bae90c2"
+      },
+      {
+        "path": "src/lib/group-pane.ts",
+        "state": "present",
+        "sha256": "a8515949b48f256cca46860db3b2952ffa464e1d4468a60f3f504ea04d19a54f"
       }
     ],
-    "note": "Group with compressed member unaffected by index/compress changes (sessions-index tests); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. The checker drove a hermetic server at 1440 and 390 wide: a scratch member's menu ends in Delete, an ordinary one's in Archive. The no-row case for a session not started in Sova is by unit test only."
+  },
+  "§workspace.groups/decisions": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "9f9b30a0143d487877576380c73a77d3ea23b49d20ef70b842520170c7bb3ec2",
+    "wordsSha256": "9973be752fec6c390092f942c3789921105c2e10dfd3bf3e569d02a81610af54",
+    "files": [],
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. The checker drove a hermetic server at 1440 and 390 wide: Delete in the workspace deleted a scratch member. That Promote and Archive delete nothing was read in the code, which this commit leaves as it was."
+  },
+  "§workspace.groups/group-lifecycle": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "fd680b72abe088bd4851a8c8e1c08491a99819078d6f8c4f2a71bbe2fae6714b",
+    "wordsSha256": "243c079518274691df89519938d780bc8c3414f3c71c11d4a739c7ac58e24886",
+    "files": [
+      {
+        "path": "server/scratch-delete.test.ts",
+        "state": "present",
+        "sha256": "cdc2aa1c84339921b9f5b3d8243e5b8bc150561c5ed71cc090242f96804923f5"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "2e22e9029c9cd499e4e3a059a62fd0b10809b98e0715185f1bfd705e7fe83798"
+      },
+      {
+        "path": "src/components/GroupView.tsx",
+        "state": "present",
+        "sha256": "39bc9efc611d086eaed46c9f4ff6adace2ac6f6007e25667997603223aad91b4"
+      },
+      {
+        "path": "src/lib/group-pane.test.ts",
+        "state": "present",
+        "sha256": "eade2fcdf773cf851eadf474aa1a9a2cd9b3e10fec4ae8f56118026d3bae90c2"
+      },
+      {
+        "path": "src/lib/group-pane.ts",
+        "state": "present",
+        "sha256": "a8515949b48f256cca46860db3b2952ffa464e1d4468a60f3f504ea04d19a54f"
+      },
+      {
+        "path": "src/lib/scratch.ts",
+        "state": "present",
+        "sha256": "4c2c7f5c558e54a6c9d44bf8c10e440ba21d89950a78e176a2972138f52f3040"
+      },
+      {
+        "path": "src/lib/session-actions.test.ts",
+        "state": "present",
+        "sha256": "a2c071b95e7f6a0c82ff45d82df53f70ec17841db65afe4f515666d6d25f2859"
+      },
+      {
+        "path": "src/lib/session-actions.ts",
+        "state": "present",
+        "sha256": "8960791830e655c2f9412168e1ce5a55356f2fbddd0a7e9b483cb96a19175f62"
+      }
+    ],
+    "note": "Shortfall resolved: deleteScratchSession now drops the group assignment when a step fails after the file is removed; read the fix, its test fails without it and passes with it; typecheck, build, pnpm test and pnpm test:int --changed run on the commit. Browser check at 1440 and 390 predates this server-only fix; refused deletes and a working agent were simulated there."
+  },
+  "§workspace.groups/member-states": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "b3b38c0b8121f413e675d3f1097ca6c3876113ad7378fb9edd060e56897cf4da",
+    "wordsSha256": "292f724f06a4656fd4bbadfa3da1c6ad3e01fa25d3fe555a8317c367362367f8",
+    "files": [
+      {
+        "path": "server/scratch-delete.test.ts",
+        "state": "present",
+        "sha256": "cdc2aa1c84339921b9f5b3d8243e5b8bc150561c5ed71cc090242f96804923f5"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "2e22e9029c9cd499e4e3a059a62fd0b10809b98e0715185f1bfd705e7fe83798"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
+      },
+      {
+        "path": "src/components/GroupView.tsx",
+        "state": "present",
+        "sha256": "39bc9efc611d086eaed46c9f4ff6adace2ac6f6007e25667997603223aad91b4"
+      },
+      {
+        "path": "src/lib/group-pane.test.ts",
+        "state": "present",
+        "sha256": "eade2fcdf773cf851eadf474aa1a9a2cd9b3e10fec4ae8f56118026d3bae90c2"
+      },
+      {
+        "path": "src/lib/group-pane.ts",
+        "state": "present",
+        "sha256": "a8515949b48f256cca46860db3b2952ffa464e1d4468a60f3f504ea04d19a54f"
+      },
+      {
+        "path": "src/lib/session-actions.test.ts",
+        "state": "present",
+        "sha256": "a2c071b95e7f6a0c82ff45d82df53f70ec17841db65afe4f515666d6d25f2859"
+      },
+      {
+        "path": "src/lib/session-actions.ts",
+        "state": "present",
+        "sha256": "8960791830e655c2f9412168e1ce5a55356f2fbddd0a7e9b483cb96a19175f62"
+      }
+    ],
+    "note": "Read the promise against goneMembers (src/lib/group-pane.ts), its use in GroupView.tsx, and dropGroupAssignments in deleteScratchSession at 169042038: they match. Unit and integration tests pass on that commit. The checker saw no gone message in 24 deletes from another window, and an ordinary missing member still showing it. Not tried on screen: a scratch file removed outside Sova, and reopening the workspace after it."
   }
 }

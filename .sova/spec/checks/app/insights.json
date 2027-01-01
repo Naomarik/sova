@@ -10,10 +10,10 @@
   },
   "§app.insights/team-cards": {
     "by": "the user (Land)",
-    "at": "2026-12-19T01:10:40.989Z",
-    "commit": "bb07fbcc90fc6ebf593c22c9565284b4792741aa",
-    "recordSha": "0303a402ece67ecc035996e39dc727703e80e0a742155fbb72b72f318092aba9",
-    "wordsSha256": "3a63f82f417a3befb034a5324a67089746a0388d11960f31b6943f5b6c095ef7",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "2db12ce7812d9cf9471a8bf7a7a6bca9b29d807a2e2f9f182017a959dcaa75b0",
+    "wordsSha256": "9090b816fec65e8bd0af5c86d95fffca92aa455856807a672a987dbfda0ac71e",
     "files": [
       {
         "path": "server/shown-labels-browser.integration.test.ts",
@@ -43,12 +43,12 @@
       {
         "path": "src/components/SessionList.tsx",
         "state": "present",
-        "sha256": "86cf604a1399ef0fd4a1334f0f619a85257a96bf5d59c855274d243845e6ad14"
+        "sha256": "368fbe2df3e7d511f7e317b198e2899051a3cb29a83d3ea30484016c388baaed"
       },
       {
         "path": "src/components/SessionRowMenu.tsx",
         "state": "present",
-        "sha256": "d6bc076a61ae055de2f5f5a57ba8130faadcfa1b4579ff70faa5418bceb82a2b"
+        "sha256": "87fd4c0f593b3ebbc4b7816eec21caccccc8bb8fe8d34894955fb17ee16c7876"
       },
       {
         "path": "src/components/ShownLabels.tsx",
@@ -68,7 +68,7 @@
       {
         "path": "src/components/session-list.css",
         "state": "present",
-        "sha256": "cf890b08b7bbe3618b4de7c20606c311324d738c6cf966f4a6d728a17d2ce364"
+        "sha256": "fbdf88aac7d261d11e82812d019d347fe398527ce452f36255ca40a084f9acc9"
       },
       {
         "path": "src/lib/agents-board.test.ts",
@@ -88,7 +88,7 @@
       {
         "path": "src/lib/auto-title.ts",
         "state": "present",
-        "sha256": "4ba5ccd3c8c89d4bf0c059a1c543cc76c0be97c4653d21dfde9b0fa199743648"
+        "sha256": "e5b0db4b6962c47f453554592a69fb2530a4ee37ac00669ea61d50f975f9f72e"
       },
       {
         "path": "src/lib/label-show-row.test.ts",
@@ -98,7 +98,7 @@
       {
         "path": "src/lib/project-sessions.ts",
         "state": "present",
-        "sha256": "720f71de9bd7096bba71846bbb1cba3616dee5d1fc48ee2952b1dc7be1bb04a3"
+        "sha256": "f5afafa5f3a145628698b760fe1121782ac9fd3cebe35ae5bb1c72dd92fed91a"
       },
       {
         "path": "src/lib/row-context.ts",
@@ -108,7 +108,7 @@
       {
         "path": "src/lib/session-actions.ts",
         "state": "present",
-        "sha256": "fcb6a2b30df197e242eef038679817a905e5a7f5d64d7db84da17a43eeacbd8f"
+        "sha256": "8960791830e655c2f9412168e1ce5a55356f2fbddd0a7e9b483cb96a19175f62"
       },
       {
         "path": "src/lib/session-board-row.test.ts",
@@ -128,12 +128,12 @@
       {
         "path": "src/lib/waiting.test.ts",
         "state": "present",
-        "sha256": "19b587d1d44cf0e796e30024c2e75710956836000bb63c90e8fb4236ccf5504f"
+        "sha256": "2d43a2429e567673b3cfe8ce00f7294ed6e091330a435ab7ca9854e82e7a1572"
       },
       {
         "path": "src/lib/waiting.ts",
         "state": "present",
-        "sha256": "a8368052122c2cf9b69526f54d5948f33d6a273e21f19baba60cae4ddc699c88"
+        "sha256": "fc6821b802a8e43b1e9e3df4059caa2ff799e1e137b73971b15962964a95cee7"
       },
       {
         "path": "src/waiting-glyph.css",
@@ -141,7 +141,7 @@
         "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395"
       }
     ],
-    "note": "Read a41c5ca6d: whereLine returns the folder alone with labels and no project/org, else No project · folder; AgentsView passes cwdLabel (target:folder for a remote session) and the row keeps title = cwd; BranchLines' quietEmpty renders an empty cell at the same column width. Per ui-builder: unit tests and the Chrome board test (late labels, remote folder, hover) green."
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. The checker drove a hermetic server at 1440 and 390 wide: Move to Group and Delete for a scratch session in the Agents board menu. Not tried: the project Sessions tab, which uses the same menu component."
   },
   "§app.insights/usage-model-rows": {
     "by": "the user (Land)",

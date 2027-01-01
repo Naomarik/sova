@@ -400,11 +400,11 @@ other while it runs; Create Scratch Session beside Create Session, ignoring the 
 the Host is this computer; `/new` in one, Run Again, a playbook in a new chat and a fork each giving
 another scratch session, a fork in its parent's folder; every new one starting in normal with align
 and spec off, the rest from the profile, and no save into the profile; the Scratch region under
-Folders, the only place it is listed, Needs you, Recent and search still showing it, the Scratch
-chip; its folder never offered back as a folder or project; never archived, Delete in Archive's
-place, no group and no Transport; Delete at once with no confirm, what it removes, said only once
-done, refused while the agent or a helper works or a terminal holds it; Delete All… with its confirm
-and what went and stayed; nothing deleting one on its own but your own Clean Up.
+Folders, its one place in the list, Needs you, Recent and search still showing it, the Scratch
+chip; joining a group like any other session, listed there and still in Scratch; its folder never offered back as a folder or project; never archived, Delete in Archive's
+place, a group's workspace included, and no Transport; Delete at once with no confirm, what it removes, said only once
+done, refused while the agent or a helper works or a terminal holds it; Delete All… with its confirm,
+the ones in groups going too and counted there, and what went and stayed; nothing deleting one on its own but your own Clean Up.
 
 ## §site.docs/web-search — Web search (`/docs/web-search/`)
 

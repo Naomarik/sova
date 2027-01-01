@@ -206,10 +206,10 @@
   },
   "§app.command-palette/row-menu": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
-    "recordSha": "d645a10179f37519af8d715bbb4a5db75172603aef62653e3953a7e206389493",
-    "wordsSha256": "0fda34ced26b8abb1b3895378e7c7e441d817a07fde823d43092f152a850cea9",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "311d46b5491a8fd3033c720f18cb43a5c65916448e691790453becb006e526e0",
+    "wordsSha256": "ccabb6c8fdf646d0d55c7a0440f00c494608dcec8d4fcfe0ecb0bcb39c29eb30",
     "files": [
       {
         "path": "src/command-palette.css",
@@ -219,25 +219,25 @@
       {
         "path": "src/components/CommandPalette.tsx",
         "state": "present",
-        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+        "sha256": "3356434878f884ab528a23d5a6772c407e4f6e6174ca9cf46a7af6ba39f52d5a"
       },
       {
         "path": "src/lib/keyboard-sets.ts",
         "state": "present",
-        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+        "sha256": "1047914bfd779cabf5778dae08f326cfa8766d569693541041f5171818ab773b"
       },
       {
         "path": "src/lib/palette.test.ts",
         "state": "present",
-        "sha256": "ea35fb52007a7119b1aeea76baed6e10e688c0cc80a5f6dc2ee2f88007d1f048"
+        "sha256": "4d519d26635cefe17bc7699c8505fc74aec66d65f5a8914f0da655d9bed38c9b"
       },
       {
         "path": "src/lib/palette.ts",
         "state": "present",
-        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+        "sha256": "86bb42152fcdd0dc9a63cf75beffdf1febddc64f81f7f6142a3be6ec3738dd92"
       }
     ],
-    "note": "Read by spec-writer at 6133b0d0d: palette.ts sessionActs, projectActs, commandActs and besideOf with its tests, and CommandPalette.tsx runAct. New: the reason a scratch session can't open beside a chat in a group. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: a scratch session's row menu says why. The other items rest on reading and unit tests."
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. The checker opened the palette at 1440 wide only: Open beside this chat was off with the ordinary reason for a scratch session outside the group, and opened the workspace for one inside it. Not checked at 390."
   },
   "§app.command-palette/rows": {
     "by": "the user (Land)",

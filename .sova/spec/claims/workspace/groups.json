@@ -11,12 +11,15 @@
     "evidence": "reviewed",
     "code": [
       "src/components/SessionView.tsx",
-      "src/components/HostStateNotices.tsx"
+      "src/components/HostStateNotices.tsx",
+      "src/components/GroupView.tsx",
+      "src/lib/group-pane.ts",
+      "src/lib/group-pane.test.ts"
     ],
     "agreed": {
-      "by": "user (omar)",
-      "at": "2026-11-03T22:12Z",
-      "source": "pi-session:6413deaf-6a52-4216-a1d2-16b457f0680d#b04f2c84"
+      "by": "user",
+      "at": "2026-12-29T13:08Z",
+      "source": "pi-session:ffacd368-ab28-40ce-9549-f415f1c88e1e#fd859648"
     }
   },
   "§workspace.groups/accessibility": {
@@ -66,12 +69,19 @@
     "authority": "accepted",
     "evidence": "verified",
     "code": [
-      "src/components/GroupView.tsx"
+      "src/components/GroupView.tsx",
+      "src/lib/group-pane.ts",
+      "src/lib/session-actions.ts",
+      "src/lib/scratch.ts",
+      "server/sessions-index.ts",
+      "src/lib/group-pane.test.ts",
+      "src/lib/session-actions.test.ts",
+      "server/scratch-delete.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T16:37Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
+      "at": "2026-12-29T13:08Z",
+      "source": "pi-session:ffacd368-ab28-40ce-9549-f415f1c88e1e#fd859648"
     }
   },
   "§workspace.groups/keyboard": {
@@ -161,12 +171,19 @@
     "evidence": "reviewed",
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:46Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+      "at": "2026-12-29T14:35Z",
+      "source": "pi-session:ffacd368-ab28-40ce-9549-f415f1c88e1e#fd859648"
     },
     "code": [
       "src/components/ChatView.tsx",
-      "src/components/Composer.tsx"
+      "src/components/Composer.tsx",
+      "src/components/GroupView.tsx",
+      "src/lib/group-pane.ts",
+      "src/lib/group-pane.test.ts",
+      "src/lib/session-actions.ts",
+      "src/lib/session-actions.test.ts",
+      "server/sessions-index.ts",
+      "server/scratch-delete.test.ts"
     ]
   },
   "§workspace.groups/rejected": {

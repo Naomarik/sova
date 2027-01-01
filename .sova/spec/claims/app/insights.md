@@ -2051,8 +2051,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
 - **Archive.** Only for sessions started in Sova, or already archived. Refused with its reason
   (open in a TUI, mid-turn, subagents working) before the press, never after. A scratch session
   (§app.session-list/scratch) has **Delete** there instead: one click, no confirm, no undo, the
-  sidebar's Delete with the same toast and refusals. Its Move to Group… is off, reading "Scratch
-  sessions stay in Scratch."
+  sidebar's Delete with the same toast and refusals. Its Move to Group… works like any session's.
 - **No open row.** A row doesn't open or expand: it has no chevron and no detail under it. Why it
   needs you is on the row; its topics, worktrees and workers are one click away in Session
   details (the info button, or ⋯ → Open Subagents).

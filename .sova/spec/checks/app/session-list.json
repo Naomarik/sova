@@ -1221,15 +1221,15 @@
   },
   "§app.session-list/drop-overlay": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
-    "recordSha": "61d90397ecb60ae7cea18d66342d90da03e40447d10a1a96d68bd84085358c54",
-    "wordsSha256": "544a020e194f7b895ef6df455844663cf48adfdcb5d3108cb5b237dba93a82a8",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "c3360c8ef862af7c3b5cb1b0d2d5ba70866d1332236bb0041f7633b158617fa5",
+    "wordsSha256": "eaa59dff44387ed601b2cedd1f333ed35d85d9209be13f5cdf65568a01839305",
     "files": [
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+        "sha256": "83404b91754322a8e85279d6aab83748d2f416aaa24c3f23a4cc0050acf45884"
       },
       {
         "path": "src/commands/app-keys.test.ts",
@@ -1244,7 +1244,7 @@
       {
         "path": "src/components/DropOverlay.tsx",
         "state": "present",
-        "sha256": "0233c7d1c678b94bd1ea004b5d2d556be3d151e414cff35ec50e663e55c375de"
+        "sha256": "ee37d1afa6004e4006931aa20587b17f2f28e608cf5c273c68e5b253c3b3bef0"
       },
       {
         "path": "src/components/RowHoverCard.tsx",
@@ -1254,12 +1254,12 @@
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+        "sha256": "7d58b8ba127f9a9fd594f35f4c231aaf7f767011520aea7569e8a27e61138dd7"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "e6a2d84fd03b8fad73766d9163c8abe2ee36925a52b1da95b26685bb9361bb6c"
       },
       {
         "path": "src/lib/archive-block.test.ts",
@@ -1284,12 +1284,12 @@
       {
         "path": "src/lib/drag-overlay.test.ts",
         "state": "present",
-        "sha256": "6e506e66dd2c777bd846792bf505fcc992c528c1fdc8610858a587f20ecbbec9"
+        "sha256": "9b870d9c14c7340d87fd2ceeb27dc6c48792d8e25eb19bfb63e6a1e4683607ed"
       },
       {
         "path": "src/lib/drag-overlay.ts",
         "state": "present",
-        "sha256": "7ca9debb0a9695a6d975191b80fdff5d6997f2ed53ae1c9c3e868334e7835a27"
+        "sha256": "491cd7f15ca11c095fa333969e3b6204368327e26527673f77859d41fe63ee86"
       },
       {
         "path": "src/lib/hold-select.test.ts",
@@ -1314,20 +1314,20 @@
       {
         "path": "src/lib/scratch.ts",
         "state": "present",
-        "sha256": "aa59ac33aa0827646b8b74ed6a8af5fb00c585c42d53ba3d37e0440cf333835a"
+        "sha256": "4c2c7f5c558e54a6c9d44bf8c10e440ba21d89950a78e176a2972138f52f3040"
       },
       {
         "path": "src/lib/session-actions.test.ts",
         "state": "present",
-        "sha256": "8000f70a772548bd07043e33d43c5df2bdfadefaec35b0b88172c2be11242274"
+        "sha256": "a2c071b95e7f6a0c82ff45d82df53f70ec17841db65afe4f515666d6d25f2859"
       },
       {
         "path": "src/lib/session-actions.ts",
         "state": "present",
-        "sha256": "fcb6a2b30df197e242eef038679817a905e5a7f5d64d7db84da17a43eeacbd8f"
+        "sha256": "8960791830e655c2f9412168e1ce5a55356f2fbddd0a7e9b483cb96a19175f62"
       }
     ],
-    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: src/lib/session-actions.ts archiveWithUndo, shared by the drop, the archive key and the palette, and app-keys.ts for a scratch session's reason, with their tests. Master's scratch Delete text was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: a scratch session can't be archived by key, palette or row menu. The report doesn't list dragging a row onto the overlay."
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. The checker drove a hermetic server at 1440 and 390 wide, with a mouse and with touch: tiles, words, announcement, New group, move, remove, Current, Cancel, and Delete by drop. The refused delete was simulated; a terminal-held row and another computer's scratch row by unit tests only."
   },
   "§app.session-list/extension-filter": {
     "by": "the user (Land)",
@@ -1391,20 +1391,20 @@
   },
   "§app.session-list/groups": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
-    "recordSha": "36c2880b6290c019d6398cc015e305286233409cab01002cbe5720824bb59fba",
-    "wordsSha256": "000b478c6febca5940fc7abf60d27de6d1c60addb6315b6d54111dad6ea396ed",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "aaf26a686d39043c8065f136f262cea130ebecd82473fb0c41fff0b4df45fec3",
+    "wordsSha256": "26600b5f2f0b8e7abc7d7f54a9c84c1c93acc42f0a5c5f4623f96b215ce45beb",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
+        "sha256": "dc75174db11ca474e4788a8acf695e50e22fcc4f74e27362f38839da14bb9d53"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+        "sha256": "dd5fda24b7e5d025a8a9771d71a114f49eaf6b2b86493c99b8c6dac045f79773"
       },
       {
         "path": "server/project-sessions.test.ts",
@@ -1429,7 +1429,7 @@
       {
         "path": "server/session-fork-routes.test.ts",
         "state": "present",
-        "sha256": "092af8473f5fe29190ea47764ac54932844f9eadb84c9d28a60d7b219b14a258"
+        "sha256": "63ae9bc341884c186eac29a778a92dc1e608a90d90759d0065a6f3472c9e67c1"
       },
       {
         "path": "server/session-groups-index.test.ts",
@@ -1449,22 +1449,22 @@
       {
         "path": "server/state-stores.test.ts",
         "state": "present",
-        "sha256": "c0b9645b3df4e442ee798416901c9fe1842ad23ac5c6435f9c4a45521d7e122e"
+        "sha256": "ac0cbb923350d66a80e9a1cf7a5054a29b94085e470c43ff78179eeb7399d49e"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "496b56bdf1419d951a7a0f3d5a2dfe6bf4a130ac8eb7b947fe434590aecfd3f8"
+        "sha256": "3f6cb4bc8bb06af6f1e764b807538ad74e6a25676bd2757894555067042f8fd3"
       },
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+        "sha256": "83404b91754322a8e85279d6aab83748d2f416aaa24c3f23a4cc0050acf45884"
       },
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+        "sha256": "3124609c696ea7770af6ec27326a12688745af82f615f0bfac3e82a9c8ad2a1e"
       },
       {
         "path": "src/components/Groups.tsx",
@@ -1474,22 +1474,27 @@
       {
         "path": "src/components/SessionRowMenu.tsx",
         "state": "present",
-        "sha256": "d6bc076a61ae055de2f5f5a57ba8130faadcfa1b4579ff70faa5418bceb82a2b"
+        "sha256": "87fd4c0f593b3ebbc4b7816eec21caccccc8bb8fe8d34894955fb17ee16c7876"
       },
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "68dbb1b790ecd2e4fac40459ca3ae903d94786102acec69e98429bc2d8e6f56f"
+        "sha256": "7d58b8ba127f9a9fd594f35f4c231aaf7f767011520aea7569e8a27e61138dd7"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "e6a2d84fd03b8fad73766d9163c8abe2ee36925a52b1da95b26685bb9361bb6c"
+      },
+      {
+        "path": "src/lib/drag-overlay.test.ts",
+        "state": "present",
+        "sha256": "9b870d9c14c7340d87fd2ceeb27dc6c48792d8e25eb19bfb63e6a1e4683607ed"
       },
       {
         "path": "src/lib/drag-overlay.ts",
         "state": "present",
-        "sha256": "7ca9debb0a9695a6d975191b80fdff5d6997f2ed53ae1c9c3e868334e7835a27"
+        "sha256": "491cd7f15ca11c095fa333969e3b6204368327e26527673f77859d41fe63ee86"
       },
       {
         "path": "src/lib/group-open.test.ts",
@@ -1504,17 +1509,22 @@
       {
         "path": "src/lib/regions.test.ts",
         "state": "present",
-        "sha256": "c882658db51bc185f4972e1276454c6450fe43a24fb5bca9b9e0a94a4fa4b236"
+        "sha256": "0d6509390882c28bc10653d860cadf25c580e34d2f80851cac3bd0ed2a73aea2"
       },
       {
         "path": "src/lib/regions.ts",
         "state": "present",
-        "sha256": "660387844dfe63425e871b8c5c6ebc5c58ae6dbb6bdc8a95ad61d7d9d5b24a06"
+        "sha256": "cc30e1fc957a9dd542f351fb094cfb74768525d9def1239e63c4314e454b85af"
+      },
+      {
+        "path": "src/lib/session-context-menu.test.ts",
+        "state": "present",
+        "sha256": "22a321f1ba516786fc7f70551fc8a8ebf6e42b6d8949453ab929d1a76db85e05"
       },
       {
         "path": "src/lib/session-feed.ts",
         "state": "present",
-        "sha256": "b9235ebdd723c5d05570783149fc69be73dfc2d84e4b0e5ea471a6ac9c1a2fdc"
+        "sha256": "2823df18d7f76aba857a393da05d4d0ab0eb0ef502be4d21011732fe40870320"
       },
       {
         "path": "src/lib/session-groups.test.ts",
@@ -1532,7 +1542,7 @@
         "sha256": "2074867084e9cf3a9d6c3f110266a612142666d7950a61db3f78a08dac624670"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (\"1 more outside this filter.\"), src/lib/list-top-words.test.ts. Read only: the emptied group, deleting one."
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. The checker drove a hermetic server at 1440 and 390 wide: a scratch session joined, moved and left groups by drag, row menu, session pane and Agents board menu, was counted with its chip, stayed under Scratch, and shared a group with an ordinary one. The assign route is covered by server tests. Not tried: the Overseer adding one to a group."
   },
   "§app.session-list/hover-card": {
     "by": "the user (Land)",
@@ -1901,10 +1911,10 @@
   },
   "§app.session-list/ordinary-surfaces": {
     "by": "the user (Land)",
-    "at": "2026-12-28T17:54:33.509Z",
-    "commit": "4fd8ce6d8b2921aba02092fef2db3bbe66cc6452",
-    "recordSha": "e0fb1321c0d7f7530ca07c7746360bc2f43bfdc6568538d861cc9095a25e1135",
-    "wordsSha256": "70e2fb53f4dc79421c3e419636d175602adb15f2c089d1af35186f7e89da1452",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "117f3e62d6f14b53a126161140b60466a3b2217049b2d4a75b573108504234e7",
+    "wordsSha256": "d036907930a5396e4b4edffc8186aac17d6bcf1f6dab57983a3040ffdb9219ae",
     "files": [
       {
         "path": "server/quiet-chats-sites.test.ts",
@@ -1914,12 +1924,12 @@
       {
         "path": "server/scratch-delete.test.ts",
         "state": "present",
-        "sha256": "158b835f38fee9eed839a15fbc8770320b9f1e1ef8091305e5a6a9622c30f35c"
+        "sha256": "cdc2aa1c84339921b9f5b3d8243e5b8bc150561c5ed71cc090242f96804923f5"
       },
       {
         "path": "server/sessions-index.ts",
         "state": "present",
-        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
+        "sha256": "2e22e9029c9cd499e4e3a059a62fd0b10809b98e0715185f1bfd705e7fe83798"
       },
       {
         "path": "server/sidebar-archive-toggle.integration.test.ts",
@@ -1944,7 +1954,7 @@
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "987b5a2df65c5b143be74908c309dc2af80eeb3ebab56219b28bfeedaf04b359"
+        "sha256": "7d58b8ba127f9a9fd594f35f4c231aaf7f767011520aea7569e8a27e61138dd7"
       },
       {
         "path": "src/lib/home-sessions.test.ts",
@@ -1994,15 +2004,15 @@
       {
         "path": "src/lib/regions.test.ts",
         "state": "present",
-        "sha256": "e61b28cd8a8da245a7c60c7f6196308b775f92d7c2ab7708de3bbf7838769d19"
+        "sha256": "0d6509390882c28bc10653d860cadf25c580e34d2f80851cac3bd0ed2a73aea2"
       },
       {
         "path": "src/lib/regions.ts",
         "state": "present",
-        "sha256": "cbc00488370ffad9382799cefb81e7e3f2b39985ba73ec13044f9457520ff3e8"
+        "sha256": "cc30e1fc957a9dd542f351fb094cfb74768525d9def1239e63c4314e454b85af"
       }
     ],
-    "note": "Read against 42046443c; its 17 browser tests (Chromium; server, feed, mesh and extension all stubbed) and the unit tests of the regions, list rows, list reads and session feed pass. Only the last paragraph, on the hidden count, was checked: archived sessions not read yet are counted (3 sessions, 3 of 4 sessions) with no row for them. The rest of the promise is untouched and was not checked again. Not verified: real peers, a real extension, other browsers."
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. The checker drove a hermetic server at 1440 and 390 wide: a grouped scratch session listed under its group and Scratch. Its staying out of Folders, projects and the Archive is by the region unit tests."
   },
   "§app.session-list/organizations": {
     "by": "the user (Land)",
@@ -2299,42 +2309,97 @@
     ],
     "note": "Read against 42046443c; its 17 browser tests (Chromium; server, feed, mesh and extension all stubbed) and the unit tests of the regions, list rows, list reads and session feed pass. Closed on load, opened and closed by its heading, still closed after a refresh, with Folders at 0 and with only archived sessions at 1280 and 390 px. Opening for a search and once for a visit is covered by the rule's unit test. Not verified: real peers, a real extension, other browsers."
   },
+  "§app.session-list/row-menu": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "285e433b41b236e372a67225af8e1bd997d34ebd66435e5b82787b7c9644b49a",
+    "wordsSha256": "f0350b3a5a5da07ad890df52b57c697422934d01b4a1308404348944e0d85868",
+    "files": [
+      {
+        "path": "src/components/RowHoverCard.tsx",
+        "state": "present",
+        "sha256": "ee914507329408e1a90485b5c643ba05c20d500b9d164c5152be02d83c582d75"
+      },
+      {
+        "path": "src/components/SessionContextMenu.tsx",
+        "state": "present",
+        "sha256": "3a8bd9eceb96739aa2ce094df5b8b1bf95298340bb903118424acc8c2029d29e"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "7d58b8ba127f9a9fd594f35f4c231aaf7f767011520aea7569e8a27e61138dd7"
+      },
+      {
+        "path": "src/lib/auto-title.test.ts",
+        "state": "present",
+        "sha256": "240705c58755333aef515c8f9c39b32ab0236af5bc0b2d5213cefb89ad518d55"
+      },
+      {
+        "path": "src/lib/auto-title.ts",
+        "state": "present",
+        "sha256": "e5b0db4b6962c47f453554592a69fb2530a4ee37ac00669ea61d50f975f9f72e"
+      },
+      {
+        "path": "src/lib/scratch.ts",
+        "state": "present",
+        "sha256": "4c2c7f5c558e54a6c9d44bf8c10e440ba21d89950a78e176a2972138f52f3040"
+      },
+      {
+        "path": "src/lib/session-actions.ts",
+        "state": "present",
+        "sha256": "8960791830e655c2f9412168e1ce5a55356f2fbddd0a7e9b483cb96a19175f62"
+      },
+      {
+        "path": "src/lib/session-context-menu.test.ts",
+        "state": "present",
+        "sha256": "22a321f1ba516786fc7f70551fc8a8ebf6e42b6d8949453ab929d1a76db85e05"
+      },
+      {
+        "path": "src/lib/session-context-menu.ts",
+        "state": "present",
+        "sha256": "453a804df796f6d86a7303fc44829ba81c04bbcd44b7b70970c39c42afff997e"
+      }
+    ],
+    "note": "Compared the text with commit 26630abda. Parent re-ran typecheck, build, pnpm test (24237 pass, 0 fail) and pnpm test:int --changed (2293 pass, 0 fail) and read the diff. The checker drove a hermetic server at 1440 and 390 wide: Move to Group and Delete on a scratch row. Delete while working was simulated; open in a terminal by unit test only."
+  },
   "§app.session-list/scratch": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
-    "recordSha": "3d2baca09dfe54371a8249b2628e4db5c28451e87a5756a525628d75b3fa9d8c",
-    "wordsSha256": "4916e86a7a4d5e44a313c1f739b4b6f63f83c82abb6bcf3f08ac82511e9af59d",
+    "at": "2027-01-01T20:21:26.821Z",
+    "commit": "4eded3a1114e9d4a1ead44be73c47864ef1d0889",
+    "recordSha": "595fe6cb8537b17e5ac948afca363158583fc982ce4fab6a4aed7f664dc0f58d",
+    "wordsSha256": "fd0e9a21034d1b252d48df0355371577552c553ef0ec088bc27498d9fb233ea3",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
+        "sha256": "dc75174db11ca474e4788a8acf695e50e22fcc4f74e27362f38839da14bb9d53"
       },
       {
         "path": "server/chat-handle.ts",
         "state": "present",
-        "sha256": "4e7167029782ec0f06f4f4b7ddee0a7b03b8f09216282393ce471647afa180e1"
+        "sha256": "41f23c00fca063e393fa5da775cc2b22ea322a8e75e5ffa2a30f33fdc9e2dd35"
       },
       {
         "path": "server/chat-host.test.ts",
         "state": "present",
-        "sha256": "ccee2277260364fbce35b9f22da9c980e4ae05e7e3890cd60b8106a980a44e65"
+        "sha256": "bfa8ba2618e299dd96022d186887b9fffbcdeb357e7604ac1141987b67fa746f"
       },
       {
         "path": "server/chat-host.ts",
         "state": "present",
-        "sha256": "8aa1d6f3b76989d184bb211f5f81291633965ba143e14a84ee3d6af642c706eb"
+        "sha256": "e10ec95a8b3f8dca8046af7441ee8419004d000f8fc8f29a44fb0b9b91fe9376"
       },
       {
         "path": "server/default-start.ts",
         "state": "present",
-        "sha256": "2b24d9d4bb0e415d51f0e9a64b4726fd6fc418421ae69d4a0c00cb3a7d4d62e6"
+        "sha256": "cfd5485b2dc6fef43fd284bd77804efc8a689d1990152770b7070ea16dc4edb7"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+        "sha256": "dd5fda24b7e5d025a8a9771d71a114f49eaf6b2b86493c99b8c6dac045f79773"
       },
       {
         "path": "server/merge-queue/retire.test.ts",
@@ -2349,7 +2414,7 @@
       {
         "path": "server/scratch-delete.test.ts",
         "state": "present",
-        "sha256": "158b835f38fee9eed839a15fbc8770320b9f1e1ef8091305e5a6a9622c30f35c"
+        "sha256": "cdc2aa1c84339921b9f5b3d8243e5b8bc150561c5ed71cc090242f96804923f5"
       },
       {
         "path": "server/scratch-feed.integration.test.ts",
@@ -2367,9 +2432,14 @@
         "sha256": "c7e439d6dc5d264107834a3a03f5edccdac44755dee7574b6efa6ff7b8297ebb"
       },
       {
+        "path": "server/session-fork-routes.test.ts",
+        "state": "present",
+        "sha256": "63ae9bc341884c186eac29a778a92dc1e608a90d90759d0065a6f3472c9e67c1"
+      },
+      {
         "path": "server/sessions-index.ts",
         "state": "present",
-        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+        "sha256": "2e22e9029c9cd499e4e3a059a62fd0b10809b98e0715185f1bfd705e7fe83798"
       },
       {
         "path": "server/worktree-remove-discard.test.ts",
@@ -2379,12 +2449,12 @@
       {
         "path": "server/worktree-remove-discard.ts",
         "state": "present",
-        "sha256": "6cff3cf29a9d8c00396f65364f40c7e1e70a97828ab080f9d9e5a5068329090d"
+        "sha256": "e6f9b3231482bd0b7c25df7616e4f28c72ef02d235f90e81853a5d8f7fabc4a7"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "496b56bdf1419d951a7a0f3d5a2dfe6bf4a130ac8eb7b947fe434590aecfd3f8"
+        "sha256": "3f6cb4bc8bb06af6f1e764b807538ad74e6a25676bd2757894555067042f8fd3"
       },
       {
         "path": "shared/scratch-sessions.test.ts",
@@ -2394,32 +2464,37 @@
       {
         "path": "shared/scratch-sessions.ts",
         "state": "present",
-        "sha256": "559ae8a773f409363b750bee3585a501337a6fdc36560f726ee4805aac913249"
+        "sha256": "a436601c0887ce8ba81f6ee54b2b71d1412d5825841beb63390df914908ec87d"
       },
       {
         "path": "shared/wire-areas.json",
         "state": "present",
-        "sha256": "6675e4783d6eee22758f08b889a46f78301cb6fe0279e59bcd8c2b1089dd02f2"
+        "sha256": "f0752b9cd4a9b863a624f8a44e2d44eba56586b4d896dfc95e2bbc90a0cf57de"
       },
       {
         "path": "shared/wire-areas.ts",
         "state": "present",
-        "sha256": "75bf6ca2be0826787f1c0272c33bdce4d48cb4f0cfd80fcfe9734b6cdd813a37"
+        "sha256": "d17a6bb7720642d82a088fe117c6cfbb34439bdf3ba0753a1a7803ceb2c539e3"
       },
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+        "sha256": "83404b91754322a8e85279d6aab83748d2f416aaa24c3f23a4cc0050acf45884"
       },
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+        "sha256": "3124609c696ea7770af6ec27326a12688745af82f615f0bfac3e82a9c8ad2a1e"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/GroupView.tsx",
+        "state": "present",
+        "sha256": "39bc9efc611d086eaed46c9f4ff6adace2ac6f6007e25667997603223aad91b4"
       },
       {
         "path": "src/components/ProfileChip.tsx",
@@ -2429,27 +2504,32 @@
       {
         "path": "src/components/ScratchDeleteAll.tsx",
         "state": "present",
-        "sha256": "bde5ed5b74f4e4fb9d013c780363c3130c86cdbbf1c5663bcdc2c2fcb7da2a59"
+        "sha256": "b263bfef27d030054034a16e668131e3043034a3290d9997d4196d099080492c"
       },
       {
         "path": "src/components/SessionDetails.tsx",
         "state": "present",
-        "sha256": "f0c31ad71048e15639ef1545563bcdd84ecca42947a7d3b7295028ef99aa083c"
+        "sha256": "2bb9e3a60fc8c2db5919678133dbc223cff089ec2d2847af9dd6644226da8a4f"
       },
       {
         "path": "src/components/SessionView.tsx",
         "state": "present",
-        "sha256": "2e5d6573b78977b9aaa0f06ac8e44e986c71a1ea5f04742d441191b5ef631f93"
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
       },
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "68dbb1b790ecd2e4fac40459ca3ae903d94786102acec69e98429bc2d8e6f56f"
+        "sha256": "7d58b8ba127f9a9fd594f35f4c231aaf7f767011520aea7569e8a27e61138dd7"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+        "sha256": "ab900aa360ae6e5d120369b863fba50e6adcb763fd9a2bab890806986c932d63"
+      },
+      {
+        "path": "src/lib/group-pane.ts",
+        "state": "present",
+        "sha256": "a8515949b48f256cca46860db3b2952ffa464e1d4468a60f3f504ea04d19a54f"
       },
       {
         "path": "src/lib/home-sessions.test.ts",
@@ -2469,27 +2549,32 @@
       {
         "path": "src/lib/regions.test.ts",
         "state": "present",
-        "sha256": "c882658db51bc185f4972e1276454c6450fe43a24fb5bca9b9e0a94a4fa4b236"
+        "sha256": "0d6509390882c28bc10653d860cadf25c580e34d2f80851cac3bd0ed2a73aea2"
       },
       {
         "path": "src/lib/regions.ts",
         "state": "present",
-        "sha256": "660387844dfe63425e871b8c5c6ebc5c58ae6dbb6bdc8a95ad61d7d9d5b24a06"
+        "sha256": "cc30e1fc957a9dd542f351fb094cfb74768525d9def1239e63c4314e454b85af"
       },
       {
         "path": "src/lib/scratch.test.ts",
         "state": "present",
-        "sha256": "34ff441b850add45098f76907542b52d05eb8c63853452a97739dea692a60be2"
+        "sha256": "baa334750969a0c63732debbc9797c494bb1dc5e12dfc52721425d7738d82703"
       },
       {
         "path": "src/lib/scratch.ts",
         "state": "present",
-        "sha256": "aa59ac33aa0827646b8b74ed6a8af5fb00c585c42d53ba3d37e0440cf333835a"
+        "sha256": "4c2c7f5c558e54a6c9d44bf8c10e440ba21d89950a78e176a2972138f52f3040"
+      },
+      {
+        "path": "src/lib/session-actions.test.ts",
+        "state": "present",
+        "sha256": "a2c071b95e7f6a0c82ff45d82df53f70ec17841db65afe4f515666d6d25f2859"
       },
       {
         "path": "src/lib/session-actions.ts",
         "state": "present",
-        "sha256": "fcb6a2b30df197e242eef038679817a905e5a7f5d64d7db84da17a43eeacbd8f"
+        "sha256": "8960791830e655c2f9412168e1ce5a55356f2fbddd0a7e9b483cb96a19175f62"
       },
       {
         "path": "src/lib/start-session-sova.ts",
@@ -2504,15 +2589,15 @@
       {
         "path": "src/lib/summary-diff.test.ts",
         "state": "present",
-        "sha256": "2a20564e476b300bca14459ce4e4376208bd0f87a4ca92a2e08048e05705a72d"
+        "sha256": "561ebca5de4bd78828415e101541a47066c72361ec5e49e82b293a7e55b8c55a"
       },
       {
         "path": "src/lib/summary-diff.ts",
         "state": "present",
-        "sha256": "1a39b566222df7f17ec0ade0baad8e4ca992d0161da823beeef4c0cf18d00098"
+        "sha256": "e4771f8d6d83e9a3f74d4acb468cf344f85277cbe7c0ddcffec9159ccc322d5b"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Read in src/components/Sidebar.tsx: Delete All is drawn only while the filter hides nothing. No test covers it."
+    "note": "Shortfall resolved: deleteScratchSession now drops the group assignment when a step fails after the file is removed; read the fix, its test fails without it and passes with it; typecheck, build, pnpm test and pnpm test:int --changed run on the commit. Browser check at 1440 and 390 predates this server-only fix; refused deletes and a working agent were simulated there."
   },
   "§app.session-list/search": {
     "by": "the user (Land)",

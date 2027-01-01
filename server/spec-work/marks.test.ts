@@ -1,10 +1,11 @@
 // The done mark over the record, what landed, and which records go. A mark is made in two steps; only a complete one counts.
-import { dropScratchAgentDir } from "../testing/scratch-agent-dir";
+import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { chmodSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import type { Standing } from "../../shared/spec-ledger";
+import { setProjectSessionRoots } from "../paths";
 import { completeMark, forget, linkReplies, markOf, openMarks, prepareMark, recordLanded, standing, undoMark } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
@@ -138,19 +139,59 @@ test("a mark, and what a reply asked, are tied to that reply once", async () => 
   assert.deepEqual([s.mark!.reply?.entry, s.findings[0]!.rounds[0]!.asked!.reply?.entry], ["e1", "e1"]);
 });
 
+const SESSIONS = join(scratchAgentDir, "sessions"), HOMES = process.env.SOVA_CHAT_HOMES!;
+const put = (path: string, text = "{}\n") => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); return path; };
+/** A chat's conversation, as a chat with no home has it. */
+const chatFile = (id: string, end = ".jsonl") => put(join(SESSIONS, "--shop--", `2027-01-01T08-00-00-000Z_${id}${end}`));
+
 test("a record goes only when its work never landed and neither its draft nor any of its chats is there; never when that can't be seen", async () => {
-  const none = async () => false, gone = async (w: { s: Shop }, exists: (s: string) => Promise<boolean> = none) => (await forget(exists)).includes(w.s.work);
   const [landed, kept, chatty, blind, lost] = [shop(["total"]), shop(["total"]), shop(["total"]), shop(["total"]), shop(["total"])];
   for (const w of [landed, kept, chatty, blind, lost]) await w.chat.call({ op: "plan" });
   await recordLanded(landed.s.work, { root: landed.s.root, run: "r", target: "main", commit: "c", pins: {}, open: {} });
   for (const w of [landed, chatty, lost]) w.s.drop();
-  const drafts = join(blind.s.root, ".sova/spec/drafts");
+  const drafts = join(blind.s.root, ".sova/spec/drafts"), chat = chatFile(chatty.id);
+  mkdirSync(HOMES, { recursive: true });
   chmodSync(drafts, 0o000);
   try {
-    const went = await forget(async (s) => { if (s === "boom") throw Error("no"); return s === chatty.id; });
+    const went = await forget();
     assert.deepEqual([landed, kept, chatty, blind, lost].map((w) => went.includes(w.s.work)), [false, false, false, false, true]);
     assert.equal(store.read(lost.s.work), null);
-    assert.equal(await gone(chatty, async () => { throw Error("the disk is away"); }), false);
   } finally { chmodSync(drafts, 0o755); }
-  assert.equal(await gone(chatty), true);
+  rmSync(chat);
+  chatFile("somebody-else");
+  assert.ok((await forget()).includes(chatty.s.work));
+});
+
+test("a chat is there wherever its conversation is, archived and packed ones included; a place that can't be looked at says of no chat that it is gone", async () => {
+  chatFile("another");
+  const places: Record<string, (id: string) => string> = {
+    "its file": (id) => chatFile(id), "its file, packed": (id) => chatFile(id, ".jsonl.gz"), "a file at the top": (id) => put(join(SESSIONS, `2027_${id}.jsonl`)),
+    "its home": (id) => (put(join(HOMES, id, "home.json")), join(HOMES, id)), "its home, packed": (id) => put(join(HOMES, `${id}.tar.gz`)),
+    "packed elsewhere": (id) => put(join(scratchAgentDir, "sova/compressed-sessions.json"), JSON.stringify({ v: 1, chats: { [id]: {} } })),
+    "a project's folder": (id) => { const dir = join(scratchAgentDir, "project/sessions"); put(join(dir, `2027_${id}.jsonl`)); setProjectSessionRoots(() => [dir]); return join(dir, `2027_${id}.jsonl`); },
+  };
+  const gone = async () => { const w = shop(["total"]); await w.chat.call({ op: "plan" }); w.s.drop(); return w; };
+  for (const [where, make] of Object.entries(places)) {
+    const w = await gone(), at = make(w.id);
+    assert.deepEqual(await forget(), [], where);
+    rmSync(at, { recursive: true });
+    assert.deepEqual(await forget(), [w.s.work], `${where}, deleted`);
+  }
+  const half = shop(["total"]);
+  await half.chat.call({ op: "plan" });
+  rmSync(join(half.s.dir, "draft.json"));
+  assert.deepEqual(await forget(), [], "a draft that lost its draft.json may be this work's");
+  const w = await gone(), shut = join(SESSIONS, "--shop--"), store_ = join(scratchAgentDir, "sova/compressed-sessions.json");
+  for (const dir of [shut, HOMES, SESSIONS]) {
+    chmodSync(dir, 0o000);
+    try { assert.deepEqual(await forget(), [], `${dir} is shut`); } finally { chmodSync(dir, 0o755); }
+  }
+  setProjectSessionRoots(() => [join(scratchAgentDir, "away/sessions")]);
+  assert.deepEqual(await forget(), [], "a project that isn't there now");
+  mkdirSync(join(scratchAgentDir, "young"));
+  setProjectSessionRoots(() => [join(scratchAgentDir, "young/sessions")]);
+  put(store_, "{");
+  assert.deepEqual(await forget(), [], "what was packed can't be read");
+  rmSync(store_);
+  assert.deepEqual(await forget(), [w.s.work]);
 });

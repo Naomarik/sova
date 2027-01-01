@@ -1,7 +1,11 @@
 // The records nobody can come back to: work that never landed, whose draft is in none of its folders and none of whose
 // chats exist. Each of these is seen to be so, or the record stays.
 import { lstatSync } from "node:fs";
-import { join } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { storeFile } from "../archive-compress/store";
+import { homesPointerProblem, homesRoot } from "../chat-homes/root";
+import { extraSessionRoots, LIVE_DIR, SESSIONS_DIR } from "../paths";
 import { draftFolder, draftIdentity } from "./held";
 import { store } from "./works";
 
@@ -10,29 +14,46 @@ function missing(path: string): boolean {
   try { return !lstatSync(path, { throwIfNoEntry: false }); } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOTDIR") return true; throw e; }
 }
 
-async function onDisk(session: string): Promise<boolean> {
-  const { listSessionFiles, sessionPathOfId } = await import("../sessions-index");
-  if (await sessionPathOfId(session)) return true;
-  // A listing that finds no chat at all says nothing about one.
-  if (!(await listSessionFiles()).length) throw Error("no chat can be listed");
-  return false;
+/** The chat a conversation's file is of, packed or not: its name ends with the chat's id. */
+const CONVERSATION = /(?:^|_)([^_]+)\.jsonl(?:\.gz)?$/;
+/** Every chat on this computer, archived and compressed ones included, by what its files are called. Throws where any place
+ * a chat can be in can't be looked at: a list with a gap says of no chat that it is gone. */
+async function everyChat(): Promise<ReadonlySet<string>> {
+  const out = new Set<string>(), conversations = async (dir: string) => {
+    for (const f of await readdir(dir)) { const id = CONVERSATION.exec(f)?.[1]; if (id) out.add(id); }
+  };
+  const problem = homesPointerProblem();
+  if (problem) throw Error(problem);
+  for (const d of await readdir(SESSIONS_DIR, { withFileTypes: true })) {
+    const at = join(SESSIONS_DIR, d.name);
+    if (d.isDirectory() && at !== LIVE_DIR) await conversations(at);
+  }
+  await conversations(SESSIONS_DIR);
+  // A project gets its folder for chats with its first one: with the project there and that folder not, it has had none.
+  for (const dir of extraSessionRoots()) if (!missing(dir) || missing(dirname(dir))) await conversations(dir);
+  // A chat's home has the chat's own name, and so has the file it is packed into.
+  for (const name of await readdir(homesRoot())) out.add(name.replace(/\.tar\.gz$/, ""));
+  // Packed somewhere else since, as after the folder was moved.
+  if (!missing(storeFile())) for (const id of Object.keys((JSON.parse(await readFile(storeFile(), "utf8")) as { chats: object }).chats)) out.add(id);
+  if (!out.size) throw Error("no chat can be listed");
+  return out;
 }
 
-/** `exists`: whether a chat's conversation is on this computer; it throws where that can't be told. Answers what went. */
-export async function forget(exists: (session: string) => Promise<boolean> = onDisk): Promise<string[]> {
+/** Answers what went. */
+export async function forget(): Promise<string[]> {
+  const there = await everyChat().catch(() => undefined);
+  if (!there) return [];
   const out: string[] = [];
   for (const e of [...(await store.index()).values()]) try {
     if (e.landed || e.unread) continue;
     const draftThere = [...e.roots].some((root) => {
-      if (missing(join(draftFolder(root, e.header.draft), "draft.json"))) return false;
+      if (missing(draftFolder(root, e.header.draft))) return false;
       const who = draftIdentity(root, e.header.draft);
-      // One that can't be read may be this one.
+      // One with no draft.json, or whose own can't be read, may be this one.
       return !who || "why" in who || who.work === e.work;
     });
     if (draftThere) continue;
-    let chat = false;
-    for (const s of e.sessions) if (await exists(s)) { chat = true; break; }
-    if (chat) continue;
+    if ([...e.sessions].some((s) => there.has(s))) continue;
     await store.remove(e.work);
     out.push(e.work);
   } catch { /* it couldn't be looked at: it stays */ }

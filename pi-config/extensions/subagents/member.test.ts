@@ -99,6 +99,7 @@ test("tools write one request into the member's own directory and return the par
 		assert.deepEqual([q.subject, q.urgent, q.replyTo], ["Schema answer", true, "i_3"]);
 		assert.equal(h.tools.get("team_msg").parameters.properties.replyTo.pattern, "^i_[0-9a-z]{1,12}$");
 		for (const name of ["team_msg", "team_ask", "team_steer"]) assert.ok(h.tools.get(name).description.includes(MESSAGE_LIMIT_TEXT), `${name} states the 8,000-character limit`);
+		assert.match(MESSAGE_LIMIT_TEXT, /write a file in the chat's shared folder \(\$SOVA_SHARED_DIR\)/, "a long one has its place, which is no draft's reports folder");
 		// A negative response becomes a tool error with the parent's exact reason.
 		void parentAnswers(s.dir, () => ({ ok: false, text: "No member with role ghost in team_01." }));
 		await assert.rejects(h.call("team_msg", { to: "ghost", message: "x" }), /No member with role ghost/);

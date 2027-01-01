@@ -50,7 +50,7 @@ export const MAX_SUBJECT_CHARS = 120;
 export const MAX_NOTE_CHARS = 200;
 export const MAX_INBOX_IDS = 20;
 /** Stated in team_msg, team_ask and team_steer (§app.teams/inbox). */
-export const MESSAGE_LIMIT_TEXT = "At most 8,000 characters; for longer, write a file and send its path.";
+export const MESSAGE_LIMIT_TEXT = "At most 8,000 characters; for longer, write a file in the chat's shared folder ($SOVA_SHARED_DIR) and send its path.";
 const ITEM_ID = /^i_[0-9a-z]{1,12}$/;
 export type MonitorNotice = "wrap-up" | "pause" | "resume";
 export const isMonitorNotice = (value: unknown): value is MonitorNotice => typeof value === "string" && NOTICES.has(value);

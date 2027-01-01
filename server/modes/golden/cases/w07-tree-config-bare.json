@@ -257,6 +257,7 @@
     "PI_SUBAGENT_BUILTIN_TOOLS": "read,bash,edit,write"
    },
    "agentDir": "<ws:tree-bare>/.agent",
+   "name": "w",
    "lowered": true
   },
   "session": {

@@ -61,6 +61,8 @@ export interface WorkerSpec {
 	review?: WorkerReview;
 	/** From the request: the worker of the same parent it takes over from. */
 	succeeds?: string;
+	/** What the chat calls it, for its record: a label, never who it is. */
+	name?: string;
 	/** Whether its chat had Spec on when it was started or resumed, its seat in a review (opaque here) and the sessions
 	    it took over from. Stamped by Sova's server on its record before its process starts, never taken from the request. */
 	served?: { spec: boolean; seat?: unknown; took?: string[] };

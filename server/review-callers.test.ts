@@ -173,6 +173,7 @@ test("a call is the chat's or the worker's whose link it came on, with its folde
     record("w2", "ag_12", { env: member(undefined, "Reviewer 1"), ...on({ seat: SEAT, took: ["w0"] }) }),
     record("w3", "ag_03", { env: member("coordinator", "coordinator") }),
     record("w4", "ag_14"),
+    record("w5", "ag_05", { name: "Cleo" }),
   ] });
   assert.deepEqual(await callerAt("/chat", "call_1", s), { kind: "chat", session: "chat", chat: "chat", name: "Chat", roots: [work, "/tree"], call: "call_1" });
   assert.deepEqual(await callerAt("/w1", undefined, s), { kind: "worker", session: "w1", chat: "chat", name: "Price builder", worker: "ag_01", roots: [work, "/tree"] });
@@ -181,6 +182,8 @@ test("a call is the chat's or the worker's whose link it came on, with its folde
   assert.ok("kind" in c && c.coordinator === true && c.name === "coordinator");
   const nameless = await callerAt("/w4", undefined, s);
   assert.ok("kind" in nameless && nameless.name === "Worker 14");
+  const early = await callerAt("/w5", undefined, s);
+  assert.ok("kind" in early && early.name === "Cleo", "its chat's list doesn't have it yet: the name it was started with");
 });
 
 test("nobody without a record of their own is a caller, and each refusal says that nothing was saved", async () => {
@@ -200,5 +203,7 @@ test("a worker is named by its ag_NN or by a name only one of this chat's worker
   const find = (who: string) => workerNamed("chat", who, all, (id) => (id === "ag_01" ? "Price builder" : undefined));
   assert.deepEqual(find("ag_01"), { session: "w1", worker: "ag_01", name: "Price builder" });
   assert.deepEqual(find(" price BUILDER"), { session: "w1", worker: "ag_01", name: "Price builder" });
+  all.push(record("w5", "ag_05", { name: "Cleo" }));
+  for (const who of ["ag_05", "cleo"]) assert.deepEqual(find(who), { session: "w5", worker: "ag_05", name: "Cleo" }, "before its chat's list has it");
   for (const who of ["fixer", "ag_07", "nobody"]) assert.ok("refused" in find(who), who);
 });

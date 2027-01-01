@@ -293,6 +293,7 @@
     "PI_SUBAGENT_BUILTIN_TOOLS": "read,bash,edit,write"
    },
    "agentDir": null,
+   "name": "w",
    "lowered": true
   },
   "session": {

@@ -4528,6 +4528,11 @@ async function trv4() {
   r = await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_02" }));
   const sent = rvLines().filter((l) => l.kind === "sent");
   R.check(!r[0]?.message.isError && sent.length === 1 && sent[0].items[0].name === "Ann", `trv4: the change is on record as Ann's (${rvShort(r[0])}; ${JSON.stringify(sent[0]?.items)})`);
+  // Given to a worker in the very turn that starts it, before the chat's list has it: by its name all the same.
+  r = await turn(o, `[call agent_spawn ${JSON.stringify({ model: "trial/m1", name: "Cleo", prompt: "say ok" })}] ${rvAlign({ op: "fix", q: "q1", step: "sent", worker: "Cleo" })}`);
+  const names = () => rvLines().filter((l) => l.kind === "sent").map((l) => l.items[0].name).join();
+  R.check(!r[1]?.message.isError && names() === "Ann,Cleo", `trv4: a worker started in the same turn has it by its name (${names()}; ${rvShort(r[1])})`);
+  await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_02" }));
   r = await rvSteer(o, b, rv({ op: "result", results: [{ id: "\u00a7shop/prices", result: "met", fixes: finds[0] }] }));
   R.check(!r[0]?.message.isError, `trv4: Ann records her result as that fix (${rvShort(r[0])})`);
   r = await rvSteer(o, b, rv({ op: "result", results: [{ id: "\u00a7shop/prices", result: "met", fixes: finds[1] }] }));

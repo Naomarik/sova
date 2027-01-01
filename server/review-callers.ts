@@ -75,8 +75,10 @@ const refused = (why: string): Caller => ({ refused: `${why} Nothing was saved.`
 /** The folders of a chat from its session's state: its own, then each worktree it tracks, canonical, each once. */
 export const chatFolders = (cwd: string, trees: Parameters<typeof activeTrees>[0]): string[] => [...new Set([canonical(cwd), ...activeTrees(trees).map((t) => t.path)])];
 
-/** ag_07 → "Worker 7": what one with no name is called. */
-const numbered = (workerId: string): string => `Worker ${Number(workerId.replace(/^\D+/, "")) || workerId}`;
+/** What a worker is called: its role, what its chat's list of workers says, else the name it was started with (the list
+ * may not have it yet, or the chat isn't open), else "Worker 7" for ag_07. */
+const nameOfWorker = ({ spec, parent: { workerId } }: WorkerRecord, listed: string | undefined): string =>
+  decodeMemberContext(spec.env?.[MEMBER_ENV])?.role ?? (listed?.trim() || spec.name?.trim() || `Worker ${Number(workerId.replace(/^\D+/, "")) || workerId}`);
 
 /** Who calls on the link of `path`, now. `anySpec`: for a card of differences, which a chat with Spec off keeps too. */
 export async function callerAt(path: string, call: string | undefined, s: CallerSources, o: { anySpec?: boolean } = {}): Promise<Caller> {
@@ -95,12 +97,11 @@ export async function callerAt(path: string, call: string | undefined, s: Caller
   const who = workerReviewWho(rec.spec);
   if (who === null) return refused("This worker can't use the review tool.");
   const stamp = stampOf(rec.spec);
-  const role = decodeMemberContext(rec.spec.env?.[MEMBER_ENV])?.role;
   return {
     kind: "worker",
     session,
     chat: rec.parent.sessionId,
-    name: role ?? s.workerName(rec.parent.sessionId, rec.parent.workerId) ?? numbered(rec.parent.workerId),
+    name: nameOfWorker(rec, s.workerName(rec.parent.sessionId, rec.parent.workerId)),
     worker: rec.parent.workerId,
     ...(who === "coordinator" ? { coordinator: true as const } : {}),
     ...(stamp?.took?.length ? { took: stamp.took } : {}),
@@ -113,7 +114,7 @@ export async function callerAt(path: string, call: string | undefined, s: Caller
 /** The one worker of `chat` that `who` names: its ag_NN, or a name only one of its workers has. */
 export function workerNamed(chat: string, who: string, records: readonly WorkerRecord[], nameOf: (workerId: string) => string | undefined): { session: string; worker: string; name: string } | { refused: string } {
   const mine = records.filter((r) => r.kind === "worker" && r.parent.sessionId === chat);
-  const name = (r: WorkerRecord): string => decodeMemberContext(r.spec.env?.[MEMBER_ENV])?.role ?? nameOf(r.parent.workerId) ?? numbered(r.parent.workerId);
+  const name = (r: WorkerRecord): string => nameOfWorker(r, nameOf(r.parent.workerId));
   const key = who.trim().toLowerCase();
   const hits = /^ag_\d+$/.test(key) ? mine.filter((r) => r.parent.workerId === key) : mine.filter((r) => name(r).toLowerCase() === key);
   if (hits.length !== 1) return { refused: hits.length ? `${who} names ${hits.length} workers of this chat: give the one's ag_NN.` : `${who} is no worker of this chat: give its ag_NN.` };

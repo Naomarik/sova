@@ -54,6 +54,7 @@ export function workerStartOf(o: SpawnOptions, parent: WorkerParent, key: string
 			...(o.mcp ? { mcp: o.mcp } : {}),
 			...(o.review ? { review: o.review } : {}),
 			...(o.succeeds ? { succeeds: o.succeeds } : {}),
+			...(o.name ? { name: o.name } : {}),
 			lowered: true,
 		},
 		session,

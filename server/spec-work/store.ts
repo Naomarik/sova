@@ -214,9 +214,9 @@ export class LedgerStore {
   }
 }
 
-/** A write to a record that can't be read. */
+/** A write to a record that can't be read. `draft`: whose, where several were asked for. */
 export class LedgerBroken extends Error {
-  constructor(readonly unread: LedgerUnread) { super(`the record of this work can't be used: ${unusable(unread)}`); }
+  constructor(readonly unread: LedgerUnread, readonly draft?: string) { super(`the record of this work can't be used: ${unusable(unread)}`); }
 }
 /** Why a record can't be used, as a sentence says it. */
 export const unusable = ({ read, why }: LedgerUnread): string => (read === "newer" ? `it is ${why}` : `${read === "damaged" ? "it is damaged" : "it can't be read"} (${why})`);

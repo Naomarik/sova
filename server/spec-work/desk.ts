@@ -144,7 +144,7 @@ export class Desk {
       const desks: Desk[] = [];
       for (const { place, made, ours } of at) {
         const got = store.read(place.work);
-        if (got && isUnread(got)) throw new LedgerBroken(got);
+        if (got && isUnread(got)) throw new LedgerBroken(got, place.draft);
         if (!got && o.reading) refuse(NONE);
         const now = await nowOf(place.root, place.draft, place.work, await isNeeded(caller.chat, place.root, place.draft), undefined, o.reach);
         desks.push(new Desk(caller, place, now, made, ours));

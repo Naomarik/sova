@@ -51,18 +51,18 @@ const incomplete = (missing: readonly MarkMissing[], of: number): string =>
   `The review isn't complete: ${some(missing.flatMap((m) => m.missing.map((x) => `${of > 1 ? `${m.draft}, ` : ""}${x.subject ? `${nameOf(x.subject)}: ` : ""}${x.why}`)))}.`;
 function whyNot(e: unknown): string {
   if (e instanceof Refused) return e.message;
-  if (e instanceof LedgerBroken) return `Sova can't use the record of this work's review: ${unusable(e.unread)}.`;
+  if (e instanceof LedgerBroken) return `Sova can't use the record of ${e.draft ? `the draft ${e.draft}'s` : "this work's"} review: ${unusable(e.unread)}.`;
   throw e;
 }
-/** What the review of these drafts still lacks, as a mark would say it, but for their lists. Nothing is written. */
-export async function reviewOwed(o: { root: string; by: LedgerCaller; drafts: readonly string[] }): Promise<string | undefined> {
+/** What the review of these drafts still lacks, as a mark would say it, but for their lists; `why`: nobody can say. Nothing is written. */
+export async function reviewOwed(o: { root: string; by: LedgerCaller; drafts: readonly string[] }): Promise<{ owed?: string; why?: string }> {
   try {
     return await Desk.all(o.by, o.drafts.map((draft) => ({ root: o.root, draft })), async (desks) => {
       const missing: MarkMissing[] = [];
       for (const d of desks) { const s = await standingOf(ledgerOf(d), { ...d.now, needed: true }); if (s.missing.length) missing.push({ draft: d.place.draft, missing: s.missing }); }
-      return missing.length ? incomplete(missing, desks.length) : undefined;
+      return missing.length ? { owed: incomplete(missing, desks.length) } : {};
     }, { reading: true });
-  } catch (e) { return whyNot(e); }
+  } catch (e) { return { [e instanceof LedgerBroken ? "why" : "owed"]: whyNot(e) }; }
 }
 /** The counts of every draft one mark covers. What two of them list is one difference, and one that another of them found isn't from earlier work. */
 function together(works: readonly Standing[], all: readonly MarkCounts[]): MarkCounts {

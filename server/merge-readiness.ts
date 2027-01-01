@@ -653,8 +653,8 @@ export interface ReviewRecord {
   /** The drafts in a worktree whose work needs its review before the chat at that file may mark it done, but for those `named`. */
   draftsToReview(chatPath: string | undefined, root: string, named?: readonly Covered[]): Promise<ReviewAsked>;
   prepareMark(o: { root: string; branch: string; commit: string; by: LedgerCaller; drafts: string[] }): Promise<{ id: string; counts: MarkCounts; covers: Covered[] } | { refused: string }>;
-  /** What the review of these drafts still lacks. */
-  reviewOwed(o: { root: string; by: LedgerCaller; drafts: readonly string[] }): Promise<string | undefined>;
+  /** What the review of these drafts still lacks, or `why` nobody can say. */
+  reviewOwed(o: { root: string; by: LedgerCaller; drafts: readonly string[] }): Promise<{ owed?: string; why?: string }>;
   completeMark(id: string): Promise<boolean>;
   undoMark(id: string, why: "taken-back" | "new-commit" | "promise-changed" | "undone"): Promise<unknown>;
   openMarks(): Promise<{ id: string }[]>;
@@ -1596,9 +1596,11 @@ export async function mayBeOfficial(s: SessionSummary | undefined, req: { path: 
   if (!s) return refuse(403, `Sova doesn't know this chat, so it can't say whether ${req.branch}'s spec drafts were reviewed.`);
   const root = canonical(req.path), asked = await deps.review.draftsToReview(s.path, root);
   if ("why" in asked) return refuse(409, `${asked.why}.`);
-  const owed = asked.off || !asked.drafts.length ? undefined : await deps.review.reviewOwed({ root, by: { kind: "chat", session: s.id, chat: s.id, name: "Chat", roots: [root] }, drafts: asked.drafts });
+  const { owed, why } = asked.off || !asked.drafts.length ? {} : await deps.review.reviewOwed({ root, by: { kind: "chat", session: s.id, chat: s.id, name: "Chat", roots: [root] }, drafts: asked.drafts });
+  const without = "Only when the user says so, merge without them: withoutDocs true.";
+  if (why) return refuse(409, `${why} So it can't tell whether ${req.branch}'s spec drafts were reviewed, and they may not become official in another branch. Tell the user. ${without}`);
   return owed === undefined ? { status: 200, body: { ok: true, state: "official", text: "" } }
-    : refuse(409, `this would make ${req.branch}'s spec drafts official in another branch before they were reviewed. ${owed} Have them reviewed first. Only when the user says so, merge without them: withoutDocs true.`);
+    : refuse(409, `this would make ${req.branch}'s spec drafts official in another branch before they were reviewed. ${owed} Have them reviewed first. ${without}`);
 }
 
 /** An "already merged" answer stands this long at most with its refs unmoved: all a failed read's "not merged" can last. */

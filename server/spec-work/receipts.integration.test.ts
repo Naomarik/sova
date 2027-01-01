@@ -12,7 +12,7 @@ import type { HEntry } from "../../shared/harness";
 import type { LandedLine, Standing } from "../../shared/spec-ledger";
 import { scratchRoot } from "../test-scratch";
 import { execGit } from "../worktrees";
-import { beforeRemoval, saveSnapshot, standing } from "./index";
+import { beforeRemoval, draftLanded, saveSnapshot, standing } from "./index";
 import { holds } from "./held";
 import { review } from "./tool";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -70,6 +70,43 @@ test("the draft changed after it, or the spec on the branch says something else:
   b.git("add", ...SPEC); b.git("commit", "-qm", "spec");
   await b.turn();
   assert.deepEqual(await b.landed(), []);
+});
+
+test("only a promise's record changed after it landed: nothing more landed, until it lands again", async () => {
+  for (const more of [{ code: ["src/total.ts", "src/extra.ts"] }, { requires: [pid("tax")] }]) {
+    const w = await work(), file = join(w.s.dir, "spec/claims/shop/total.json"), pin = () => holds(w.root, "mine")!.promises.find((p) => p.id === TOTAL)!.pin!;
+    w.s.put("src/extra.ts", "export const extra = 1;\n"); w.git("add", "src"); w.git("commit", "-qm", "extra");
+    const first = pin();
+    w.land(); w.git("add", ...SPEC); w.git("commit", "-qm", "spec");
+    await w.turn();
+    const json = JSON.parse(readFileSync(file, "utf8")) as Record<string, object>;
+    writeFileSync(file, `${JSON.stringify({ ...json, [TOTAL]: { ...json[TOTAL], ...more } }, null, 2)}\n`);
+    await w.turn();
+    await w.turn();
+    assert.deepEqual((await w.landed()).map((l) => l.pins[TOTAL]), [first], `${Object.keys(more)}: the default branch hasn't that record`);
+    assert.equal(w.tool("evidence", "mine", "--id", TOTAL, "--by", "chat", "--verification", "looked", "--note").exit, 0);
+    w.land(); w.git("add", ...SPEC); w.git("commit", "-qm", "spec again");
+    await w.turn();
+    // This receipt names the record alone: the words are the one before's.
+    assert.deepEqual((await w.landed()).map((l) => [l.pins[TOTAL], l.commit]).slice(1), [[pin(), w.git("rev-parse", "HEAD")]]);
+  }
+});
+
+test("a landing that merged other work's open differences into a promise's list, or left them on a record it doesn't change, counts", async () => {
+  const w = await work(), id = (n: number) => `find_00000000-0000-4000-8000-00000000000${n}`;
+  const lists = (dir: string, name: string, ids: string[]) => { const file = join(dir, `claims/shop/${name}.json`), json = JSON.parse(readFileSync(file, "utf8")) as Record<string, object>; writeFileSync(file, `${JSON.stringify({ [pid(name)]: { ...json[pid(name)], openFindings: ids } }, null, 2)}\n`); };
+  const spec = join(w.root, ".sova/spec");
+  lists(join(w.s.dir, "spec"), "total", [id(1)]); lists(spec, "total", [id(2)]); lists(spec, "tax", [id(3)]);
+  w.git("add", ...SPEC); w.git("commit", "-qm", "other work's");
+  assert.equal(w.tool("evidence", "mine", "--id", TOTAL, "--by", "chat", "--verification", "looked", "--note").exit, 0);
+  w.land(); w.git("add", ...SPEC); w.git("commit", "-qm", "spec");
+  assert.deepEqual((JSON.parse(readFileSync(join(spec, "claims/shop/total.json"), "utf8")) as Record<string, { openFindings: string[] }>)[TOTAL]!.openFindings, [id(1), id(2)]);
+  await w.turn();
+  assert.equal((await w.landed()).length, 1);
+  // What becomes of its own list alone later leaves it landed, and is no landing of its own.
+  lists(join(w.s.dir, "spec"), "total", [id(1), id(4)]);
+  await w.turn();
+  assert.deepEqual([(await w.landed()).length, draftLanded(await w.landed(), holds(w.root, "mine")!)], [1, true]);
 });
 
 test("copied into the spec by hand, with no receipt: nothing landed", async () => {

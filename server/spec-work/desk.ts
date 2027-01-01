@@ -200,8 +200,12 @@ export class Desk {
       ...(!same(beside, lastOf(mine, (s) => s.beside)?.beside) ? { beside } : {}),
     };
     if (Object.keys(next).length) this.add({ kind: "snapshot", root: this.place.root, ...next }, { ...SERVER, ...(this.caller.chat ? { chat: this.caller.chat } : {}) });
-    for (const l of await landedByTool(held, this.f.landed)) this.add({ kind: "landed", ...l }, SERVER);
+    await this.landings();
     this.accepts();
+  }
+  /** What the draft tool made official since, and nothing else. */
+  async landings(): Promise<void> {
+    for (const l of this.now.held ? await landedByTool(this.now.held, this.f.landed) : []) this.add({ kind: "landed", ...l }, SERVER);
   }
   /** Another work's difference is settled here once the decision that accepts it is on the promise's record in this draft, or
    * none can go there. */

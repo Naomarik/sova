@@ -7,7 +7,7 @@ import type { Finding, FindingStanding, GroupStanding, LineBy, ResultStanding, R
 import { SPEC_LEAST_FAR, type SpecDifferenceState } from '../shared/session-spec';
 import { differenceState } from '../src/lib/spec-work';
 import type { AlignCard } from './session-spec-differences';
-import { asItLanded, asksUser, type ChatSide, countResults, differenceNeed, differing, factsOf, landedPin, metWhole, namedIn, openOf, optionalSteps, placed, progressOf, resultsOf, signOffs, wasPut } from './session-spec-record';
+import { asItLanded, asksUser, type ChatSide, countResults, differenceNeed, differing, factsOf, metWhole, namedIn, openOf, optionalSteps, placed, progressOf, resultsOf, signOffs, wasPut } from './session-spec-record';
 
 const T = (m: number) => new Date(Date.UTC(2027, 0, 1, 9, m)).toISOString();
 const P = '§shop/prices', Q = '§shop/tax', AREA = '§shop/shop';
@@ -256,10 +256,6 @@ test('a part never makes a whole, parts never add up, and one that says otherwis
   assert.deepEqual(of(said('Ann', 'stopped', undefined, { line: 'A3', question: 'Which?' })), [{ name: 'Ann', said: 'stopped', on: 'A3' }]);
   assert.deepEqual(resultsOf(stands({ results: [said('Ann', 'met')] }), Q), []);
   assert.deepEqual(countResults([of(said('Ann', 'met')), of(said('Ann', 'met', 'a')), []]), { of: 3, any: 2, whole: 1 });
-});
-test('landed is a receipt for this work that names exactly the version there is', () => {
-  const landed = [{ kind: 'landed', root: '/w', run: 'mr_1', target: 'master', commit: 'c', pins: { [P]: 'pin1' }, open: {}, seq: 30 }] as unknown as Standing['landed'];
-  assert.deepEqual([landedPin({ landed }, P, 'pin1'), landedPin({ landed }, P, 'pin2'), landedPin({ landed }, Q, 'pin1'), landedPin({ landed }, P, undefined)], [true, false, false, false]);
 });
 test('what was put to the user is known by its question, not by its promise', () => {
   assert.deepEqual([STATES.found!, STATES.asked!, STATES.dropped!, STATES.still!].map(wasPut), [false, true, false, true]);

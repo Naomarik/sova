@@ -335,7 +335,7 @@ test("left open on the area's heading by earlier work, its promise gone since or
   }
 });
 
-test("accepted in a follow-up: settled while its draft has the decision, open again without it, and for good once that landed", async () => {
+test("accepted in a follow-up: settled while its draft has the decision, open again without it, and for good once the very version that has it landed", async () => {
   const { w, a, later, carries, touch } = await accepted();
   assert.deepEqual(await reads(w, a), ["accepted", true, undefined]);
   await carries(true);
@@ -354,7 +354,14 @@ test("accepted in a follow-up: settled while its draft has the decision, open ag
   renameSync(kept, later.s.dir);
   assert.deepEqual(await reads(w, a), ["settled-accepted", false, true], "and there again");
   await touch();
-  await recordLanded(later.s.work, { root: w.s.root, run: "r1", target: "main", commit: "c", pins: {}, open: { [TOTAL]: [] } });
+  const lands = (run: string, pin: string) => recordLanded(later.s.work, { root: w.s.root, run, target: "main", commit: "c", pins: { [TOTAL]: pin }, open: { [TOTAL]: [] } }), pin = () => holds(later.s.root, later.s.draft)!.promises.find((p) => p.id === TOTAL)!.pin!, decided = pin();
+  await carries(false);
+  const without = pin();
+  await carries(true);
+  // Told late: it landed before the decision was written.
+  await lands("r0", without);
+  assert.deepEqual(await reads(w, a), ["settled-accepted", false, true], "what landed hasn't the decision");
+  await lands("r1", decided);
   assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined], "landed");
   later.s.removes();
   assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined], "for good");

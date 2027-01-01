@@ -30,10 +30,11 @@ export async function saveSnapshot(chat: LedgerCaller, _why: "turn-end" | "remov
     await Desk.at(chat, { root, draft: name }, async () => {}).catch(() => { /* a record that can't take it is said where it is read */ });
   }
   // One it made official itself is listed no more, and a worktree it merged is none of its folders any more: its landing may
-  // not be on record yet, so each work of this chat is looked at where its own record has it.
-  for (const e of index.values()) if (!e.landed && e.chats.get(chat.chat) === "chat") for (const root of e.roots) {
+  // not be on record yet, so each work of this chat is looked at where its own record has it. Of one that landed before, only
+  // whether it landed again.
+  for (const e of index.values()) if (e.chats.get(chat.chat) === "chat") for (const root of e.roots) {
     const who = draftIdentity(root, e.header.draft);
-    if (who && !("why" in who) && who.work === e.work && !isOpenDraft(root, e.header.draft)) await Desk.at(chat, { root, draft: e.header.draft, work: e.work }, async () => {}).catch(() => { /* the same */ });
+    if (who && !("why" in who) && who.work === e.work && !isOpenDraft(root, e.header.draft)) await Desk.at(chat, { root, draft: e.header.draft, work: e.work }, async (d) => { if (e.landed) await d.landings(); }, e.landed ? { reading: true } : {}).catch(() => { /* the same */ });
   }
 }
 

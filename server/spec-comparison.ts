@@ -164,7 +164,8 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
   const lists = proposed.lists ? { lists: proposed.lists } : {};
   if (!base) return { title, revision, files, after, change: "unknown", status: "unavailable", ...lists };
   const change = before === after ? (base.record === proposed.record ? "reverted" : "details") : !before ? "added" : !after ? "removed" : "rewritten";
-  const pin = sha(JSON.stringify([id, before, base.record, revision]));
+  // The open list isn't part of the version a landing names: other work opens and settles what is on it.
+  const pin = sha(JSON.stringify([id, before, base.rest, sha(JSON.stringify([id, after, proposed.rest]))]));
   let status: PromiseComparison["status"] = "current";
   if (draft && change !== "reverted") {
     try {

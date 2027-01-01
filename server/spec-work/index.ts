@@ -6,6 +6,7 @@ export { setSessions, type Sessions } from "./sessions";
 export { reviewTool, type ReviewWho, seatFor } from "./tool";
 export { ensureWork, keptDraft, officialStanding, standing, worksOf } from "./works";
 export { catchUp } from "./desk";
+export { draftLanded, landedAs } from "./fold";
 export { forget } from "./forget";
 export { completeMark, linkReplies, type MarkMissing, markOf, openMarks, prepareMark, recordLanded, undoMark } from "./marks";
 export { wantedLists } from "./open-lists";

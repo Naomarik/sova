@@ -1,6 +1,7 @@
 // What a record's lines add up to, read once from first to last. Pure: the same lines give the same answer, and nothing
 // here looks at a draft, a clock or a process.
-import type { AnswerItem, FindingId, FindingRound, Finding, LedgerLine, LineBy, LineOf, QuestionStanding, ResultStanding, RoundStanding, Subject, WorkId } from "../../shared/spec-ledger";
+import type { AnswerItem, FindingId, FindingRound, Finding, LandedLine, LedgerLine, LineBy, LineOf, QuestionStanding, ResultStanding, RoundStanding, Subject, WorkId } from "../../shared/spec-ledger";
+import type { HeldDraft } from "./held";
 
 export interface FoldedFinding {
   finding: Finding;
@@ -49,7 +50,7 @@ export interface Folded {
   from: Map<number, LineOf<"from">>;
   snapshots: LineOf<"snapshot">[];
   /** "§id dec_…": the decisions on the promises' records, and "§id *" where the draft removes the promise. By checkout, as
-   * the newest snapshot there saw it, and under LANDED those that landed. */
+   * the newest snapshot there saw it, and under LANDED those on a version that landed. */
   decided: Map<string, ReadonlySet<string>>;
   /** All of them. */
   decisions: ReadonlySet<string>;
@@ -77,6 +78,13 @@ export function acceptedIn(f: FoldedFinding, decisions: ReadonlySet<string>, the
   if (answer?.choice !== "accept" || !answer.released) return false;
   return there || onHeading(f) || decisions.has(decisionAt(f.finding.home, GONE)) || (!!answer.decision && decisions.has(decisionAt(f.finding.home, answer.decision)));
 }
+
+/** Whether a landing from this folder on a work's record names the very version of a promise that `pin` does: its words and its
+ * record, but for its open list. The one rule for a promise that landed. */
+export const landedAs = (landed: readonly LandedLine[], root: string, id: string, pin: string | undefined): boolean => !!pin && landed.some((l) => l.root === root && l.pins[id] === pin);
+/** The same of all that a draft changes, as it is now. One that changes nothing has landed where a landing from there is on record. */
+export const draftLanded = (landed: readonly LandedLine[], held: HeldDraft): boolean =>
+  !held.problems.length && landed.some((l) => l.root === held.root) && held.promises.every((p) => landedAs(landed, held.root, p.id, p.pin));
 
 const memo = new WeakMap<readonly LedgerLine[], Folded>();
 export function fold(lines: readonly LedgerLine[]): Folded {
@@ -114,10 +122,13 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
   };
   const fixed = (line: LedgerLine, at: FindingRound) => { const got = current(at); if (got) got.r.fixed = { seq: line.seq, at: line.at, by: line.by, ...(line.kind === "from" ? { work: line.work } : {}) }; };
 
+  // Those of the very versions a landing names: a decision written since is on no default branch.
+  const decidedLanded = () => { if (f.landed.length) f.decided.set(LANDED, decisionsOn(f.snapshots.flatMap((s) => (s.rows ?? []).filter((r) => landedAs(f.landed, s.root, r.id, r.pin))))); };
+
   for (const line of lines) switch (line.kind) {
     case "snapshot":
       f.snapshots.push(line);
-      if (line.rows) f.decisions = allOf(f.decided.set(line.root, decisionsOn(line.rows)).values());
+      if (line.rows) { f.decided.set(line.root, decisionsOn(line.rows)); decidedLanded(); f.decisions = allOf(f.decided.values()); }
       break;
     case "plan": f.plans.push(line); break;
     case "assign": f.assigns.set(line.seq, { line }); break;
@@ -174,7 +185,7 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
     case "reply": f.replies.set(line.of, { session: line.session, entry: line.entry }); break;
     case "landed":
       f.landed.push(line);
-      f.decided.set(LANDED, allOf([f.decided.get(LANDED) ?? [], f.decided.get(line.root) ?? []] as ReadonlySet<string>[]));
+      decidedLanded();
       break;
     case "open-written": case "removed": break;
   }

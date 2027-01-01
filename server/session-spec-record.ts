@@ -256,7 +256,3 @@ export function differenceNeed(asking: readonly FindingStanding[], side: ChatSid
   return { kind: stale ? 'stale' : 'disagreement', ...(stale && asking.some(f => f.kind === 'differs') ? { both: true as const } : {}), ...(asking.some(f => f.dropped) ? { dropped: true as const } : {}), ...(from.some(x => x !== 'promise') ? { from } : {}),
     ...(text.jump ? { jump: text.jump } : name ? { name } : {}) };
 }
-
-// ---------------------------------------------------------------- landed
-/** A promise landed when the queue's own receipt for this work names exactly the version there is. */
-export const landedPin = (st: Pick<Standing, 'landed'>, id: string, pin: string | undefined): boolean => !!pin && st.landed.some(l => l.pins[id] === pin);

@@ -19,12 +19,13 @@ function isReceipt(v: unknown): v is Receipt {
 
 /**
  * The landings this draft's receipts prove that `had`, the ones on its work's record, lack. One counts while the draft
- * still says each claim as it landed it, and the default branch's spec has each as it was written. The merge queue's own
- * receipt, known by its spec commit's trailer, is left to the queue, which knows when the user approved it.
+ * still says each claim as it landed it, and changes nothing more of its promises than it and the receipts before it say,
+ * and the default branch's spec has each as it was written. The merge queue's own receipt, known by its
+ * spec commit's trailer, is left to the queue, which knows when the user approved it.
  */
 export async function landedByTool(held: HeldDraft, had: readonly LandedLine[]): Promise<Omit<LandedLine, "kind">[]> {
-  const { root, draft } = held, dir = draftFolder(root, draft), all = storedDraftJson(dir)?.promotions, pins = new Map(held.promises.flatMap((p) => (p.pin ? [[p.id, p.pin] as const] : [])));
-  const fresh = (Array.isArray(all) ? all : []).filter(isReceipt).filter((r) => {
+  const { root, draft } = held, dir = draftFolder(root, draft), stored = storedDraftJson(dir)?.promotions, all: unknown[] = Array.isArray(stored) ? stored : [], pins = new Map(held.promises.flatMap((p) => (p.pin ? [[p.id, p.pin] as const] : [])));
+  const fresh = all.filter(isReceipt).filter((r) => {
     const mine = r.ids.filter((id) => pins.has(id));
     return mine.length > 0 && !had.some((l) => l.root === root && mine.every((id) => l.pins[id] === pins.get(id)));
   });
@@ -34,9 +35,11 @@ export async function landedByTool(held: HeldDraft, had: readonly LandedLine[]):
   if (!target) return [];
   const own = (file: string) => { try { return readFileSync(join(dir, "spec", file)); } catch { return null; } };
   for (const r of fresh) {
-    const says = (at: 0 | 1, units: ReadonlyMap<string, string>) => Object.entries(receiptClaims(r)!).every(([unit, hashes]) => (units.get(unit) ?? null) === hashes[at]);
-    if (!says(0, new Map(r.files.flatMap((f) => [...claimUnits(f, own(f))])))) continue;
-    const there = await Promise.all(r.files.map(async (f) => { const text = await git("show", `refs/heads/${target}:./.sova/spec/${f}`); return [...claimUnits(f, text === undefined ? null : Buffer.from(text))]; }));
+    const upTo = (all.slice(0, all.indexOf(r) + 1) as Receipt[]).filter((x) => receiptClaims(x) && strings(x.files)), wrote = Object.assign({}, ...upTo.map(receiptClaims)) as NonNullable<ReturnType<typeof receiptClaims>>;
+    const units = [...Object.keys(receiptClaims(r)!), ...held.promises.flatMap((p) => (r.ids.includes(p.id) ? p.changes : []))], files = [...new Set(upTo.flatMap((x) => x.files))];
+    const says = (at: 0 | 1, now: ReadonlyMap<string, string>) => units.every((unit) => wrote[unit]?.[at] === (now.get(unit) ?? null));
+    if (!says(0, new Map(files.flatMap((f) => [...claimUnits(f, own(f))])))) continue;
+    const there = await Promise.all(files.map(async (f) => { const text = await git("show", `refs/heads/${target}:./.sova/spec/${f}`); return [...claimUnits(f, text === undefined ? null : Buffer.from(text))]; }));
     if (!says(1, new Map(there.flat()))) continue;
     const [commit, landedAt, by] = (await git("log", "--reverse", "--ancestry-path", "--format=%H%x00%cI%x00%(trailers:key=Sova-Spec-Landing,valueonly,separator=%x20)", `${r.landing.commit}..refs/heads/${target}`, "--", ...r.files.map((f) => `.sova/spec/${f}`)))?.split("\n")[0]?.split("\0") ?? [];
     if (!commit || by?.startsWith("merge-queue")) continue;

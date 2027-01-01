@@ -33,6 +33,7 @@ import { object, passageReader, promiseId } from './session-spec-reads';
 import { asksUser, type ChatSide, countResults, differenceNeed, type Differing, differing, factsOf, metWhole, namedIn, openOf, optionalSteps, type Owed, placed, progressOf, resultsOf, signOffs, subjectKey } from './session-spec-record';
 import { cut, draftPath, draftThere, iso, namedFirst, ownReports, scrub, unlistedWork, workerOf, type Drafted, type DraftedRow, type WorkFacts, type WorkRecord } from './session-spec-work';
 import { type CardPlace, copiesWith, joined, liveRecords, olderSignOff, placeCards, recordEvents, recordOf, revisionOf } from './session-spec-works';
+import { landedAs } from './spec-work';
 import { pendingDraftIds } from './spec-draft-capture';
 import { draftIdentity, draftMade, ofDraft, trackedRoot, type WorkCopy } from './spec-kept';
 import { targetOfCwd } from './targets';
@@ -129,7 +130,6 @@ function ownWords(facts: Fact[]): Change | undefined {
 }
 
 type DraftAnswer = { wire: SpecDraft; check: OlderCheck; outcome?: SpecOutcome; review?: Fact; reverted: boolean; /** Its words today. */ now?: string; title?: string; /** wordsOnly of them, where only that was kept. */ said?: string; lists?: readonly string[] };
-const landedAs = (landed: readonly LandedLine[], id: string, pin: string | undefined): SpecDraft['landing'] => pin && landed.some(l => l.pins[id] === pin) ? 'landed' : 'unknown';
 interface DraftAsk {
   group: Group;
   id: string;
@@ -188,7 +188,7 @@ async function listedDraftOf(ask: DraftAsk, drafted: Drafted): Promise<DraftAnsw
     : drafted.partial && current && current.change !== 'reverted' ? current.change : changes.length || drafted.undone.has(id) ? 'reverted' : undefined;
   const prove = (event: SpecHistoryEvent, words?: string) => landing(group.project!.root, session, event, words, last?.at).catch(() => 'unreadable' as const);
   let proof: SpecDraft['landing'] = 'unknown', byWords = false;
-  if (ask.landed?.length) proof = past ? 'unknown' : landedAs(ask.landed, id, row?.pin);
+  if (ask.landed?.length) proof = past ? 'unknown' : landedAs(ask.landed, group.root, id, row?.pin) ? 'landed' : 'unknown';
   else if (row && draft && group.project && session && !past && (!now?.after || now.after === same?.after)) {
     // This very version, or with the draft gone these words over this baseline. A change to details alone has no words
     // to tell it from a later one nobody recorded: once the draft is gone nothing proves it.
@@ -238,7 +238,7 @@ async function draftOf({ group, id, draft, facts, events, deps, session, landing
   // The proof is this version's. A draft that moved on since has something unlanded again.
   const moved = !!current && version?.event.revision !== current.revision, last = changesOf(facts).at(-1);
   const ask = (event: SpecHistoryEvent, words?: string) => landing(group.project!.root, session, event, words, last?.at).catch(() => 'unreadable' as const);
-  let proof: SpecDraft['landing'] = landed?.length ? landedAs(landed, id, current ? current.pin : last?.pin) : group.project && change && session && !moved ? await ask(change.event) : 'unknown';
+  let proof: SpecDraft['landing'] = landed?.length ? (landedAs(landed, group.root, id, current ? current.pin : last?.pin) ? 'landed' : 'unknown') : group.project && change && session && !moved ? await ask(change.event) : 'unknown';
   // A decision or an agreement put on the record by a shell command moves the version, and nobody's change can prove
   // it. The words are still the recorded ones, byte for byte on both sides; that much has to hold in every case.
   const own = draft ? ownWords(facts) : undefined;

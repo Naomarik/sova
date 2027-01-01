@@ -5,7 +5,7 @@ import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { canonical } from "../../pi-config/extensions/worktrees/state.ts";
 import { AGREED_FILE, FIRST_WORDING_DIR, parseAgreed, readAgreed, REPORTS_DIR } from "../../pi-config/extensions/spec/core/agreed.mjs";
-import { canonBehavior, dirKindsOf, readSpecFs, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
+import { canonBehavior, canonRecord, dirKindsOf, readSpecFs, type SpecRecord, withOpenIds } from "../../pi-config/extensions/spec/core/layout.mjs";
 import type { FindingId, SnapshotBeside, SnapshotRow, WorkId } from "../../shared/spec-ledger";
 import { type DraftRow, draftRows } from "../spec-draft-rows";
 import { compareVersion, validPromise, wordsOnly } from "../spec-comparison";
@@ -34,6 +34,8 @@ export interface HeldPromise {
   words: string;
   pin?: string;
   wordsPin?: string;
+  /** What of it the draft changes, as the draft tool's receipts name it: its words ("t:§id"), its record but for the open list ("r:§id"). */
+  changes: string[];
   code: string[];
   requires: string[];
   decisions: string[];
@@ -145,12 +147,14 @@ function read(root: string, draft: string, dir: string): HeldDraft | null {
   const now = tries("spec", () => readSpecFs(dir, "spec")), base = tries("base", () => readSpecFs(dir, "base"));
   const records = now?.state === "present" ? now.records : {}, before = base?.state === "present" ? base.records : {};
   const kinds = dirKindsOf((now?.state === "present" ? now.manifest : null) ?? undefined);
+  const rest = (r: SpecRecord | undefined) => canonRecord(r && withOpenIds(r, []));
   const promises = rows.map((row): HeldPromise => {
     const gone = row.change === "removed", record = gone ? undefined : records[row.id], old = record ?? before[row.id];
     return {
       id: row.id, title: row.title, change: row.change, text: gone ? "" : row.after ?? "", before: row.before ?? "",
       rev: promiseRev(row.id, gone ? undefined : row.after, record), words: wordsOnly(row.id, gone ? undefined : row.after),
       ...(row.pin ? { pin: row.pin } : {}), ...(row.words ? { wordsPin: row.words } : {}),
+      changes: [...((row.before ?? "") !== (gone ? "" : row.after ?? "") ? [`t:${row.id}`] : []), ...(rest(before[row.id]) !== rest(record) ? [`r:${row.id}`] : [])],
       code: [...new Set(strings(old?.code))].sort(), requires: strings(old?.requires).filter(validPromise),
       decisions: (Array.isArray(record?.decisions) ? record.decisions : []).flatMap((d: { id?: unknown }) => (typeof d?.id === "string" ? [d.id] : [])),
       decides: record?.kind === "behavior" || record?.kind === "surface",

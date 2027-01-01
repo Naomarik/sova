@@ -165,7 +165,7 @@ export async function stopsAndForgets(t: Target) {
   await ben.more([work.report("Ben", "stove", "yes")]);
   await ben.ends();
   const seen = await work.shows(tab, "one forgot to record", { dots: "A● P● B○ C○ M○ L○", sentence: "2 promises, 1 with a result.", results: { chart: "Met (Ann)", stove: "No result recorded" } });
-  assert.equal(seen.facts.built, "1 of 2 promises met");
+  assert.equal(seen.facts.built, "1 of 2 promises recorded as met");
   const [cleo, dan] = [await work.builder("Cleo"), await work.builder("Dan")];
   await cleo.records([{ id: "A2", result: "stopped", question: "Which numbers go on the stove?" }]);
   await dan.records([{ id: "stove", result: "stopped", line: "A2", question: "Who reads the stove's numbers?" }]);

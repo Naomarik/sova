@@ -253,7 +253,7 @@ function mainSteps(work: StepWork, { n, whole, marked, unread }: { n: number; wh
   if (division.state !== "none" || gone.division) {
     all.push(stepOf("divided", "Divided", written(division) || gone.division || !!was?.division, written(division) ? "On record" : gone.division ? "Not kept" : UNREAD, division.state === "present" ? division.at : undefined));
   }
-  all.push(stepOf("built", "Built", checked || !!marked || !!landed || (whole && !!results?.of && results.whole === results.of), !!results?.whole && `${results.whole} of ${results.of} promises met`));
+  all.push(stepOf("built", "Built", checked || !!marked || !!landed || (whole && !!results?.of && results.whole === results.of), !!results?.whole && `${results.whole} of ${results.of} promises recorded as met`));
   if (review || checked) all.push(stepOf("check", "End check", checked, checkSaid(review), review?.at ?? (review?.report?.state === "present" ? review.report.at : was?.checkAt)));
   all.push(stepOf("marked", "Marked done", !!marked, marked?.fact, marked?.at));
   all.push(stepOf("landed", "Landed", !!landed, landed ? [landed.target, landed.commit && `at ${landed.commit}`].filter(Boolean).join(" ") : unread && UNREAD, landed?.at));

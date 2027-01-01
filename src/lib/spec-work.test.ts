@@ -116,11 +116,11 @@ test("each step is ticked only for its own fact, with that fact and its time", (
   // Built: every changed promise met as a whole; or the end check done, a mark or a landing.
   is("built", ["todo", undefined], { rows: rows(2) });
   is("built", ["todo", undefined], { rows: rows(2), work: recorded(0, 2, 2) });
-  is("built", ["todo", "1 of 2 promises met"], { rows: rows(2), work: recorded(1, 2, 2) });
-  is("built", ["done", "2 of 2 promises met"], { rows: rows(2), work: recorded(2, 2, 2) });
+  is("built", ["todo", "1 of 2 promises recorded as met"], { rows: rows(2), work: recorded(1, 2, 2) });
+  is("built", ["done", "2 of 2 promises recorded as met"], { rows: rows(2), work: recorded(2, 2, 2) });
   is("built", ["done", undefined], { rows: rows(2), work: { review: reviewed(2) } });
   is("built", ["todo", undefined], { rows: rows(2), work: { review: progress() } });
-  is("built", ["done", "1 of 2 promises met"], { rows: rows(2), mark: mark(), work: recorded(1, 1, 2) });
+  is("built", ["done", "1 of 2 promises recorded as met"], { rows: rows(2), mark: mark(), work: recorded(1, 1, 2) });
   is("built", ["done", undefined], { rows: rows(2), ...LANDED });
   // The end check: every promise, line and the journey have a result, whatever it is.
   is("check", undefined, { rows: rows(2) });
@@ -234,7 +234,7 @@ test("the closed step line names the furthest step on record, never one only owe
   const now = (at: At) => { const s = seen(at).now; return [s.name, s.fact].filter(Boolean).join(" · "); };
   assert.equal(now({ work: { review: owed } }), "Agreed list · 7 lines · 1 replaced");
   assert.equal(now({ rows: rows(6), work: { review: owed, firstWording: { state: "present" } } }), "Promises written · 6 promises · first wording saved");
-  assert.equal(now({ rows: rows(2), work: { review: owed, division: { state: "present" }, ...recorded(1, 1, 2) } }), "Built · 1 of 2 promises met");
+  assert.equal(now({ rows: rows(2), work: { review: owed, division: { state: "present" }, ...recorded(1, 1, 2) } }), "Built · 1 of 2 promises recorded as met");
   assert.equal(now({ rows: rows(2), work: { review: progress(), ...recorded(2, 2, 2) } }), "End check · 8 of 12 reviewed");
   assert.equal(now({ rows: rows(2), work: { review: reviewed(1, 1) } }), "End check · 1 promise matches the code, 1 differs");
   assert.equal(now({ mark: mark(), group: { landingUnread: true } }), "Marked done · at 3f2a9c1", "nor a landing that can't be read");

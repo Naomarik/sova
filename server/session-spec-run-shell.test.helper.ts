@@ -97,7 +97,7 @@ export async function byShell(t: Target): Promise<Landed> {
   for (const n of ["tide", "wind", "moor", "gull"]) assert.match(await text(tab.row(n)), /No result recorded/, `${n}: a report's own words are never a result`);
   await chat.say("Say what is met.", [rv({ op: "result", results: [{ id: full("tide"), result: "met" }, { id: full("wind"), result: "met", part: "on phones" }, { id: full("moor"), result: "met" }, { id: full("tender"), result: "met" }] }), says("Four have a result.")]);
   await tab.sentenceIs(`${N} promises, 4 with a result.`);
-  assert.equal((await tab.steps()).built, `todo: 3 of ${N} promises met`, "a part is no whole");
+  assert.equal((await tab.steps()).built, `todo: 3 of ${N} promises recorded as met`, "a part is no whole");
   assert.match(await text(tab.row("wind")), /Part met/);
   // The report without a section for its promise: on its row by name, never met, and whole in the opened row.
   const gull = tab.row("gull");

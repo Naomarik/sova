@@ -91,7 +91,7 @@ export async function partsGone(t: Target): Promise<Left> {
 
 /** Removed before any review, mark or landing: what builders recorded stays. */
 export async function goneBeforeCheck(t: Target): Promise<Left> {
-  const work = await built(t, "before-check"), tab = await Tab.open(t, work.chat.path), facts = { agreed: "2 lines", promises: "2 promises · first wording saved", divided: "On record", built: "2 of 2 promises met", check: "None on record yet", marked: "", landed: "" };
+  const work = await built(t, "before-check"), tab = await Tab.open(t, work.chat.path), facts = { agreed: "2 lines", promises: "2 promises · first wording saved", divided: "On record", built: "2 of 2 promises recorded as met", check: "None on record yet", marked: "", landed: "" };
   await work.shows(tab, "built, not reviewed", { dots: "A● P● V● B● C○ M○ L○", facts });
   assert.ok(work.recordFile, "known while its folder is there");
   work.remove();

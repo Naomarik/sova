@@ -481,6 +481,14 @@ for (const width of [1440, 390]) test(`${width}px: the closed step line is one l
   await h.refresh(o);
   await until("a short fact", async () => (await now.textContent()) === "End check · 6 promises match the code");
   assert.deepEqual(await shape(), { ...cut, cut: false });
+  // Built's words fit whole on a phone 360 wide.
+  o.say(STATES.owed);
+  await h.refresh(o);
+  await until("what Built says", async () => (await now.textContent()) === "Built · 6 of 6 promises recorded as met");
+  await pane.evaluate(el => { el.style.width = ""; });
+  await o.page.setViewportSize({ width: 360, height: 800 });
+  // The page lays itself out anew a moment after its window got narrower.
+  await until("its words whole at 360", async () => JSON.stringify(await shape()) === JSON.stringify({ ...cut, cut: false }));
   await h.close(o);
 });
 

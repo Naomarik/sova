@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorktreeReadiness } from "../../shared/protocol";
 import { type BranchCaution, cautionLineWords, cautionsForLand } from "../../shared/ready-asks";
-import { checkedMarkLine, checkedLine } from "../../shared/mark-line";
+import { reviewedLine } from "../../shared/mark-line";
+import type { MarkCounts } from "../../shared/spec-ledger";
 import { cautionsOf, cautionsTitle, chatActivityNote, chatLine, checksWords, codeLine, heldOf, markLines, notReadyLine, uncheckedLine, type MarkReading } from "./ready-mark";
 import { controlWords, queueRow, readyParts, readyRowLines, rowButtons, type QueueRowInput } from "./merge-queue";
 
@@ -23,10 +24,7 @@ test("Not checked: only the chat's own words, only with a mark", () => {
 
 test("a line that says it was checked is a sentence of its own; only one that starts so", () => {
   const said = (unchecked: string) => uncheckedLine({ mark: { ...mark, unchecked } });
-  assert.equal(said(checkedMarkLine(3)), checkedLine(checkedMarkLine(3)));
-  assert.equal(checkedLine(checkedMarkLine(3)), "Checked; 3 differences not settled");
-  assert.equal(checkedMarkLine(1), "checked; 1 difference not settled");
-  assert.equal(checkedLine(checkedMarkLine(1)), "Checked; 1 difference not settled");
+  assert.equal(said("checked; 3 differences not settled"), "Checked; 3 differences not settled");
   for (const other of ["checked the docs, not mobile", "mobile; checked; the rest", "Checked nothing"]) assert.equal(said(other), `Not checked: ${other}`);
 });
 
@@ -55,6 +53,42 @@ test("one reason when not Ready: the server's first, then a code fact, then the 
   assert.equal(notReadyLine({ state: "in-progress", why: "conflicts with master: 2 files" }), "Not ready: its chat hasn't marked it done");
   // A clean state's why ("checks passed") is no blocker.
   assert.equal(notReadyLine({ state: "ready", why: "checks passed", mark }), undefined);
+});
+
+test("what a finished review came to, one sentence for each case; a match with the code never reads as what was agreed", () => {
+  const says = (more: Partial<MarkCounts> = {}) => reviewedLine({ matches: 6, differs: 0, unchecked: 0, open: 0, ...more });
+  assert.equal(says({ all: true }), "Reviewed: everything matches what you agreed.");
+  assert.equal(says({ settled: true }), "Reviewed. Nothing is left open.", "accepted, fixed or found by mistake");
+  assert.equal(says({ open: 4, settled: true }), "Reviewed. 4 differences from what you agreed are open.", "every promise reworded to what was built, and still open");
+  assert.equal(says({ open: 1 }), "Reviewed. 1 difference from what you agreed is open.");
+  assert.equal(says({ open: 2, stale: true }), "Reviewed. 2 differences are still open.");
+  assert.equal(says({ open: 1, stale: true }), "Reviewed. 1 difference is still open.");
+  assert.equal(says({ choices: 2 }), "Reviewed. 2 choices came out differently.");
+  assert.equal(says({ settled: true, choices: 1 }), "Reviewed. Nothing is left open. 1 choice came out differently.");
+  assert.equal(says({ unchecked: 1, lines: 2 }), "Reviewed. 3 couldn't be checked.");
+  assert.equal(says({ open: 1, differs: 1, lines: 1, journey: true }), "Reviewed. 1 difference from what you agreed is open. 1 couldn't be checked. The whole journey couldn't be checked.");
+  assert.equal(says({ earlier: 1 }), "Reviewed. 1 difference from earlier work is still open.");
+  assert.equal(says({ open: 2, earlier: 3, choices: 1 }), "Reviewed. 2 differences from what you agreed are open. 3 differences from earlier work are still open. 1 choice came out differently.");
+  assert.equal(says({ settled: true, earlier: 2 }), "Reviewed. 2 differences from earlier work are still open.", "never that nothing is left open");
+  assert.equal(says(), "Reviewed.", "a mark from before this was counted says no more than is known");
+});
+
+test("on a branch's row the same counts are said as the mark's, in every one of their sentences; the mark's answer and the tab keep theirs", () => {
+  const row = (more: Partial<MarkCounts> = {}) => markLines({ ...clean, mark: { ...mark, reviewed: { matches: 6, differs: 0, unchecked: 0, open: 0, ...more } } }, 1).reviewed;
+  assert.equal(row({ all: true }), "Reviewed when marked: everything matches what you agreed.");
+  assert.equal(row({ settled: true }), "Reviewed when marked: nothing is left open.");
+  assert.equal(row({ settled: true, choices: 1 }), "Reviewed when marked: nothing is left open. 1 choice came out differently.");
+  assert.equal(row({ open: 4 }), "Reviewed when marked: 4 differences from what you agreed are open.");
+  assert.equal(row({ open: 1, lines: 1, journey: true }), "Reviewed when marked: 1 difference from what you agreed is open. 1 couldn't be checked. The whole journey couldn't be checked.");
+  // Never "still": that would speak of now.
+  assert.equal(row({ open: 2, stale: true }), "Reviewed when marked: 2 differences are open.");
+  assert.equal(row({ open: 1, stale: true }), "Reviewed when marked: 1 difference is open.");
+  assert.equal(row({ open: 2, earlier: 3 }), "Reviewed when marked: 2 differences from what you agreed are open. 3 differences from earlier work are open.");
+  assert.equal(row({ settled: true, earlier: 1 }), "Reviewed when marked: 1 difference from earlier work is open.");
+  assert.equal(row({ choices: 2 }), "Reviewed when marked: 2 choices came out differently.");
+  assert.equal(row({ unchecked: 1, lines: 2 }), "Reviewed when marked: 3 couldn't be checked.");
+  assert.equal(row({ journey: true }), "Reviewed when marked: the whole journey couldn't be checked.");
+  assert.equal(row(), "Reviewed when marked.");
 });
 
 test("the chat's other work is a quiet note, never a blocker", () => {

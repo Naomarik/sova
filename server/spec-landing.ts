@@ -10,7 +10,9 @@ import { stateRoot } from "./state-root";
 type Result = "unknown" | "landed" | "unreadable";
 /** Whether a landing of this session, in the change's own worktree, made this change official. */
 export interface LandingReader {
-  (projectRoot: string, sessionId: string, event: SpecHistoryEvent, words?: string): Promise<Result>;
+  /** `changedAt`, epoch ms: the newest change on record. Words alone prove no landing from before it: it can have changed
+   * the record, which they don't tell. */
+  (projectRoot: string, sessionId: string, event: SpecHistoryEvent, words?: string, changedAt?: number): Promise<Result>;
   /** The newest landing of this session in this worktree, with its specs or without; undefined: none is on record.
    * `before`, epoch ms: of those from before then, one that doesn't say when it landed included. Rejects when the history can't be read. */
   newest?(projectRoot: string, sessionId: string, worktree: string, before?: number): Promise<{ target: string; commit: string; at?: string } | undefined>;
@@ -59,13 +61,13 @@ export function createLandingReader(state = stateRoot()): LandingReader {
   };
   const timeOf = (e: Landed) => Date.parse(e.landed.at);
   const wire = (e: Landed) => ({ target: e.target, commit: e.landed.sha.slice(0, 7), ...(e.landed.at ? { at: e.landed.at } : {}) });
-  const read = async (projectRoot: string, sessionId: string, event: SpecHistoryEvent, words?: string): Promise<Result> => {
+  const read = async (projectRoot: string, sessionId: string, event: SpecHistoryEvent, words?: string, changedAt = -Infinity): Promise<Result> => {
     if (!sessionId || event.kind !== "change" || (!event.pin && !words)) return "unknown";
     const dir = dirOf(projectRoot);
     try {
       for (const e of await landedIn(dir, sessionId, event.root)) {
         const proof = (await receiptOf(dir, e))?.[event.draft];
-        if ((event.pin && proof?.pins?.[event.id] === event.pin) || (words && proof?.words?.[event.id] === words)) return "landed";
+        if ((event.pin && proof?.pins?.[event.id] === event.pin) || (words && proof?.words?.[event.id] === words && !(changedAt > timeOf(e)))) return "landed";
       }
       return "unknown";
     } catch { return "unreadable"; }

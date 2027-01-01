@@ -848,22 +848,26 @@ test("code movement ignores a Git replacement ref for a pinned blob before and a
   assert.equal(await moved(), "not-moved");
 });
 
-test("q8: an agreed promise with the fixed open-difference sentence reads its agreed stamp as older than the text; ordinary wording never does", async () => {
-  const root = folder();
-  fixture(root, "Pear");
-  put(join(root, DEFAULT_SPEC), `claims/${path}`, `# ${top} — Bowl\n\n## ${id} — Pear\n\nBuilt as asked. It was agreed that more was promised; this is not settled yet.\n`);
-  const detail = await readSpecDetail(root, id, interval);
-  assert.ok(!("state" in detail));
-  assert.deepEqual(detail.promise.agreed, { by: "author", at: new Date(start).toISOString(), older: true });
-  for (const wording of ["unanswered", "unsettled", "not answered", "haven't answered", "without an answer"]) {
-    const ordinary = folder();
-    fixture(ordinary, "Pear");
-    put(join(ordinary, DEFAULT_SPEC), `claims/${path}`, `# ${top} — Bowl\n\n## ${id} — Pear\n\nBuilt as asked; it is ${wording}.\n`);
-    const plain = await readSpecDetail(ordinary, id, interval);
-    assert.ok(!("state" in plain) && plain.promise.agreed?.older === undefined, `ordinary wording never sets older: ${wording}`);
+test("a promise that landed with a difference open says so from its record, on a heading too; the words of a promise never do", async () => {
+  const root = folder(), find = (n: number) => `find_0000000${n}-0000-4000-8000-000000000001`, SAID = "It was agreed that PDF; this is not settled yet.";
+  const name = (n: string) => `§fruit.stand/${n}`, agreed = { by: "author", at: start }, area = "§fruit/stand";
+  const promises: Record<string, [string, object]> = {
+    built: ["It says what was built.", { openFindings: [find(1)] }], quotes: [`As in \`${SAID}\``, {}], old: [`Built. ${SAID}`, {}], plain: ["Nothing apart.", { openFindings: [] }],
+    twice: ["Two of them.", { openFindings: [find(2), find(3)] }], unagreed: ["Nobody agreed.", { openFindings: [find(4)], agreed: undefined }],
+  };
+  put(root, `${DEFAULT_SPEC}/claims/fruit/stand.md`, `# ${area} — Stand\n\nThe area.\n\n${Object.entries(promises).map(([n, [words]]) => `## ${name(n)} — ${n}\n\n${words}\n`).join("\n")}`);
+  put(root, `${DEFAULT_SPEC}/${ROOT_FILE}`, JSON.stringify({ formatVersion: 1, claims: { [area]: { kind: "section", openFindings: [find(5)] }, "§fruit/other": { kind: "section" },
+    ...Object.fromEntries(Object.entries(promises).map(([n, [, more]]) => [name(n), { kind: "behavior", agreed, ...more }])) } }));
+  const view = await readSpecView({ root, id: randomUUID() }, interval, false);
+  const said = (p?: SpecView["promises"][number]) => [p?.open, p?.agreed?.older];
+  assert.deepEqual(Object.fromEntries(view.promises.map((p) => [p.title, said(p)])), { built: [1, true], quotes: [undefined, undefined], old: [undefined, undefined], plain: [undefined, undefined], twice: [2, true], unagreed: [1, undefined] });
+  assert.deepEqual(view.headings?.map(({ id, title, open }) => [id, title, open]), [[area, "Stand", 1]]);
+  assert.match(view.headings![0]!.text, /The area\./);
+  assert.ok(view.snapshot.every((c) => c.denominator === 6 && !c.rows?.includes(area)), "a heading is in no count");
+  assert.doesNotMatch(JSON.stringify(view), /find_/, "which differences they are stays in the chat's own tab");
+  for (const p of view.promises) {
+    const opened = await readSpecDetail(root, p.id, interval);
+    assert.ok(!("state" in opened));
+    assert.deepEqual(said(opened.promise), said(p), p.title);
   }
-  const plainRoot = folder();
-  fixture(plainRoot, "Pear");
-  const plain = await readSpecDetail(plainRoot, id, interval);
-  assert.ok(!("state" in plain) && plain.promise.agreed?.older === undefined, "ordinary agreed promises carry no older flag");
 });

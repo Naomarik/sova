@@ -30,6 +30,7 @@ import {
   emptyState,
   groupLine,
   indexView,
+  HEADING_LINE,
   labelsLine,
   lookedFirstLine,
   lookedFirstWhy,
@@ -67,12 +68,13 @@ import {
   useSharesLine,
   useSummaryData,
   useSummaryLine,
+  type SpecHeading,
 } from "../lib/spec-tab";
 import { announce } from "../lib/ui-state";
 import { createSpecMetricsState, ProjectSpecMetrics } from "./ProjectSpecMetrics";
 import { ProjectSpecPromise } from "./ProjectSpecPromise";
 import { SearchField, Select } from "./form";
-import { ActivityTable, createSpecPageLimit, DecisionItem, MarkChip, PromiseLink, ResultsTable, SpecFold, SpecPager } from "./ProjectSpecParts";
+import { ActivityTable, createSpecPageLimit, DecisionItem, MarkChip, OpenMark, PromiseLink, ResultsTable, SpecFold, SpecPager } from "./ProjectSpecParts";
 import { Banner, Icon, Placeholder } from "./ui";
 import "../spec-tab.css";
 
@@ -216,7 +218,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
   const rememberOpener: JSX.EventHandler<HTMLDivElement, MouseEvent> = (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !(e.target instanceof Element)) return;
     const link = e.target.closest<HTMLAnchorElement>("a[href]");
-    const panel = link?.closest<HTMLElement>(".spec-fold-body");
+    const panel = link?.closest<HTMLElement>(".spec-page-fold-body");
     const href = link?.getAttribute("href");
     if (!link || !panel || !href?.startsWith(`${projectTabHref(projectId, "spec").split("?")[0]}/`)) return;
     const measure = link.closest<HTMLElement>("[data-measure]");
@@ -244,7 +246,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
       const row = source.row ? Array.from(group?.querySelectorAll<HTMLElement>("[data-spec-row], [data-row]") ?? []).find((el) => (el.dataset.specRow ?? el.dataset.row) === source.row) : group;
       const link = row && promiseLinks(row, source.href)[source.occurrence];
       const heading = group?.querySelector<HTMLElement>("[data-measure-rows-head]") ?? (source.group === "data-pending" ? measure?.querySelector<HTMLElement>("[data-measure-pending-head]") : undefined);
-      focusInView(link ?? heading ?? panel?.closest(".spec-fold")?.querySelector<HTMLElement>("h3"));
+      focusInView(link ?? heading ?? panel?.closest(".spec-page-fold")?.querySelector<HTMLElement>("h3"));
     });
   }));
 
@@ -315,7 +317,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                   <h3 class="orgs-h2" id="spec-now">
                     Now
                   </h3>
-                  <p class="spec-note">
+                  <p class="spec-page-note">
                     What the spec says as read
                     <Show when={v().revisionRead} fallback=", at a revision that couldn't be told">
                       {(rev) => (
@@ -339,7 +341,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                     <h3 class="orgs-h2" id="spec-period">
                       In the period
                     </h3>
-                    <p class="spec-note">
+                    <p class="spec-page-note">
                       {periodDays(v().interval)}, in {periodRule(v().interval)}
                     </p>
                   </div>
@@ -354,7 +356,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                   />
                 </div>
                 <Show when={reading()}>
-                  <p class="spec-note" role="status">
+                  <p class="spec-page-note" role="status">
                     Reading {periodLabel(days()).toLowerCase()}. What's below is the period above until it lands.
                   </p>
                 </Show>
@@ -373,7 +375,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                   <Show when={openCount()}>
                     {(c) => (
                       <div class="spec-head">
-                        <p class="spec-note spec-head-text">{countFigure(c())} {countOf(c())}. {c().definition}</p>
+                        <p class="spec-page-note spec-head-text">{countFigure(c())} {countOf(c())}. {c().definition}</p>
                         <button type="button" class="button" onClick={() => showRows(null)}>Show All Promises</button>
                       </div>
                     )}
@@ -515,7 +517,7 @@ function Rows(props: {
         <Match when={rows().rows.length === 0}>
           <p class="orgs-empty">{(props.count && countWhy(props.count)) ?? "This count names no rows."}</p>
         </Match>
-        <Match when={rows().of === "promises" && (rows().rows as SpecPromise[])}>{(list) => <PromiseRows projectId={props.projectId} rows={list()} index={props.index} checksRead={checksRead(props.view.checks)} typed={props.typed} onTyped={props.onTyped} drawn={props.drawn} onMore={props.onMore} />}</Match>
+        <Match when={rows().of === "promises" && (rows().rows as SpecPromise[])}>{(list) => <PromiseRows projectId={props.projectId} rows={list()} headings={props.count ? [] : props.index.findHeadings(props.typed)} index={props.index} checksRead={checksRead(props.view.checks)} typed={props.typed} onTyped={props.onTyped} drawn={props.drawn} onMore={props.onMore} />}</Match>
         <Match when={rows().of === "decisions" && rows() as Extract<SpecCountRows, { of: "decisions" }>}>
           {(r) => (
             <ul class="spec-items">
@@ -548,7 +550,7 @@ function Rows(props: {
 }
 
 /** Promises as a table that stacks on a phone: a row opens its promise. A find field narrows them; the line beside it says how many show. */
-function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; index: SpecIndex; /** False: the checks weren't read, so no row shows a check or a test state. */ checksRead: boolean; typed: string; onTyped(t: string): void; drawn: number; onMore(): void }) {
+export function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /** With an open difference: first, and in no count. */ headings: readonly SpecHeading[]; index: SpecIndex; /** False: the checks weren't read, so no row shows a check or a test state. */ checksRead: boolean; typed: string; onTyped(t: string): void; drawn: number; onMore(): void }) {
   const found = createMemo(() => props.index.find(props.rows, props.typed));
   const incomplete = createMemo(() => props.rows.some((p) => typeof p.text !== "string"));
   const shown = createMemo(() => found().rows.slice(0, props.drawn));
@@ -564,9 +566,9 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; i
           onInput={props.onTyped}
         />
       </div>
-      <Show when={found().rows.length} fallback={<p class="orgs-empty">{figure(props.rows.length, "promise")} searched. No match here.</p>}>
+      <Show when={found().rows.length || props.headings.length} fallback={<p class="orgs-empty">{figure(props.rows.length, "promise")} searched. No match here.</p>}>
         <div class="md md-table-wrap spec-table-wrap">
-          <table class="spec-table">
+          <table class="spec-page-table">
             <caption class="visually-hidden">Promises</caption>
             <thead>
               <tr>
@@ -577,6 +579,22 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; i
               </tr>
             </thead>
             <tbody>
+              <For each={props.headings}>
+                {(h) => (
+                  <tr class="spec-row-link" data-heading={h.id}>
+                    <th scope="row">
+                      <a class="spec-row-title" href={specPromiseHref(props.projectId, h.id)}>
+                        {h.title}
+                      </a>
+                      <span class="spec-row-meta spec-mono">{h.id}</span>
+                      <OpenMark open={h.open} />
+                    </th>
+                    <td colSpan={3} data-label="Kind">
+                      <span class="spec-cell-note">{HEADING_LINE}</span>
+                    </td>
+                  </tr>
+                )}
+              </For>
               <For each={shown()}>
                 {(p) => (
                   <tr class="spec-row-link">
@@ -586,6 +604,7 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; i
                       </a>
                       <span class="spec-row-meta spec-mono">{p.id}</span>
                       <span class="spec-row-meta">{labelsLine(p)}</span>
+                      <OpenMark open={p.open} />
                       <Show when={found().matches.get(p.id)}>{(label) => <span class="spec-row-meta">Matched: {label()}</span>}</Show>
                     </th>
                     <td data-label="Check">
@@ -626,7 +645,7 @@ function Unlinked(props: { interval: SpecView["interval"]; part: UnlinkedPart; i
   const shown = createMemo(() => rows().slice(0, props.page.limit()));
   return (
     <>
-      <p class="spec-note">Decisions this project's local sessions recorded, {periodDays(props.interval)}, that are on no current promise.</p>
+      <p class="spec-page-note">Decisions this project's local sessions recorded, {periodDays(props.interval)}, that are on no current promise.</p>
       <Show when={rows().length} fallback={<p class="orgs-empty">{unlinkedEmptyLine(props.part, props.interval)}</p>}>
         <ul class="spec-items">
           <For each={shown()}>{(d) => <DecisionItem d={d} lookup={props.index.unlinked} why={unlinkedLine(d)} />}</For>
@@ -710,7 +729,7 @@ function Sessions(props: {
   );
   return (
     <>
-      <p class="spec-note">The period selects sessions and mapped edits. Lookup timing uses each session's first recorded edit, even if it was earlier. Chats and workers are separate, as are tool calls and command attempts.</p>
+      <p class="spec-page-note">The period selects sessions and mapped edits. Lookup timing uses each session's first recorded edit, even if it was earlier. Chats and workers are separate, as are tool calls and command attempts.</p>
       <Show when={reported()}>
         <div class="spec-use-filter">
           <div class="spec-use-kinds" role="group" aria-label="Sessions counted">
@@ -722,7 +741,7 @@ function Sessions(props: {
             </button>
           </div>
         </div>
-        <Show when={useSharesLine(props.view)}>{(line) => <p class="spec-note spec-use-shares" id="spec-sessions-shares">{line()}</p>}</Show>
+        <Show when={useSharesLine(props.view)}>{(line) => <p class="spec-page-note spec-use-shares" id="spec-sessions-shares">{line()}</p>}</Show>
       </Show>
       <LandingsLine updates={props.updates} measured={props.view.measured} />
       <Show when={!props.view.useReported && a().read === "ok"}>
@@ -735,7 +754,7 @@ function Sessions(props: {
         <Show when={!nothing()} fallback={<p class="orgs-empty">{emptyLine()}</p>}>
           <Show when={rows().length}>
             <div class="md md-table-wrap spec-table-wrap">
-              <table class="spec-table">
+              <table class="spec-page-table">
                 <caption class="visually-hidden">Readings by session</caption>
                 <thead>
                   <tr>
@@ -863,7 +882,7 @@ function LandingsLine(props: { updates: UpdatesState; measured: boolean }) {
   return (
     <div class="spec-use-landings">
       <p class="spec-line" id="spec-sessions-landings" role="status" {...(data() as JSX.HTMLAttributes<HTMLParagraphElement>)}>{words()}</p>
-      <Show when={distinct()?.definition}>{(definition) => <p class="spec-note">{definition()}</p>}</Show>
+      <Show when={distinct()?.definition}>{(definition) => <p class="spec-page-note">{definition()}</p>}</Show>
       <Show when={props.updates.error()}>
         <button type="button" class="button button-sm" onClick={() => props.updates.retry()}>Read Again</button>
       </Show>

@@ -123,7 +123,7 @@ export const PAGE = {
         {
           row: "general.end-review",
           copy: {
-            hint: "An independent worker checks the result against what you agreed before the branch is marked done, and shows you a card of differences.",
+            hint: "Before the branch is marked done, reviewers who built none of it check each changed promise against what you agreed. You get a card of the differences.",
             byState: {
               off: "Off, the branch is marked done without the end check or differences card; the agreed list, first wording, worker hand-out and worker reports still run.",
             },

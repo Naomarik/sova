@@ -1,21 +1,21 @@
-// What becomes of the differences after a piece of work is marked done, whole: left alone, accepted, or changed, before a
-// landing or after it, and none at all; the rarer ways are in session-spec-run-optional-more-browser,
-// those that clean up in between and come back in session-spec-run-cleanup-browser (§tools.spec-agreed/differences-card, §app.subagents-pane/spec-tab-work). The same server, model and project as
-// session-spec-run-browser; the journeys are in session-spec-run-optional.test.helper.ts. Chrome or Chromium must be installed.
+// What becomes of the differences after a piece of work is marked done: accepted, changed or none at all, before a landing,
+// across it or after it. Those left open, a second round, cards off and a name used again are in session-spec-review-*; what
+// cleans up in between is in session-spec-run-cleanup-browser. Set up like session-spec-run-browser. Chrome or Chromium must be installed.
 import { test } from "node:test";
-import { allAccepted, fixedBeforeLanding, goAheadWithSome, ignored, landedThenFixed, noDifferences, openedAgain, type Reopen } from "./session-spec-run-optional.test.helper";
+import { acceptedAfter, allAccepted, fixedWhileQueued, landedMeanwhile, type Left, noDifferences, reportedBy } from "./session-spec-run-optional.test.helper";
 import { runHarness } from "./session-spec-run-harness.test.helper";
 
-const h = runHarness(), left: Reopen[] = [];
-const journey = (name: string, act: (t: typeof h.t) => Promise<Reopen>) => test(name, { timeout: 180_000 }, async () => { h.t.log?.(`--- ${name}`); left.push(await act(h.t)); });
+const h = runHarness(), left: Left[] = [];
+const journey = (name: string, act: (t: typeof h.t) => Promise<Left>) => test(name, { timeout: 180_000 }, async () => { left.push(await act(h.t)); });
 
-journey("landed as it is, then answered and fixed: the two optional steps stay after Landed, which never empties", landedThenFixed);
-journey("fixed before anything lands: the two stand in front of Landed, and the fixer can't check their own work", fixedBeforeLanding);
 journey("all accepted: nothing is left to fix, so only Differences stands, in front of Landed", allAccepted);
-journey("no difference is left, a simple one mended before any card: no optional step at all, and no decision asked for meanwhile", noDifferences);
-journey("ignored and landed: what is left open stays said, and nothing waits for the user", ignored);
-journey("gone ahead with one of two, then the other answered on the same card, all on the page", goAheadWithSome);
+journey("no difference is left, a simple one mended before any card: no optional step at all", noDifferences);
+journey("landed before the change is done: it is finished after the landing", landedMeanwhile);
+journey("a change made while the landing waits in line changes no promise, so what was approved lands", fixedWhileQueued);
+journey("accepted after the landing: its record lands with Land, with no new mark", acceptedAfter);
 test("each of them opened again after its worktree went and the server restarted", { timeout: 240_000 }, async () => {
   await h.s.restart();
-  for (const was of left) await openedAgain(h.t, was);
+  for (const { work, last, more } of left) await work.again(last, async () => {}, more);
 });
+test("a review that asks: its place in the chat, its reviewer's name where there is none, and in the reviewer's own tab the review", { timeout: 180_000 }, () => reportedBy(h.t, ["spec", "align"], "reported", "fare"));
+test("the same with alignment cards off", { timeout: 180_000 }, () => reportedBy(h.t, ["spec"], "reported-off", "route"));

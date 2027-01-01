@@ -1,6 +1,6 @@
-// A piece of work whose chat writes as a real one often does: the list, the promises, the division, the reports and the check
+// A piece of work whose chat writes as a real one often does: the list, the promises, the division and the reports
 // all by shell commands, so not one change is on the chat's record. What the tab says of it must come from the draft, and what
-// a reopened chat says from what was kept of it (§app.subagents-pane/spec-tab-work, -kept).
+// a reopened chat says from what its work's record kept of it (§app.subagents-pane/spec-tab-work, -kept).
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -9,7 +9,8 @@ import { PROFILE } from "./harness/state-kinds";
 import { stateView } from "./harness/state-view";
 import { THREAD_PROFILE } from "./merge-queue/thread";
 import type { Landed } from "./session-spec-run-acts.test.helper";
-import { bash, call, DRAFT_TOOL, git, LiveChat, nothingPrivate, pid, says, SECRET_PATH, Tab, type Target, text, until, Work } from "./session-spec-run.test.helper";
+import { bash, call, DRAFT_TOOL, git, LiveChat, nothingPrivate, pid, says, SECRET_PATH, Tab, type Target, text, until } from "./session-spec-run.test.helper";
+import { full, Reviewed, reviewed, rv } from "./session-spec-review-work.test.helper";
 
 const NEW_TIDE = "A trip's page shows the tide at its start and at its end.", TITLE = "The tide is shown twice";
 /** Each promise the draft changes, as the draft itself has it. */
@@ -34,7 +35,7 @@ async function wording(tab: Tab, name: string, view?: string) {
 }
 
 export async function byShell(t: Target): Promise<Landed> {
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "by-shell");
+  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Reviewed(chat, "by-shell", Object.keys(ROWS), ["the tide at both ends", "the wind stops a trip", "no gulls"]);
   await work.start();
   const tab = await Tab.open(t, chat.path);
   await chat.say("Write down what we agreed.", [work.shellWrites({ "agreed.md": work.list() }), says("The list is written.")]);
@@ -84,28 +85,35 @@ export async function byShell(t: Target): Promise<Landed> {
     work.code(["tide", "wind", "moor"], "Built"), bash(`cd ${JSON.stringify(work.tree)} && echo 'export const v = 1;' > src/tender.ts && git add src && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -q -m Tender`),
     work.shellWrites({
       "reports/division.md": `# Division\n\n${Object.keys(ROWS).map((n) => `- ${pid(n)} — ${n === "gull" ? "gull-clear" : "Trips builder"}`).join("\n")}\n`,
-      "reports/Trips-builder.md": report("Trips builder", { tide: "Yes. Checked in a browser, at 390 wide.", wind: "yes, on phones", tender: "yes" }),
+      "reports/Trips-builder.md": report("Trips builder", { tide: "Yes. Looked at in a browser, at 390 wide.", wind: "yes, on phones", tender: "yes" }),
       "reports/Counts-builder.md": report("Counts builder", { moor: "Yes." }),
       // As a real worker wrote one: no section of its own for the promise it names, and a yes that is about something else.
       "reports/gull-clear.md": `# Report: gull-clear (${pid("gull")})\n\n## What changed\n\nThe count is gone, see ${SECRET_PATH}. ${pid("moor")} is not mine.\n\n## What I ran\n\n- **Met**: yes\n- \`make 2>/dev/null\`\n`,
     }), says("Built."),
   ]);
-  await tab.sentenceIs(`${N} promises, ${N} reported.`);
-  assert.equal((await tab.steps()).built, `todo: ${N} of ${N} promises reported`);
-  assert.match(await text(tab.row("tide")), /Trips builder\s*·?\s*says met/, "evidence after a whole yes is still a yes");
-  assert.match(await text(tab.row("wind")), /builder\s*·?\s*reported/, "a yes with a limit isn't one");
+  const tide = tab.row("tide");
+  await until("the reports are on the rows", async () => /Trips builder/.test(await text(tide)));
+  await tab.sentenceIs(`${N} promises written.`);
+  for (const n of ["tide", "wind", "moor", "gull"]) assert.match(await text(tab.row(n)), /No result recorded/, `${n}: a report's own words are never a result`);
+  await chat.say("Say what is met.", [rv({ op: "result", results: [{ id: full("tide"), result: "met" }, { id: full("wind"), result: "met", part: "on phones" }, { id: full("moor"), result: "met" }, { id: full("tender"), result: "met" }] }), says("Four have a result.")]);
+  await tab.sentenceIs(`${N} promises, 4 with a result.`);
+  assert.equal((await tab.steps()).built, `todo: 3 of ${N} promises recorded as met`, "a part is no whole");
+  assert.match(await text(tab.row("wind")), /Part met/);
   // The report without a section for its promise: on its row by name, never met, and whole in the opened row.
   const gull = tab.row("gull");
-  assert.match(await text(gull), /gull-clear\s*·?\s*reported/);
+  assert.match(await text(gull), /gull-clear.*No result recorded/);
   assert.doesNotMatch(await text(tab.row("moor")), /gull-clear/, "a promise it names further down isn't its own");
   if ((await gull.locator(".spec-toggle").getAttribute("aria-expanded")) !== "true") await gull.locator(".spec-toggle").click();
   await until("its report is read whole", async () => /The count is gone, see \[private\]\..*make 2>\/dev\/null/s.test(await gull.innerText()));
   await gull.locator(".spec-toggle").click();
-  assert.match(await text(await tab.unfold("team")), /gull-clear 1 promise(?! · says met)/);
-  await chat.say("Check it.", [work.shellWrites({ "reports/check.md": "# End check\n\nMatches 5 of 5.\n" }), says("Checked.")]);
-  await tab.sentenceIs("The end check has run.");
-  await chat.say("Finish it.", [...work.notes(["tide", "wind", "moor", "tender", "gull"]), work.done(), says("Marked done.")]);
-  await tab.sentenceIs("Checked. No open difference on record.");
+  assert.match(await text(await tab.unfold("team")), /gull-clear 1 promise · No result recorded/);
+  const rita = await work.worker("Rita", { review: true });
+  await work.rest(rita, [...Object.keys(ROWS), "A1", "A2", "A3", "journey"]);
+  await rita.ends();
+  await tab.sentenceIs("Reviewed: everything matches what you agreed.");
+  assert.deepEqual(await states(tab), ["Matches"]);
+  await chat.say("Finish it.", [rv({ op: "write_open" }), ...work.notes(["tide", "wind", "moor", "tender", "gull"]), work.done(), says("Marked done.")]);
+  await until("it is marked", async () => (await tab.dots()).includes("marked done"));
 
   // ---- landed by the queue, then cleaned up
   await work.land(tab.page, "and the renter is told");
@@ -170,15 +178,21 @@ const LONG = (o: { fee: string; rule: string }) => [
 const TITLES = (n: number) => (n === 1 ? "What a season costs" : `Rule ${n} of the fleet`);
 
 /** Work as large as it really gets: a writer of its own changes 40 promises by shell, 12 workers report, one promise is as
- * long as our longest, the chat reviews, is compacted and rewound. */
+ * long as our longest, the chat is compacted and rewound. With End review off, where the chat's own review speaks and the mark
+ * waits for none: a review team for as many is session-spec-review-large's. */
 export async function largeWork(t: Target) {
+  const review = (on: boolean) => call(t, "PUT", "/api/settings/end-review", { on });
+  await review(false);
+  try { await largeUnreviewed(t); } finally { await review(true); }
+}
+async function largeUnreviewed(t: Target) {
   const base = join(t.project, ".sova/spec/claims/app/fleet"), ids = Array.from({ length: RULES }, (_, i) => i + 1);
   writeFileSync(`${base}.md`, `# §app/fleet — The fleet\n\n${ids.map((n) => `## §app.fleet/${fleet(n)} — ${TITLES(n)}\n\n${n === 1 ? LONG({ fee: "20", rule: "A boat is paid for on the day." }) : `Boat ${n} leaves at 9.`}\n`).join("\n")}`);
   writeFileSync(`${base}.json`, `${JSON.stringify({ "§app/fleet": { kind: "surface" }, ...Object.fromEntries(ids.map((n) => [`§app.fleet/${fleet(n)}`, { kind: "behavior", authority: "accepted", evidence: "verified", code: ["src/deck.ts"], requires: [] }])) }, null, 2)}\n`);
   git(t.project, "add", "-A");
   git(t.project, "commit", "-q", "-m", "The fleet");
 
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "fleet");
+  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Reviewed(chat, "fleet", [], ["the fleet leaves at 10", "a boat can be swapped", "a season costs 25"]);
   await work.start();
   await chat.say("Write down what we agreed.", [work.shellWrites({ "agreed.md": work.list() }), says("The list is written.")]);
   // A writer of its own, as the chat's spec writer is: the chat itself never touches a promise.
@@ -201,11 +215,11 @@ export async function largeWork(t: Target) {
   // ---- 12 reports on the long one
   const who = "ABCDEFGHIJKL".split("").map((l) => `Builder ${l}`);
   await chat.say("Build it.", [work.code(["deck", "fnew"], "The fleet"), work.shellWrites(Object.fromEntries(who.map((name, i) => [`reports/${name.replace(" ", "-")}.md`,
-    `# Report: ${name}\n\n## §app.fleet/${fleet(1)}\n\n**Part**: ${name}'s share.\n**Built**: src/deck.ts\n**Met**: Yes. Looked at on the page.\n\n${[2, 3, 4].map((k) => `## §app.fleet/${fleet(1 + i * 3 + k - 1)}\n\n**Met**: yes\n`).join("\n")}`]))), says("Built by 12.")]);
-  await tab.sentenceIs("40 promises, 37 reported.");
+    `# Report: ${name}\n\n## §app.fleet/${fleet(1)}\n\n**Part**: ${name}'s share.\n**Built**: src/deck.ts\n**Met**: Yes. Looked at on the page.\n\n${[2, 3, 4].map((k) => `## §app.fleet/${fleet(1 + i * 3 + k - 1)}\n\n**Met**: yes\n`).join("\n")}`]))), rv({ op: "result", results: Array.from({ length: 36 }, (_, i) => ({ id: `§app.fleet/${fleet(i + 2)}`, result: "met" as const })) }), says("Built by 12.")]);
+  await tab.sentenceIs("40 promises, 36 with a result.");
   const long = row(fleet(1));
-  assert.match(await text(long.locator('[data-fact="who"]')), /^Builder A, Builder B and 10 more$/);
-  assert.match(await text(long), /says met/);
+  assert.match(await text(long.locator('[data-fact="who"]')), /^Builder-A, Builder-B and 10 more$/, "nobody here was given them, so each goes by its file's name");
+  assert.match(await text(long), /No result recorded/);
   await long.locator(".spec-toggle").click();
   await until("each of the 12 is read", async () => (await long.locator("[data-row-report]").count()) === 12 && !(await long.locator('[aria-busy="true"]').count()));
 
@@ -231,13 +245,11 @@ export async function largeWork(t: Target) {
   assert.match(await words.innerText(), /Rule 9\.[\s\S]*Summer[\s\S]*25[\s\S]*Note 16\./);
 
   // ---- reviewed, though never recorded as changed; then changed once more
-  const review = (n: string, args: Record<string, unknown>) => ({ call: "spec_review", args: { id: `§app.fleet/${n}`, draft: "rules", root: work.tree, ...args } });
-  await chat.say("Compare one.", [review(fleet(2), { outcome: "begin" }), says("Comparing.")]);
-  const version = /version (\S+?)\.?["\\]/.exec(JSON.stringify(chat.lines().filter((l) => l.message?.toolName === "spec_review").at(-1)))![1]!;
-  await chat.say("And?", [review(fleet(2), { outcome: "updated", version, reason: "It leaves at 10 now." }), says("It fits.")]);
-  await until("it reads Checked", async () => /Checked/.test(await text(row(fleet(2)).locator(".spec-state"))));
-  await chat.say("Ten past, rather.", [work.shellEdits({ [fleet(2)]: { title: TITLES(2), body: "Boat 2 leaves at 10:10." } }, "fleet"), says("Ten past.")]);
-  await until("its words changed since", async () => (await text(row(fleet(2)).locator(".spec-state"))) === "Words changed since its check");
+  const k = 2, first = `§app.fleet/${fleet(k)}`;
+  await chat.say("Compare one.", [rv({ op: "begin", id: first, draft: work.draft }), reviewed(first)[1]!, says("It fits.")]);
+  await until("it reads Matches", async () => /Matches/.test(await text(row(fleet(k)).locator(".spec-state"))));
+  await chat.say("Ten past, rather.", [work.shellEdits({ [fleet(k)]: { title: TITLES(k), body: `Boat ${k} leaves at 10:10.` } }, "fleet"), says("Ten past.")]);
+  await until("its words changed since", async () => (await text(row(fleet(k)).locator(".spec-state"))) === "Words changed since its check");
 
   // ---- compacted, then a turn taken back: the draft still says what there is
   const act = (body: object) => call(t, "POST", `/api/chat/action?path=${encodeURIComponent(chat.path)}&wait=20000`, body);
@@ -245,17 +257,18 @@ export async function largeWork(t: Target) {
   await act({ type: "compact" });
   await until("it is compacted", () => /"type":"compaction"/.test(chat.text()), 60_000);
   const last = await chat.say("One thing more.", [work.shellEdits({ [fleet(40)]: { title: TITLES(40), body: "Boat 40 stays in." } }, "fleet"), says("Forty stays in.")]);
-  await tab.sentenceIs("41 promises, 37 reported.");
+  await tab.sentenceIs("41 promises, 36 with a result.");
   await act({ type: "rewind", entryId: last });
   await until("the turn is off the branch", async () => !(await tab.page.locator(".entry").allInnerTexts()).join(" ").includes("Forty stays in."));
-  await tab.sentenceIs("41 promises, 37 reported.");
+  await tab.sentenceIs("41 promises, 36 with a result.");
+  assert.equal(await text(row(fleet(k)).locator(".spec-state")), "Words changed since its check", "what was reviewed stays on record");
   assert.equal(await tab.section("agreed").count(), 1);
   assert.ok((await nothingPrivate(chat)) > 40);
   await tab.close();
 
   // ---- landed and cleaned up: 41 rows, still
   await chat.say("Finish it.", [bash(`cd ${JSON.stringify(work.tree)} && for id in $(node -e 'for (const m of require("node:fs").readFileSync(".sova/spec/drafts/rules/spec/claims/app/fleet.md", "utf8").matchAll(/^## (§\\S+)[^\\n]*\\n\\n([^\\n]*)/gm)) if (!/leaves at 9\\./.test(m[2])) console.log(m[1])') '§app.fleet/${fleet(CHANGED + 1)}'; do node ${JSON.stringify(DRAFT_TOOL)} evidence rules --id "$id" --by "the chat" --verification "Read its code." --note --root . --write > /dev/null || exit 1; done`),
-    work.shellWrites({ "reports/check.md": "Read all of it.\n" }), work.done(), says("Marked done.")]);
+    work.done(), says("Marked done.")]);
   const again = await Tab.open(t, chat.path);
   await work.land(again.page, "Boat 40 stays in.", ".sova/spec/claims/app/fleet.md");
   await again.sentenceIs("Landed. The promises are official.", 40_000);
@@ -268,9 +281,9 @@ export async function largeWork(t: Target) {
   t.log?.("40 promises by a writer of its own, 12 reports, a 12 KB promise, a compaction and a rewind: all there, landed and kept");
 }
 
-/** Shell edits over several turns, one turn taken back, then the draft goes: what was kept piece by piece is one whole again. */
+/** Shell edits over several turns, one turn taken back, then the draft goes: what its record kept of each turn is one whole. */
 export async function keptInPieces(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec"]), work = new Work(chat, "in-pieces");
+  const chat = await LiveChat.start(t, t.project, ["spec"]), work = new Reviewed(chat, "in-pieces", [], ["a wharf has a map"]);
   await work.start();
   await chat.say("Write down what we agreed.", [work.shellWrites({ "agreed.md": work.list() }), says("The list is written.")]);
   const put = (n: string, title: string, body: string) => work.shellEdits({ [n]: { title, body } });
@@ -281,19 +294,20 @@ export async function keptInPieces(t: Target) {
   const rows = async () => { const v = await chat.view(); return v.groups.flatMap((g) => g.rows).filter((r) => r.drafts.length).map((r) => [r.id.split("/")[1], r.drafts[0]!.change]).sort(); };
   const now = [["anchor", "rewritten"], ["hull", "removed"], ["oars", "rewritten"], ["wharf", "added"]];
   assert.deepEqual(await rows(), now, "with the draft there");
-  // A turn taken back takes what it kept with it; the files stay as they are, and the next turn keeps them again.
+  // What the record kept stays through a turn taken back, and a turn that moved nothing adds nothing to it.
+  const held = () => work.of("snapshot").flatMap((x) => (x.rows ? [x.rows.map((r) => r.id.split("/")[1]).sort().join()] : []));
+  await until("the last turn is kept", () => held().at(-1) === now.map(([n]) => n).join());
+  const kept = held().length, all = work.record().length;
+  assert.ok(kept >= 4, `each turn that changed a promise was kept: ${held().join(" | ")}`);
   await call(t, "POST", `/api/chat/action?path=${encodeURIComponent(chat.path)}&wait=20000`, { type: "rewind", entryId: back });
-  const sizes = (await chat.kept()).length;
   await chat.say("Go on.", [bash("true"), says("Going on.")]);
-  assert.ok((await chat.kept()).length > sizes, "kept again on this branch");
-  const before = (await chat.kept()).length;
   await chat.say("And on.", [bash("true"), says("Still going.")]);
-  assert.equal((await chat.kept()).length, before, "a turn that moved nothing keeps nothing");
+  assert.equal(work.record().length, all);
   assert.deepEqual(await rows(), now, "after the rewind too");
   const there = await Tab.open(t, chat.path), ticked = await there.ticked();
   await there.close();
   work.remove();
-  assert.deepEqual(await rows(), now, "and once the draft is gone, put together from its pieces");
+  assert.deepEqual(await rows(), now, "and once the draft is gone, from its record");
   const tab = await Tab.open(t, chat.path);
   await tab.sentenceIs("No landing is on record. What you agreed is kept with this chat.");
   assert.equal(await tab.meta("promises"), "4");
@@ -301,12 +315,12 @@ export async function keptInPieces(t: Target) {
   assert.equal(await text(tab.row("wharf").locator(".spec-toggle")), "A wharf has a map");
   assert.match((await wording(tab, "anchor")).row, /Wording unavailable\./);
   await tab.close();
-  t.log?.("kept in pieces over five turns and a rewind: whole again once the draft is gone");
+  t.log?.("kept turn by turn, through a rewind: whole once the draft is gone");
 }
 
 /** A draft that can't be read counts like one that is gone, promise by promise: old words never stand as the words now. */
 export async function unreadable(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec"]), work = new Work(chat, "unread");
+  const chat = await LiveChat.start(t, t.project, ["spec"]), work = new Reviewed(chat, "unread", [], ["two photos of the helm"]);
   await work.start();
   await chat.say("Write down what we agreed.", [work.shellWrites({ "agreed.md": work.list() }), says("The list is written.")]);
   await chat.say("Write two.", [work.edit("A photo shows the helm.", "Two photos show the helm."), work.edit("Staff check the ropes before a trip.", "Staff check every rope before a trip."),
@@ -316,6 +330,7 @@ export async function unreadable(t: Target) {
   // A second claim file, changed by shell too: what becomes of one file says nothing of the other.
   await chat.say("And one elsewhere.", [work.shellWrites({ "spec/claims/app/pier.md": `# §app/pier — Piers\n\n## §app.pier/ramp — A pier has a ramp\n\nEach pier has a ramp.\n`,
     "spec/claims/app/pier.json": JSON.stringify({ "§app/pier": { kind: "surface" }, "§app.pier/ramp": { kind: "behavior", authority: "accepted", evidence: "verified", code: ["src/deck.ts"], requires: [] } }) }), says("Written elsewhere.")]);
+  await until("the turn is kept", () => work.of("snapshot").some((x) => x.rows?.some((r) => r.id === "§app.pier/ramp")));
   const spec = join(work.dir, "spec"), ramp = (tab: Tab) => tab.root.locator('article[data-promise="§app.pier/ramp"]');
   for (const [what, path] of [["one file", join(spec, "claims/app/boat.md")], ["the whole draft", spec]] as const) {
     const mode = statSync(path).mode;

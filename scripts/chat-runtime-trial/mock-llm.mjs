@@ -189,7 +189,7 @@ const server = createServer(async (req, res) => {
   const sysText = msgs.filter((m) => m.role === "system" || m.role === "developer").map((m) => textOf(m.content)).join("\n");
   const jobTool = (ask.tools ?? []).some((t) => (t.function?.name ?? t.name) === "background_job");
   const jobGuide = /Send a background command's output to a file/.test(sysText);
-  const entry = { n: id, at: new Date().toISOString(), pid, scenario, tag: scenario === "long" ? (long?.[2] ?? null) : null, afterTool, step: stepNo, toolText: toolText.slice(0, 1000), anyResume, userText: userText.slice(0, 300), hashes: [...new Set([...tags.matchAll(/#([\w-]+)\]/g)].map((m) => m[1]))], ...(afterTool ? { turnText: turnText.slice(0, 300) } : {}), messages: msgs.length, tools: (ask.tools ?? []).map((t) => t.function?.name ?? t.name).filter(Boolean).length, ...(marks.length ? { marks } : {}), ...(jobTool ? { jobTool } : {}), ...(jobGuide ? { jobGuide } : {}) };
+  const entry = { n: id, at: new Date().toISOString(), pid, scenario, tag: scenario === "long" ? (long?.[2] ?? null) : null, afterTool, step: stepNo, toolText: toolText.slice(0, 1000), anyResume, userText: userText.slice(0, 300), hashes: [...new Set([...tags.matchAll(/#([\w-]+)\]/g)].map((m) => m[1]))], ...(afterTool ? { turnText: turnText.slice(0, 300) } : {}), messages: msgs.length, tools: (ask.tools ?? []).map((t) => t.function?.name ?? t.name).filter(Boolean).length, reviewTool: (ask.tools ?? []).some((t) => (t.function?.name ?? t.name) === "spec_review"), ...(marks.length ? { marks } : {}), ...(jobTool ? { jobTool } : {}), ...(jobGuide ? { jobGuide } : {}) };
   if (log) appendFileSync(log, JSON.stringify(entry) + "\n");
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });

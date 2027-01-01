@@ -47,11 +47,11 @@ import { realpathSync, existsSync, mkdtempSync, writeFileSync, rmSync, readdirSy
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
-import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, readAgreed, rewordedPromises } from "./agreed.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, readAgreed, rewordedPromises, takenWords } from "./agreed.mjs";
 import { uncommittedEntries } from "./porcelain.mjs";
 import { repliesOf, repliesOfSections } from "./replies.mjs";
-import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
-import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
+import { blocksOf, claimTexts, claimUnits, draftOfficial, landedOpenOf, promotionClaims, receiptClaims } from "./official.mjs";
+import { assemble, serialize, isRecordFile, gitBlobs, landsOn, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, openIdsOf, recordsIn, withOpenIds, mergeOpenIds, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
 import { decisionTextProblem, decisionsProblem } from "./fields.mjs";
 import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
   resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
@@ -774,7 +774,7 @@ function agreedProblem(rec) {
 // reader is handed, not what the code does: doc-only too. Anything else changed on it as well is bundled.
 // Judged by both kinds: a behavior or surface the draft turns into a note or section is not thereby doc-only.
 function docOnlyRefusal(c) {
-  if (c.decisionsOnly) return null;
+  if (c.factsOnly) return null;
   if (c.baseKind && !DOC_ONLY_KINDS.has(c.baseKind) && DOC_ONLY_KINDS.has(c.kind))
     return `kind changed from ${c.baseKind} to ${c.kind}: doc-only is judged by the kind current has too`;
   if (DOC_ONLY_KINDS.has(c.kind)) return null;
@@ -795,7 +795,7 @@ function fieldChangeOf(c, b, p) {
   const fields = FIELD_KEYS.filter(differs);
   if (!fields.length) return null;
   const others = [...(!b ? ["a new record"] : !p ? ["a deletion"] : []), ...(c.text || c.files.length ? ["prose"] : []),
-    ...keys.filter((k) => !FIELD_KEYS.includes(k) && differs(k)).map((k) => (k === "code" ? "the code list" : ["authority", "evidence"].includes(k) ? `the ${k} label` : k))];
+    ...keys.filter((k) => !FIELD_KEYS.includes(k) && k !== "openFindings" && differs(k)).map((k) => (k === "code" ? "the code list" : ["authority", "evidence"].includes(k) ? `the ${k} label` : k))];
   return { fields, others };
 }
 // Landing receipts kept outside the tracked tree: for a draft whose draft.json Git tracks, Sova's merge queue and the
@@ -885,12 +885,24 @@ async function analyze(root, name, readPolicy) {
     if (sha(buf) === f.current) { f.merge = "same"; continue; }
     Object.assign(f, { merge: "merge", merged: { buf, sha256: sha(buf), ids: m.ids } });
   }
+  const landedOpen = landedOpenOf(d, receipts);
   const defaulted = new Set(receipts.flatMap((x) => (Array.isArray(x?.landing?.authority) ? x.landing.authority : [])));
   const records = uniqSorted([base, cur, prop].flatMap((t) => Object.keys(t.manifest?.claims ?? {}))).map((id) => {
     // A record the landing gave `authority: "accepted"` (it had none) reads as the draft's record with that label.
     const p0 = recOf(prop, id), p = canon(p0 && defaulted.has(id) && p0.authority === undefined ? { ...p0, authority: "accepted" } : p0);
-    const c = canon(recOf(cur, id));
+    const c0 = recOf(cur, id), c = canon(c0);
     let b = canon(recOf(base, id));
+    const listed = landedOpen.get(id) ?? [openIdsOf(recOf(base, id)), []];
+    if ((b !== p || landedOpen.get(id)?.[0].length) && p0 && c0 && [p0, c0, recOf(base, id)].some((r) => openIdsOf(r).length)) {
+      // The list merges apart from the rest of the record, by its ids; `rec` is the record as promoting writes it.
+      const rest = (r) => (r === undefined ? null : canon(withOpenIds(r, [])));
+      const pRest = rest(p === canon(p0) ? p0 : { ...p0, authority: "accepted" }), cRest = rest(c0);
+      const mine = own(`r:${id}`, sha(canon(withOpenIds(c0, listed[1]))));
+      const m = merge3(mine ? cRest : rest(recOf(base, id)), cRest, pRest);
+      const rec = withOpenIds(m === "apply" || m === "conflict" ? JSON.parse(pRest) : c0, mergeOpenIds(listed[0], openIdsOf(c0), openIdsOf(p0)));
+      const merge = m === "conflict" ? m : canon(rec) === c ? "same" : "apply";
+      return { id, merge, rec, base: b && sha(b), current: sha(c), proposed: sha(p) };
+    }
     if (b !== c && b !== p && c !== p && own(`r:${id}`, c && sha(c))) b = c;
     return { id, merge: merge3(b, c, p), base: b && sha(b), current: c && sha(c), proposed: p && sha(p) };
   });
@@ -920,7 +932,8 @@ async function analyze(root, name, readPolicy) {
       if (c.text) currentGraph ??= await declsOf(root, SPEC, readPolicy);
       c.behaviorUnchanged = !c.text || currentGraph.decls.get(c.id)?.textSha256 === c.binding.textSha256;
       const testsChanged = canon(before.tests) !== canon(after.tests);
-      c.decisionsOnly = c.behaviorUnchanged && !testsChanged && canon(before.decisions) !== canon(after.decisions);
+      // Who decided what, and which differences are open: facts beside the behavior, with nothing to verify in code.
+      c.factsOnly = c.behaviorUnchanged && !testsChanged && canon(before) !== canon(after);
     }
   }
   return { ...draft, prop, cur, pc, bc, files, records, meta, changed };
@@ -1059,7 +1072,7 @@ async function cmdNew(root, o) {
       } else await mkdir(join(root, tmpRel, "spec", b.t.claimsRoot), { recursive: true });
       // The code the draft starts from, so `check` can tell code changed since then from prose that did not follow.
       const g = await gitInfo(root), commit = g.git ? resolveCommit(root, "HEAD") : null;
-      const d = { format: FORMAT, name: o.name, createdAt: new Date().toISOString(), ...(o.purpose ? { purpose: o.purpose } : {}),
+      const d = { format: FORMAT, name: o.name, work: `wk_${randomUUID()}`, createdAt: new Date().toISOString(), ...(o.purpose ? { purpose: o.purpose } : {}),
         base: { specExisted: b.t.exists, claimsRoot: b.t.claimsRoot ?? "claims", files: Object.fromEntries([...b.t.files].map(([p, f]) => [p, f.sha256])), ...(commit ? { commit } : {}) },
         evidence: [], promotions: [] };
       await writeFile(join(root, tmpRel, "draft.json"), JSON.stringify(d, null, 2) + "\n", { flag: "wx" });
@@ -1199,8 +1212,9 @@ async function cmdReworded(root, o) {
   const { promises: compared, problems } = rewordedPromises(dir, saved), counts = {}, replies = agreedReplies(dir);
   const promises = compared.map(({ from, to, decisions, ...p }) => ({ ...p, ...(from === undefined ? {} : { diff: proseDiff(from, to) }), ...(decisions ? { decisions } : {}) }));
   for (const p of promises) counts[p.state] = (counts[p.state] ?? 0) + 1;
-  return { exit: 0, name: o.name, draft: draftRel(o.name), firstWording: saved ? "saved" : st ? "unreadable" : "none", ...(message ? { message } : {}), counts, promises,
-    ...(problems.length ? { problems } : {}), findings: replies.findings, agreed: replies.agreed };
+  return { exit: 0, name: o.name, draft: draftRel(o.name), firstWording: saved ? "saved" : st ? "unreadable" : "none", ...(message ? { message } : {}), counts,
+    // Before the promises: whoever keeps only the start of a long answer has the list and its replies, and whether they can be read.
+    agreed: replies.agreed, promises, ...(problems.length ? { problems } : {}), findings: replies.findings };
 }
 // The agreed list with the chat's own words behind each line. It says what is there, never whether it agrees, except
 // flagging a You accepted line its message was typed before the choice it cites was shown.
@@ -1227,6 +1241,9 @@ function agreedReplies(dir) {
     severity: "warn", code: "agreed-typed-before-shown", id: x.line, source: x.id,
     message: `${x.line} (${x.id}): typed before this was shown (typed ${x.typedAt}, ${x.what} shown ${x.shownAt})`,
   })));
+  for (const { at } of a.lone) findings.push({ severity: "warn", code: "agreed-quote-unpaired", id: at,
+    message: `${at}: a quote mark there pairs with none, so where a quote ends can't be told. Write the quote on one line and close it.` });
+  if (a.taken.length) findings.push({ severity: "warn", code: "agreed-line-quoted", id: a.taken.join(", "), message: takenWords(a.taken) });
   const one = sections.length === 1, lines = sections.flatMap((s) => s.lines);
   const readable = sections.filter((s) => s.chatState === "found");
   const chatState = one ? sections[0].chatState : readable.length ? "found" : sections.some((s) => s.chatState === "unreadable") ? "unreadable" : "not-found";
@@ -1706,19 +1723,22 @@ async function plan(root, o) {
   }
   // Every selected ID that stays current must say, explicitly, that it is not a proposal.
   const notes = [];
+  const listAlone = (id) => !a.changed.get(id).text && !!recOf(a.base, id) && canon(withOpenIds(recOf(a.base, id), [])) === canon(withOpenIds(recOf(a.prop, id), []));
   for (const id of [...ids].filter((x) => a.changed.has(x) && !a.changed.get(x).deleted && !landed(x)).sort()) {
-    const auth = recOf(a.prop, id)?.authority;
+    // The record as it would land: the draft's own, but where its list merged apart, with what current has gained since.
+    const merged = a.records.find((x) => x.id === id)?.rec, next = merged ?? recOf(a.prop, id), auth = next?.authority;
     // New or rewritten prose with no label lands accepted: set on this plan's own reading, never in the draft.
-    if (auth === undefined && o.landing && a.changed.get(id).text) { o.landing.accepted.add(id); Object.assign(recOf(a.prop, id), { authority: "accepted" }); }
+    if (auth === undefined && o.landing && a.changed.get(id).text) { o.landing.accepted.add(id); for (const rec of [recOf(a.prop, id), merged]) if (rec) rec.authority = "accepted"; }
     else if (auth === "candidate") refuse("candidate-label", `${id} is still labelled authority "candidate" in the draft; a promoted record is current, so relabel it ("accepted" once the user adopted it) before recording evidence`);
-    else if (auth !== "accepted" && auth !== "migrated") refuse("authority-missing", `${id} declares no authority label; set "authority": "accepted" (or keep "migrated" for ported text) in the draft record before recording evidence`);
-    const prior = recOf(a.cur, id)?.decisions, proposed = recOf(a.prop, id)?.decisions;
+    // Where its list of open differences alone moved, the draft claims nothing of the words, so it owes no label they never had.
+    else if (auth !== "accepted" && auth !== "migrated" && !(auth === undefined && listAlone(id))) refuse("authority-missing", `${id} declares no authority label; set "authority": "accepted" (or keep "migrated" for ported text) in the draft record before recording evidence`);
+    const prior = recOf(a.cur, id)?.decisions, proposed = next?.decisions;
     const rewritten = (entry, field) => refuse("decision-rewritten", `${id}: ${entry} changed ${field}; keep earlier entries in order and append a new decision that supersedes the old one`);
     if (Array.isArray(prior)) for (const [i, entry] of prior.entries()) {
       if (!obj(entry)) continue; // current-invalid reports it
-      const next = proposed?.[i];
-      if (entry.id !== next?.id) { rewritten(entry.id, "id or position"); break; }
-      const key = [...new Set([...Object.keys(entry), ...Object.keys(next)])].find((k) => next[k] !== entry[k]);
+      const same = proposed?.[i];
+      if (entry.id !== same?.id) { rewritten(entry.id, "id or position"); break; }
+      const key = [...new Set([...Object.keys(entry), ...Object.keys(same)])].find((k) => same[k] !== entry[k]);
       if (key) rewritten(entry.id, key);
     }
     if (Array.isArray(proposed)) for (const d of proposed) {
@@ -1728,10 +1748,10 @@ async function plan(root, o) {
       const unsafe = !owner && obj(d) && Object.entries(d).map(([k, v]) => decisionTextProblem(k, v)).find(Boolean);
       if (unsafe) refuse("decision-unsafe", `${id}: ${d.id}: ${unsafe}`);
     }
-    const bad = agreedProblem(recOf(a.prop, id));
+    const bad = agreedProblem(next);
     if (bad) refuse("agreed-invalid", `${id}: ${bad}`);
     // `agreed` names who decided: the build and a rewording keep it; a new agreement replaces it only with reworded prose.
-    const was = recOf(a.cur, id)?.agreed, now = recOf(a.prop, id)?.agreed, r = a.records.find((x) => x.id === id);
+    const was = recOf(a.cur, id)?.agreed, now = next?.agreed, r = a.records.find((x) => x.id === id);
     if (was !== undefined && r?.merge === "apply" && canon(now) !== canon(was)) {
       if (now === undefined) refuse("agreed-rewritten", `${id} was agreed ${JSON.stringify(was)} in current; agreed is removed only by deleting the whole record`);
       else if (!a.changed.get(id).text) refuse("agreed-rewritten", `${id} was agreed ${JSON.stringify(was)} in current and its prose is unchanged; agreed is replaced only when the promotion rewords the prose it was given for`);
@@ -1774,7 +1794,7 @@ async function plan(root, o) {
     for (const x of meta) if (x.merge === "apply") { if (a.prop.manifest[x.key] === undefined) delete m[x.key]; else m[x.key] = a.prop.manifest[x.key]; }
     m.claims ??= {};
     const added = {};
-    for (const r of records) if (r.merge === "apply") { const p = recOf(a.prop, r.id); if (p === undefined) delete m.claims[r.id]; else if (r.id in m.claims) m.claims[r.id] = p; else added[r.id] = p; }
+    for (const r of records) if (r.merge === "apply") { const p = r.rec ?? recOf(a.prop, r.id); if (p === undefined) delete m.claims[r.id]; else if (r.id in m.claims) m.claims[r.id] = p; else added[r.id] = p; }
     m.claims = withNewRecords(m.claims, added);
     recordBufs = recordWrites(layout, m, a.cur);
   }
@@ -1896,6 +1916,16 @@ function alsoChanges(a, ids, own = () => false) {
   return [...kinds.keys()].sort().map((id) => ({ id, change: kinds.get(id).join("+") || "file", ...(children.has(id) ? { children: children.get(id) } : {}) }));
 }
 
+// The open differences a promotion wrote, for a receipt: {id: [as the draft said them, as written]}, only where there are any.
+function openReceipt(p, ids) {
+  const out = ids.flatMap((id) => {
+    const said = openIdsOf(recOf(p.a.prop, id)), r = p.a.records.find((x) => x.id === id);
+    const wrote = openIdsOf(r?.rec ?? recOf(r?.merge === "unchanged" ? p.a.cur : p.a.prop, id));
+    return said.length || wrote.length ? [[id, [said, wrote]]] : [];
+  });
+  return out.length ? { openFindings: Object.fromEntries(out) } : {};
+}
+
 async function cmdPromote(root, o) {
   if (!o.write) {
     const p = await plan(root, o);
@@ -1915,7 +1945,8 @@ async function cmdPromote(root, o) {
       // Each current-spec file's SHA-256 after the write (null: removed), so a hook can tell promoted bytes from a hand edit.
       after: Object.fromEntries(p.targets.filter((t) => t.storage !== "draft").map((t) => [t.path, t.after])),
       // Each claim it wrote, as the draft said it and as written, so the one rule (official.mjs) knows them.
-      claims: Object.assign({}, ...p.targets.filter((t) => t.storage !== "draft").map((t) => promotionClaims(t.path, p.a.base.files.get(t.path)?.buf ?? null, p.a.prop.files.get(t.path)?.buf ?? null, p.cand.get(t.path) ?? null))) });
+      claims: Object.assign({}, ...p.targets.filter((t) => t.storage !== "draft").map((t) => promotionClaims(t.path, p.a.base.files.get(t.path)?.buf ?? null, p.a.prop.files.get(t.path)?.buf ?? null, p.cand.get(t.path) ?? null))),
+      ...openReceipt(p, p.out.ids) });
     const receipt = Buffer.from(JSON.stringify(d, null, 2) + "\n");
     await applyTxn(root, o.name, p.targets, p.cand, { before: p.a.sha, buf: receipt });
     return { exit: 0, written: true, ...p.out, ...landingOf(root, p.g, p.a, p.bases), ...(await staleDraftsNote(root, o)) };
@@ -2248,7 +2279,8 @@ async function cmdLand(root, o) {
         d.promotions.push({ at: new Date().toISOString(), plan: p.planSha, ids: p.out.ids.filter((id) => !s.current.has(id)), meta: p.out.meta, files: p.targets.map((t) => t.path), landing: { commit, by: o.by, ...(accepted.size ? { authority: [...accepted].sort() } : {}) },
           after: Object.fromEntries(p.targets.filter((t) => t.storage !== "draft").map((t) => [t.path, t.after])),
           // Each claim it wrote, as the draft said it and as written, as promote records them (official.mjs reads them).
-          claims: Object.assign({}, ...p.targets.filter((t) => t.storage !== "draft").map((t) => promotionClaims(t.path, p.a.base.files.get(t.path)?.buf ?? null, p.a.prop.files.get(t.path)?.buf ?? null, p.cand.get(t.path) ?? null))) });
+          claims: Object.assign({}, ...p.targets.filter((t) => t.storage !== "draft").map((t) => promotionClaims(t.path, p.a.base.files.get(t.path)?.buf ?? null, p.a.prop.files.get(t.path)?.buf ?? null, p.cand.get(t.path) ?? null))),
+          ...openReceipt(p, p.out.ids.filter((id) => !s.current.has(id))) });
         await applyTxn(root, s.name, p.targets, p.cand, { before: p.a.sha, buf: Buffer.from(JSON.stringify(d, null, 2) + "\n") });
       }
       // The landing keeps its note as the promise's check, beside the record, in files no reader takes for records.
@@ -2276,12 +2308,54 @@ async function cmdLand(root, o) {
 const MARK_OPEN = (id) => `<<<<<<< current: ${id} changed here since the draft was made`, MARK_MID = "=======", MARK_CLOSE = ">>>>>>> draft";
 const nl = (t) => (t === "" || t.endsWith("\n") ? t : `${t}\n`);
 const markBlock = (id, c, p) => `${MARK_OPEN(id)}\n${nl(c)}${MARK_MID}\n${nl(p)}${MARK_CLOSE}\n`;
+/** The spec committed at `commit`: its records, and of its claim files those in `paths`. → {files, manifest, decls} | null (unreadable) */
+function committedSpec(root, g, commit, paths) {
+  const s = readSpecGit(root, commit, { prefix: g.prefix ?? "", specRel: SPEC }), at = (p) => `${commit}:${g.prefix ? `${g.prefix}/` : ""}${SPEC}/${p}`;
+  const blobs = s.state === "present" && s.manifest ? gitBlobs(root, [...paths].map(at)) : s.state === "absent" ? new Map() : null;
+  if (!(blobs instanceof Map)) return null;
+  const files = new Map([...paths].flatMap((p) => (blobs.get(at(p)) == null ? [] : [[p, { buf: Buffer.from(blobs.get(at(p))) }]])));
+  return { files, manifest: { claims: s.records ?? {} }, decls: new Map([...files].filter(([p]) => p.endsWith(".md")).flatMap(([file, f]) => declarationSpans(f.buf.toString("utf8")).map((d) => [d.id, { file, lines: d.lines }]))) };
+}
+// The new base: current, but for what this draft's own receipts wrote and only this folder says now, whatever was merged
+// into it since. That stays the draft's own change: its base is the default branch's text as far as this branch has
+// merged it in, never a newer one, which would make of work that landed a proposal to undo what came after it. Where no
+// default branch can be told, the base is current whole. → {files: Map path→{buf, sha256}, kept: [§ id]}
+async function refreshedBase(root, rel, a, cc) {
+  const g = await gitInfo(root), tip = g.git ? landsOn(root)?.commit : undefined;
+  const wrote = new Set(), paths = new Set(), files = new Map([...a.cur.files].map(([p, f]) => [p, { buf: f.buf, sha256: f.sha256 }]));
+  for (const pr of tip ? withStored(join(root, rel), a.d).promotions : []) if (receiptClaims(pr) && Array.isArray(pr.files)) {
+    for (const p of pr.files) paths.add(p);
+    for (const k of Object.keys(receiptClaims(pr))) if (/^[tr]:/.test(k)) wrote.add(k);
+  }
+  if (!wrote.size) return { files, kept: [] };
+  const fork = git(root, ["merge-base", "HEAD", tip]), was = (fork.status === 0 && committedSpec(root, g, fork.out.trim(), paths)) || { ...a.base, decls: a.bc.decls }, main = committedSpec(root, g, tip, paths) ?? was;
+  // What a side says of a unit, its open differences aside: they merge by themselves.
+  const says = (t, k) => { const id = k.slice(2), file = t.decls.get(id)?.file; return k[0] === "t" ? (file && claimTexts(file, t.files.get(file)?.buf ?? null).get(k)) ?? null : recOf(t, id) ? canon(withOpenIds(recOf(t, id), [])) : null; };
+  const here = { ...a.cur, decls: cc.decls }, keeps = new Set([...wrote].filter((k) => says(here, k) !== says(main, k) && says(here, k) !== says(was, k)));
+  // A promise one side hasn't at all goes whole, its words and its record.
+  const ids = uniqSorted([...keeps].map((k) => k.slice(2))), whole = (id) => !recOf(was, id) || !recOf(a.cur, id), has = (u, id) => keeps.has(`${u}:${id}`) || whole(id), kept = new Set(ids);
+  const put = (p, text) => { if (text === null) files.delete(p); else { const buf = Buffer.from(text); files.set(p, { buf, sha256: sha(buf) }); } };
+  for (const p of uniqSorted(ids.filter((id) => has("t", id)).flatMap((id) => [was.decls.get(id)?.file, cc.decls.get(id)?.file]).filter(Boolean))) {
+    const [b, c] = [was, here].map((t) => (t.files.has(p) ? cutFile(t.files.get(p).buf, t.decls, p) : { pre: "", spans: [] }));
+    const theirs = (id) => ids.includes(id) && has("t", id);
+    if (!b || !c) { for (const [id, d] of [...was.decls, ...cc.decls]) if (d.file === p) kept.delete(id); continue; }
+    const old = new Map(b.spans.map((s) => [s.id, s])), out = c.spans.flatMap((s) => (!theirs(s.id) ? [s] : old.has(s.id) ? [{ ...s, text: old.get(s.id).text }] : []));
+    b.spans.forEach((s, i) => { if (theirs(s.id) && !c.spans.some((x) => x.id === s.id)) out.splice(out.findLastIndex((x) => b.spans.slice(0, i).some((y) => y.id === x.id)) + 1, 0, s); });
+    const text = (c.spans.length ? c.pre : b.pre) + out.map((s) => s.text + s.gap).join("");
+    put(p, text.trim() ? text : null);
+  }
+  const m = structuredClone(a.cur.manifest), records = recordsIn(m);
+  for (const id of kept) if (has("r", id)) { const old = recOf(was, id); if (old) records[id] = withOpenIds(old, openIdsOf(recOf(a.cur, id))); else delete records[id]; }
+  // Only the files whose records are others now: the rest keep their bytes.
+  for (const [p, buf] of recordWrites(a.cur.layout, m, a.cur)) if (canon(Object.fromEntries(claimUnits(p, buf))) !== canon(Object.fromEntries(claimUnits(p, a.cur.files.get(p)?.buf ?? null)))) put(p, buf && buf.toString("utf8"));
+  return { files, kept: [...kept] };
+}
 async function cmdRefresh(root, o) {
   const build = async () => {
     const a = await analyze(root, o.name);
     if (!a.cur.exists) throw new Fail(1, "no-current", "there is no current spec to move the draft onto");
-    const sameBase = treePrint(a.base) === treePrint(a.cur);
-    const cc = await declsOf(root, SPEC);
+    const cc = await declsOf(root, SPEC), base = await refreshedBase(root, draftRel(o.name), a, cc);
+    const print = (files) => [...files].map(([p, f]) => `${p} ${f.sha256}`).sort().join("\n"), sameBase = print(a.base.files) === print(base.files);
     const conflicts = [], files = new Map();
     for (const f of a.files) {
       const cur = a.cur.files.get(f.path)?.buf ?? null, mine = a.prop.files.get(f.path)?.buf ?? null;
@@ -2310,10 +2384,11 @@ async function cmdRefresh(root, o) {
     const spec = new Map(p.cand);
     for (const [path, buf] of files) { if (buf === null) spec.delete(path); else spec.set(path, buf); }
     const changedHere = [...cc.decls].filter(([id, d]) => a.bc.decls.get(id)?.textSha256 !== d.textSha256).map(([id]) => id);
-    const merged = changedHere.filter((id) => !conflicts.some((c) => c.id === id)).sort();
-    return { a, spec, conflicts: conflicts.sort((x, y) => String(x.id).localeCompare(String(y.id))), merged, sameBase };
+    const merged = changedHere.filter((id) => !conflicts.some((c) => c.id === id) && !base.kept.includes(id)).sort();
+    return { a, base, spec, conflicts: conflicts.sort((x, y) => String(x.id).localeCompare(String(y.id))), merged, sameBase };
   };
-  const show = (b) => ({ name: o.name, rebased: !b.sameBase, merged: b.merged, conflicts: b.conflicts });
+  const show = (b) => ({ name: o.name, rebased: !b.sameBase, merged: b.merged, conflicts: b.conflicts,
+    ...(b.base.kept.length ? { kept: b.base.kept, keptWhy: "official in this folder only, by this draft's own landing: the default branch's spec doesn't have it yet, so it stays this draft's own change" } : {}) });
   const first = await build();
   if (first.sameBase) return { exit: 0, written: false, ...show(first) };
   if (!o.write) return { exit: first.conflicts.length ? 1 : 0, written: false, ...show(first) };
@@ -2324,13 +2399,13 @@ async function cmdRefresh(root, o) {
     const rel = draftRel(o.name), tmpRel = `${DRAFTS}/.refresh-${randomBytes(6).toString("hex")}`;
     await mkdir(join(root, tmpRel));
     try {
-      for (const [side, tree] of [["base", new Map([...b.a.cur.files].map(([p, f]) => [p, f.buf]))], ["spec", b.spec]]) {
+      for (const [side, tree] of [["base", new Map([...b.base.files].map(([p, f]) => [p, f.buf]))], ["spec", b.spec]]) {
         await mkdir(join(root, tmpRel, side));
         for (const [p, buf] of tree) { await mkdir(join(root, tmpRel, side, dirname(p)), { recursive: true }); await writeFile(join(root, tmpRel, side, p), buf, { flag: "wx" }); }
       }
       const g = await gitInfo(root), commit = g.git ? resolveCommit(root, "HEAD") : null;
       const d = structuredClone(b.a.d);
-      d.base = { specExisted: true, claimsRoot: b.a.cur.claimsRoot ?? "claims", files: Object.fromEntries([...b.a.cur.files].map(([p, f]) => [p, f.sha256])), ...(commit ? { commit } : {}) };
+      d.base = { specExisted: true, claimsRoot: b.a.cur.claimsRoot ?? "claims", files: Object.fromEntries([...b.base.files].map(([p, f]) => [p, f.sha256])), ...(commit ? { commit } : {}) };
       d.refreshes = [...(Array.isArray(d.refreshes) ? d.refreshes : []), { at: new Date().toISOString(), merged: b.merged, conflicts: b.conflicts.map((c) => c.id) }];
       await writeFile(join(root, tmpRel, "draft.json"), JSON.stringify(d, null, 2) + "\n", { flag: "wx" });
       // Swap in: the old base/ and spec/ go only once the new ones are whole.
@@ -2696,10 +2771,19 @@ function mergeValue(b, o, t) {
   if (ct === cb) return { v: o };
   return { conflict: true };
 }
+// A record both sides changed: its list of open differences merges by its ids, the rest as any value.
+function mergeRecord(b, o, t) {
+  const r = mergeValue(b, o, t);
+  if (!r.conflict || !obj(o) || !obj(t)) return r;
+  const rest = mergeValue(obj(b) ? withOpenIds(b, []) : undefined, withOpenIds(o, []), withOpenIds(t, []));
+  if (rest.conflict) return r;
+  const v = withOpenIds(rest.v, mergeOpenIds(openIdsOf(b), openIdsOf(o), openIdsOf(t)));
+  return { v, ...(canon(v) === canon(o) ? {} : { from: "theirs" }) };
+}
 function mergeObjects(b, o, t, kind, conflicts, taken) {
   const out = {};
   for (const k of uniqOrdered([...Object.keys(o), ...Object.keys(t)])) {
-    const r = mergeValue(b[k], o[k], t[k]);
+    const r = (kind === "claim" ? mergeRecord : mergeValue)(b[k], o[k], t[k]);
     if (r.conflict) { conflicts.push({ key: k, kind }); continue; }
     if (r.from === "theirs") taken.push({ key: k, kind, action: t[k] === undefined ? "delete" : o[k] === undefined ? "add" : "replace" });
     if (r.v !== undefined) out[k] = r.v;
@@ -3091,10 +3175,9 @@ function human(out) {
     ...out.files.map((f) => `  ${f}`), ...(out.localRule ? [`kept out of Git by ${out.localRule}`] : []), ...(out.localRuleLeft ? [`${out.localRuleLeft} was already there and doesn't ignore them: left as it is`] : []),
     ...(out.agreed?.message ? [out.agreed.message] : out.agreed ? ["", out.agreed.show, "", ...out.agreed.text.replace(/\n$/, "").split("\n"), ""] : []));
   if (out.command === "reworded" && out.promises) {
-    L.push(`reworded ${out.name}: ${Object.entries(out.counts).map(([k, n]) => `${n} ${k}`).join(", ") || "no promise changed"}`, ...(out.message ? [out.message] : []));
+    L.push(`reworded ${out.name}: ${Object.entries(out.counts).map(([k, n]) => `${n} ${k}`).join(", ") || "no promise changed"}`, ...(out.message ? [out.message] : []), ...agreedLines(out.agreed), "");
     for (const p of out.promises) L.push(`── ${p.id}${p.title ? ` — ${p.title}` : ""} [${p.state}]${p.why ? `: ${p.why}` : ""}`, ...(p.diff ?? []), ...(p.decisions ?? []).map((d) => `  decision since: ${d.statement} (${d.basis}${d.by ? `, by ${d.by}` : ""})`));
     for (const x of out.problems ?? []) L.push(`  not read: ${x.file}: ${x.why}`);
-    L.push(...agreedLines(out.agreed));
   }
   if (out.command === "check" && out.spec) {
     L.push(`check ${out.spec}`, ...(out.coreFindings ?? []).map((f) => `${f.severity} ${f.code}: ${f.message}`));

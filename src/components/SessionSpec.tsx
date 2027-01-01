@@ -11,14 +11,16 @@ import { hostOf } from "../lib/mesh";
 import { specPromiseHref } from "../lib/projects-route";
 import { sessionFeedOpen } from "../lib/session-feed";
 import {
-  blockSentence, branchName, byLine, changeChip, count, draftFacts, draftState, type FilterKey, firstMoved, history, type HistoryLine, leadDraft, needLine, needPlace, needsAnswer, needTitle,
+  blockSentence, branchName, byLine, changeChip, count, draftFacts, draftState, type FilterKey, firstMoved, history, type HistoryLine, leadDraft, needLine, needPlace, needsAnswer, needReporter, needTitle, openWords,
   pageRows, placeOf, readLabel, rowName, rowTitle, rowWords, SPEC_ROWS, specPage, workChip, workersOf,
 } from "../lib/session-spec";
 import { type Block, headingTitle, prose, proseChanges, titleText, withoutHeading } from "../lib/spec-prose";
-import { draftLanding, type EarlierView, earlierViews, landingOf, liveLine, newerWork, notAnswered, needBranch, optionalBlocks, rowFacts, type WorkContext, workView } from "../lib/spec-work";
+import { type EarlierView, earlierViews, landingOf, liveLine, newerWork, notAnswered, needBranch, optionalBlocks, resultsOf, resultWords, rowFacts, type WorkContext, workView } from "../lib/spec-work";
 import { announce, copyText, toast } from "../lib/ui-state";
 import { isDrawer } from "./SessionTimeline";
-import { Comparison, Earlier, Left, Live, Optional, Prose, readSpec, RowReports, Sections, sectionId, type SpecTab, Steps, Title } from "./SessionSpecWork";
+import { Comparison, Prose, readSpec, type SpecTab, Title } from "./SessionSpecParts";
+import { SignOffs } from "./SessionSpecReview";
+import { Earlier, Left, Live, Optional, RowReports, Sections, sectionId, Steps } from "./SessionSpecWork";
 import { Chip, CopyButton, Icon } from "./ui";
 import "../session-spec.css";
 
@@ -90,7 +92,7 @@ function SpecSession(props: SpecProps) {
         {query.failure()}
         <Switch>
           <Match when={why()}>{reason => <Empty icon="info" title="Not read." body={reason()} />}</Match>
-          <Match when={answer()}>{view => <RecordView view={view()} path={props.path} now={props.now} busy={props.busy} workers={props.workers} worktrees={props.worktrees} onClose={props.onClose} />}</Match>
+          <Match when={answer()}>{view => <RecordView view={view()} path={props.path} now={props.now} busy={props.busy} workers={props.workers} worktrees={props.worktrees} onClose={props.onClose} onReread={query.refresh} />}</Match>
           <Match when={query.busy()}>
             <div class="stack" aria-hidden="true">
               <For each={[90, 74]}>{width => (
@@ -126,7 +128,7 @@ const NOTHING = {
 } as const;
 
 type View = Extract<SessionSpecView, { read: "ok" }>;
-function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "busy" | "workers" | "worktrees" | "onClose">) {
+function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "busy" | "workers" | "worktrees" | "onClose"> & { onReread(): void }) {
   const page = createMemo(() => specPage(props.view.groups));
   const unverified = createMemo(() => (props.view.warnings ?? []).filter(w => w.kind === "mixed" || w.kind === "unconfirmed"));
   const failures = createMemo(() => (props.view.warnings ?? []).filter(w => w.kind === "lookup-failed" || w.kind === "edit-failed"));
@@ -143,7 +145,7 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
   const [limits, setLimits] = createSignal(new Map<string, number>());
   const [views, setViews] = createSignal(new Map<string, WordView>());
   // By the list the rows stand in: a block's own, or one piece of work's.
-  const listed = (list: string) => pageRows(page().lists.get(list)?.rows ?? [], chosen().get(list) ?? "all", limits().get(list) ?? SPEC_ROWS, key => page().rows.get(key)?.differs);
+  const listed = (list: string) => pageRows(page().lists.get(list)?.rows ?? [], chosen().get(list) ?? "all", limits().get(list) ?? SPEC_ROWS);
   const choose = (list: string, filter: FilterKey) => setChosen(current => new Map(current).set(list, filter));
   const showTo = (list: string, rows: number) => setLimits(current => new Map(current).set(list, rows));
   /** Reading in a list keeps its section open, whichever one opens by itself later. */
@@ -189,11 +191,14 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
     // Closing the drawer hands the focus back to what opened it first.
     queueMicrotask(() => composerOf(path)?.take());
   };
-  const tab: SpecTab = { path: props.path, now: () => props.now, version: () => props.view, workers: () => props.workers, open, setOpen, show };
+  const tab: SpecTab = { path: props.path, now: () => props.now, version: () => props.view, workers: () => props.workers, open, setOpen, show, reread: () => props.onReread() };
 
-  const context = (group: View["groups"][number], work: SpecWork): WorkContext =>
-    ({ group, align: props.view.align, endReview: props.view.endReview, landing: landingOf(group, props.worktrees), landed: draftLanding(work, group, props.worktrees), newer: newerWork(group, props.worktrees) });
-  const optional = createMemo(() => optionalBlocks(props.view, page(), props.worktrees));
+  const context = (group: View["groups"][number]): WorkContext =>
+    ({ group, endReview: props.view.endReview, landing: landingOf(group, props.worktrees), newer: newerWork(group, props.worktrees) });
+  const optional = createMemo(() => optionalBlocks(props.view, page()));
+  /** A promise's title by its id, as this chat's rows have it. */
+  const titles = createMemo(() => new Map([...page().rows.values()].flatMap(({ row }) => (row.title ? [[row.id, row.title] as const] : []))));
+  const titleOf = (id: string) => titles().get(id);
   const several = () => page().blocks.size > 1;
   const branchOf = (at: { group?: string; work?: string }) => (several() ? needBranch(at, page()) : undefined);
   /** Said once, and only where some work has an agreed list. */
@@ -221,7 +226,7 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
         <Show when={branchOf(p.need)}>{branch => <p class="text-mono spec-need-branch">{branch()}</p>}</Show>
         <h5 class="spec-need-title"><Title text={needTitle(p.need)} /></h5>
         <p class="text-caption spec-need-line">{line()}<Show when={needPlace(p.need)}>{place => <> · <span class="text-mono spec-need-place">{place()}</span></>}</Show></p>
-        <Show when={!p.need.jump && p.need.worker}><p class="text-caption">Reported by {p.need.name ?? p.need.worker}</p></Show>
+        <Show when={needReporter(p.need)}>{who => <p class="text-caption">Reported by {who()}</p>}</Show>
       </div>
       <Show when={p.need.jump || needsAnswer(p.need)}>
         <button type="button" class={`button button-sm${p.first ? " button-primary" : ""}`} aria-label={`${verb()}: ${titleText(needTitle(p.need))}`}
@@ -237,10 +242,10 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
     // The answer a row is drawn from can go before the row does: it keeps its last facts for that moment.
     const mine = createMemo<ReturnType<ReturnType<typeof page>["rows"]["get"]>>(before => page().rows.get(key) ?? before);
     const row = (): SessionSpecRow => mine()!.row;
-    const differs = () => mine()!.differs;
-    const lead = createMemo(() => leadDraft(row(), differs()));
+    const lead = createMemo(() => leadDraft(row()));
     const works = () => mine()!.group.works ?? [];
-    const facts = createMemo(() => rowFacts(row(), works(), differs(), draft => works().some(w => w.draft === draft && !!draftLanding(w, mine()!.group, props.worktrees))));
+    const facts = createMemo(() => rowFacts(row(), titleOf));
+    const second = createMemo(() => openWords(lead()?.open));
     const state = createMemo(() => (lead() ? draftState(lead()!) : undefined));
     const id = createUniqueId();
     let toggle!: HTMLButtonElement;
@@ -251,10 +256,13 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
           <div class="spec-main">
             <div class="spec-first">
               <button type="button" ref={el => { toggle = el; toggles.set(key, el); }} class="spec-toggle" aria-expanded={open(key)} aria-controls={id}
-                aria-label={rowName(row(), differs(), facts().map(f => f.text))} onClick={() => { keepOpen(mine()!.list); setOpen(key, !open(key)); }}><Title text={rowTitle(row())} /></button>
+                aria-label={rowName(row(), facts().map(f => f.text))} onClick={() => { keepOpen(mine()!.list); setOpen(key, !open(key)); }}><Title text={rowTitle(row())} /></button>
               <Show when={state()} fallback={<span class="spec-state" data-tone="muted">{row().read && readLabel[row().read!]}</span>}>{s => (
-                <Show when={s().label || s().note}>
-                  <span class="spec-state" data-tone={s().tone}><Show when={s().label}><i class="chip-dot" />{s().label}</Show></span>
+                <Show when={s().label || second() || s().note}>
+                  <span class="spec-states">
+                    <Show when={s().label}><span class="spec-state" data-tone={s().tone}><i class="chip-dot" />{s().label}</span></Show>
+                    <Show when={second()}>{o => <span class="spec-state spec-open-fact" data-fact="open" data-tone={o().asks ? "warn" : "open"}><i class="chip-dot" />{o().label}</span>}</Show>
+                  </span>
                 </Show>
               )}</Show>
             </div>
@@ -267,26 +275,25 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
                 return ok;
               }} />
             </div>
-            <Show when={state()?.note || workersOf(row()).length || p.where || facts().some(f => f.key !== "differs")}>
+            <Show when={state()?.note || workersOf(row()).length || p.where || facts().length}>
               <p class="spec-facts text-caption">
                 <Show when={state()?.note}>{note => <span data-note>{note()}</span>}</Show>
                 <Show when={workersOf(row()).length}><span>{byLine(workersOf(row()))}</span></Show>
                 <Show when={p.where}><span class="text-mono">{branchName(mine()!.group)}</span></Show>
-                <For each={facts().filter(f => f.key !== "differs")}>{f => <span data-fact={f.key}>{f.text}</span>}</For>
+                <For each={facts()}>{f => <span data-fact={f.key}>{f.text}</span>}</For>
               </p>
             </Show>
-            <For each={facts().filter(f => f.key === "differs")}>{f => <p class="spec-differs text-caption" data-fact="differs">{f.text}</p>}</For>
           </div>
           <Icon name="chevron-right" small class="spec-chevron" />
         </div>
         <For each={page().elsewhere(key)}>{other => (
           <button type="button" class="spec-other" onClick={() => goTo(other.row.key)}>
-            <span>Also in <code>{branchName(other.group)}</code> · {rowWords(other.row, other.differs)}</span><Icon name="arrow-right" small />
+            <span>Also in <code>{branchName(other.group)}</code> · {rowWords(other.row)}</span><Icon name="arrow-right" small />
           </button>
         )}</For>
         <div id={id} class="spec-detail" hidden={!open(key)}>
           <Show when={open(key)}>
-            <Evidence path={props.path} row={row()} version={props.view} now={props.now} tab={tab}
+            <Evidence path={props.path} row={row()} version={props.view} now={props.now} tab={tab} titleOf={titleOf}
               work={draft => works().find(w => w.draft === draft && w.agreed.state !== "none")}
               view={draft => views().get(`${key}:${draft}`)} onView={(draft, view) => setViews(current => new Map(current).set(`${key}:${draft}`, view))} />
             <Show when={row().projectId}>{project => (
@@ -335,7 +342,7 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
   }
 
   type Block = NonNullable<ReturnType<ReturnType<typeof page>["blocks"]["get"]>>;
-  const viewOf = (b: Block, piece: Block["listed"][number]) => workView(piece.work, piece.rows, context(b.group, piece.work));
+  const viewOf = (b: Block, piece: Block["listed"][number]) => workView(piece.work, piece.rows, context(b.group));
   /** One draft's work with an agreed list, under the block's head: its steps, what was left open, its sections. */
   function Piece(p: { block: Block; list: string; named: boolean }) {
     const piece = createMemo<Block["listed"][number]>(before => p.block.listed.find(x => x.list === p.list) ?? before!);
@@ -349,24 +356,25 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
       </Show>
       <For each={before()}>{key => {
         const one = createMemo<EarlierView>(last => earlier().find(e => e.work.key === key) ?? last!);
-        return <Earlier id={`earlier:${p.list}:${key}`} view={one()} tab={tab} />;
+        return <Earlier id={`earlier:${p.list}:${key}`} view={one()} tab={tab} titleOf={titleOf} />;
       }}</For>
-      <Steps id={`steps:${p.list}`} view={view()} tab={tab} />
+      <Show when={!piece().work.lost}><Steps id={`steps:${p.list}`} view={view()} tab={tab} /></Show>
       <Show when={view().left}>{left => <Left left={left()} tab={tab} />}</Show>
-      <Show when={view().reviewOff}><p class="spec-review-off text-caption">End review is off in Settings, so no end check is needed.</p></Show>
-      <Sections tab={tab} work={piece().work} view={view()} list={p.list} rows={piece().rows} landed={!!context(p.block.group, piece().work).landed} promises={() => <Rows list={p.list} />} />
+      <Show when={view().reviewOff}><p class="spec-review-off text-caption">End review is off in Settings, so no review is needed.</p></Show>
+      <Show when={!view().sections.some(x => x.key === "check") && view().note}>{line => <p class="spec-review-off text-caption" data-mark-note>{line()}</p>}</Show>
+      <Sections tab={tab} work={piece().work} view={view()} list={p.list} rows={piece().rows} titleOf={titleOf} promises={() => <Rows list={p.list} />} />
     </div>;
   }
   /** A card of differences whose list was never saved: its differences, and nothing said of the list. */
   function Unlisted(p: { block: Block; work: string }) {
     const work = createMemo<SpecWork>(before => p.block.unlisted.find(w => w.key === p.work) ?? before!);
     const view = createMemo(() => {
-      const whole = workView(work(), p.block.rest, context(p.block.group, work()));
+      const whole = workView(work(), p.block.rest, context(p.block.group));
       return { ...whole, sections: whole.sections.filter(s => s.key === "differences") };
     });
     return <div class="spec-piece" data-draft-work={work().draft}>
-      <Show when={notAnswered(work(), context(p.block.group, work()))}>{left => <Left left={left()} tab={tab} />}</Show>
-      <Sections tab={tab} work={work()} view={view()} list={`${p.block.group.key}:${p.work}`} rows={p.block.rest} landed={!!context(p.block.group, work()).landed} promises={() => null} />
+      <Show when={notAnswered(work())}>{left => <Left left={left()} tab={tab} />}</Show>
+      <Sections tab={tab} work={work()} view={view()} list={`${p.block.group.key}:${p.work}`} rows={p.block.rest} titleOf={titleOf} promises={() => null} />
     </div>;
   }
 
@@ -482,7 +490,7 @@ const VIEWS: Record<WordView, string> = { changes: "Changes", before: "Before", 
 const LISTED: Record<WordView, string> = { first: "Since First Written", changes: "Since the Draft Began", after: "As It Is Now", before: "" };
 type Views = { view(draft: string): WordView | undefined; onView(draft: string, view: WordView): void };
 
-function Evidence(props: { path: string; row: SessionSpecRow; version: SessionSpecView; now: number; tab: SpecTab; work(draft: string): SpecWork | undefined } & Views) {
+function Evidence(props: { path: string; row: SessionSpecRow; version: SessionSpecView; now: number; tab: SpecTab; titleOf(id: string): string | undefined; work(draft: string): SpecWork | undefined } & Views) {
   const query = readSpec(signal => getSessionSpecDetail(props.path, props.row.key, signal));
   createEffect(on(() => props.version, query.refresh));
   const detail = createMemo(() => {
@@ -503,9 +511,15 @@ function Evidence(props: { path: string; row: SessionSpecRow; version: SessionSp
     <Show when={detail()}>
       <For each={names()}>{name => {
         const draft = createMemo<SpecDraft | undefined>(before => detail()?.drafts.find(d => (d.draft ?? "") === name) ?? before);
-        return <Draft draft={draft()!} named={names().length > 1} row={props.row} view={props.view(name)} onView={view => props.onView(name, view)} listed={!!props.work(name)} tab={props.tab}
+        return <Draft draft={draft()!} named={names().length > 1} row={props.row} view={props.view(name)} onView={view => props.onView(name, view)} listed={!!props.work(name)} tab={props.tab} titleOf={props.titleOf}
           reports={<Show when={props.work(name)}>{work => <RowReports tab={props.tab} id={props.row.id} work={work()} draft={props.row.drafts.find(d => d.draft === name) ?? draft()!} />}</Show>} />;
       }}</For>
+      <Show when={detail()!.reviews?.length}>
+        <section class="stack-2" data-signed-off>
+          <h5 class="spec-eyebrow">Signed Off</h5>
+          <SignOffs reviews={detail()!.reviews!} differences={detail()!.differences ?? []} tab={props.tab} />
+        </section>
+      </Show>
       <section class="stack-2">
         <h5 class="spec-eyebrow">History</h5>
         <ol class="spec-history">
@@ -520,7 +534,7 @@ function Line(props: { line: HistoryLine; row: SessionSpecRow; now: number; tabl
   const event = () => props.line.event;
   return <li data-event={event().kind} data-mark={props.line.mark}>
     <span class="spec-marker" aria-hidden="true">
-      <Show when={props.line.mark !== "none"}><Icon name={props.line.mark === "warn" ? "alert-triangle" : "check"} small /></Show>
+      <Show when={props.line.mark === "check"}><Icon name="check" small /></Show>
     </span>
     <div class="spec-event">
       <div class="spec-event-title">{props.line.label}
@@ -537,7 +551,7 @@ function Line(props: { line: HistoryLine; row: SessionSpecRow; now: number; tabl
   </li>;
 }
 
-function Draft(props: { draft: SpecDraft; named: boolean; row: SessionSpecRow; view?: WordView; onView(view: WordView): void; listed: boolean; tab: SpecTab; reports: JSX.Element }) {
+function Draft(props: { draft: SpecDraft; named: boolean; row: SessionSpecRow; view?: WordView; onView(view: WordView): void; listed: boolean; tab: SpecTab; titleOf(id: string): string | undefined; reports: JSX.Element }) {
   const change = () => props.draft.change;
   const facts = createMemo(() => draftFacts(props.draft, !props.named));
   /** New and Removed have one side: there is nothing to switch between. */
@@ -600,6 +614,7 @@ function Draft(props: { draft: SpecDraft; named: boolean; row: SessionSpecRow; v
         <Show when={note()}><p class="text-caption text-muted">{note()}</p></Show>
       </div>
     </Show>
+    <Show when={resultsOf(props.draft).length}><ul class="spec-results"><For each={resultsOf(props.draft)}>{r => <li class="text-caption">{resultWords(r, props.titleOf)}<Show when={r.part}>: {r.part}</Show></li>}</For></ul></Show>
     {props.reports}
     <Show when={props.draft.reason}><div class="stack-2"><h5 class="spec-eyebrow">Why</h5><p>{props.draft.reason}</p></div></Show>
   </section>;

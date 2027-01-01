@@ -63,6 +63,7 @@ test("postMark: a refusal comes back in the server's words; a garbled answer or 
 	} finally {
 		await s.close();
 	}
+	assert.match(((await postMark({ ...req, action: "official" }, env)) as { error: string }).error, /nobody can say whether feat\/x's spec drafts were reviewed/);
 	const dead = await postMark(req, env);
 	assert.equal(dead.ok, false);
 	assert.match(!dead.ok ? dead.error : "", /didn't answer .*wasn't changed/);
@@ -97,6 +98,7 @@ test("cleanUnchecked: one trimmed line, capped at the limit; blank is none", () 
 test("parseMarkRequest: takes exactly the request shape; an over-long not-checked line is refused, never cut; undone drops it", () => {
 	assert.deepEqual(parseMarkRequest(req), req);
 	assert.deepEqual(parseMarkRequest({ ...req, unchecked: "  e2e  " }), { ...req, unchecked: "e2e" });
+	assert.deepEqual(parseMarkRequest({ ...req, action: "official" }), { ...req, action: "official" });
 	assert.deepEqual(parseMarkRequest({ ...req, action: "undone", unchecked: "e2e" }), { ...req, action: "undone" });
 	assert.deepEqual(parseMarkRequest({ ...req, unchecked: "x".repeat(UNCHECKED_MAX) }), { ...req, unchecked: "x".repeat(UNCHECKED_MAX) });
 	for (const bad of [null, [], { ...req, action: "land" }, { ...req, path: "rel/path" }, { ...req, branch: "" }, { ...req, commit: "abc" }, { ...req, unchecked: 3 }, { ...req, unchecked: "x".repeat(UNCHECKED_MAX + 1) }]) assert.equal(parseMarkRequest(bad), null, JSON.stringify(bad)?.slice(0, 80));

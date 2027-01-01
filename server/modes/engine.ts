@@ -17,6 +17,7 @@ import {
   ALIGN_STATE_MESSAGE,
   ALIGN_TOOL,
   alignStateNote,
+  askRecord,
   looksLikeUncapturedPlan,
   marksChangeRequest,
   openDocsOf,
@@ -24,6 +25,7 @@ import {
   reviewRequestMessage,
   workerCardPlan,
   workerCardText,
+  withRecord,
   type AlignDocument,
   type AlignReviewerSlot,
   type AlignReviewPhase,
@@ -33,7 +35,7 @@ import type { AlignToolHost } from "../../pi-config/extensions/mode/align-tool.t
 import { foldToolNames } from "../../pi-config/extensions/mode/slim-tools.ts";
 import { reviewStartText } from "../../pi-config/extensions/mode/review-prompt.ts";
 import { delegateKey, type DelegateBackend } from "../../pi-config/extensions/mode/delegate.ts";
-import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerDiscoverEvent, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../../pi-config/extensions/mode/events.ts";
+import { CARD_RECORD_EVENT, type CardAnswer, type CardRecordAsk, MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerDiscoverEvent, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../../pi-config/extensions/mode/events.ts";
 import {
   adoptableMinorModes,
   isMinorMode,
@@ -48,7 +50,7 @@ import {
 } from "../../pi-config/extensions/mode/minor.ts";
 import type { AlignEagerness, AlignStyle } from "../../pi-config/extensions/mode/align-settings.ts";
 import { alignInForce, alignValues } from "../align-settings";
-import { applyModeSection, buildAlignEagernessNote, buildAlignStyleNote, buildModeNote, buildProjectModeNote, buildSpecWriterPrompt, composePrompt, composeWorkerPrompt, DEFAULT_ROUTES, withReplyShape, workerProjectModes } from "../../pi-config/extensions/mode/prompt.ts";
+import { applyModeSection, buildAlignEagernessNote, buildAlignStyleNote, buildEndReviewNote, buildModeNote, buildProjectModeNote, buildSpecWriterPrompt, composePrompt, composeWorkerPrompt, DEFAULT_ROUTES, withReplyShape, workerProjectModes } from "../../pi-config/extensions/mode/prompt.ts";
 import { discoverProjectModes, readProjectMode } from "../../pi-config/extensions/mode/project-discovery.ts";
 import { PROJECT_MODE_PREFIX, PROJECT_MODES_DIR, projectModeArg, projectToolName, type ProjectModeListing, type ProjectModeProblem, type ProjectModeRef, type ProjectModeSnapshot, type ProjectModeTool } from "../../pi-config/extensions/mode/project-format.ts";
 import { isApproved } from "../../pi-config/extensions/mode/project-tools-approval.ts";
@@ -58,7 +60,7 @@ import { agentSlotReason, backendsOf, routeAll, routeNotice, routeWriter, slotNo
 import { SPEC_WRITER_LABEL, specBackends, specKey } from "../../pi-config/extensions/mode/spec.ts";
 import { NO_HELPER_PROFILE_FLAG, OFF_PROFILE_ID, pickableHelpers, profilesReader, resolveSubagents, type ResolvedSubagents } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { readConnectedAccounts } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
-import { AGREED_STATE_ENV, AgreedWatch } from "../../pi-config/extensions/mode/agreed-watch.ts";
+import { AGREED_STATE_ENV, AgreedWatch, roomBeside } from "../../pi-config/extensions/mode/agreed-watch.ts";
 import { AGREED_PROCEDURE_FILE, CensusHook, driftNote, LANDED_FILE_ENV, SpecWriteGuard, toolText, writeLanded } from "../../pi-config/extensions/mode/spec-guard.ts";
 import { endReviewOn } from "../../pi-config/extensions/mode/end-review.ts";
 import {
@@ -234,6 +236,13 @@ export class ModeEngine {
   private routes: readonly ProfileRoute[] = DEFAULT_ROUTES;
   private writerRoute: SlotRoute | null = null;
   private toldWriter: string | undefined;
+  /** End review as the model was last told it; undefined: not known (a compaction, or a chat saved before this was kept). */
+  private toldEndReview: boolean | undefined;
+  /** End review as the run now under way began with it. */
+  private runEndReview = true;
+  /** A run is being prepared (beforeAgentStart). A run that starts without that never settles: its agent_end ends it. */
+  private prepared = false;
+  private woken = false;
   private discoveries: Partial<Record<DelegateBackend, Discovery>> = {};
   private readonly discoveredAt: Partial<Record<DelegateBackend, number>> = {};
   private probedKey: string | undefined;
@@ -272,7 +281,7 @@ export class ModeEngine {
     this.stateFile = join(opts.agentDir, "mode.json");
     this.active = activeOf(loadState(this.stateFile));
     this.readProfiles = profilesReader(opts.agentDir);
-    this.specCensus = new CensusHook({ core: () => opts.specCore(), worker: () => this.workerRole, endReview: () => endReviewOn(this.opts.agentDir) });
+    this.specCensus = new CensusHook({ core: () => opts.specCore(), worker: () => this.workerRole, endReview: () => this.endReviewNow() });
 
     port.on(WORKER_ROLE_EVENT, (data) => {
       if ((data as { version?: unknown } | null)?.version === 1) this.workerRole = true;
@@ -291,6 +300,11 @@ export class ModeEngine {
       review: () => (this.reviewFlag ? { reviewer: () => this.reviewerSlot(), startText: reviewStartText } : undefined),
       style: () => this.alignNow().style,
       specOn: () => hasMinor(this.active, "spec"),
+      putCard: (doc, cards, drops) => {
+        let answer: Promise<CardAnswer> | undefined;
+        port.emit(CARD_RECORD_EVENT, { version: 1, doc, cards, drops, reply: (a) => (answer = a) } satisfies CardRecordAsk);
+        return answer ?? Promise.resolve({ unrecorded: "no Sova server hosts this chat" });
+      },
       specProcedure: () => (this.specOn() && this.env.PI_SPEC_CENSUS_HOOK !== "0" ? this.specCensus.takeProcedure() : Promise.resolve(undefined)),
     };
   }
@@ -303,7 +317,8 @@ export class ModeEngine {
     const port = this.port;
     port.on(MODE_WORKER_DISCOVER_EVENT, (data) => {
       const ask = parseModeWorkerDiscoverEvent(data);
-      if (ask) this.publishWorkerModes(ask.named);
+      if (ask?.reply) ask.reply(this.workerModesOnRecord(ask.named));
+      else if (ask) this.publishWorkerModes(ask.named);
     });
     port.on(MODE_DISCOVER_EVENT, () => this.publishActive());
     port.on(REMOTE_SESSION_EVENT, (data) => {
@@ -377,7 +392,27 @@ export class ModeEngine {
     this.syncHostSection();
   }
 
+  /** What workers get from now on, announced. Of a card of differences no answer counts as released here. */
   private publishWorkerModes(named: readonly string[] = []): void {
+    try {
+      this.port.emit(MODE_WORKER_EVENT, this.workerModes(this.alignDocs.map((doc) => withRecord(doc, undefined)), named));
+    } catch {
+      // Best-effort: without it, workers get no mode text.
+    }
+  }
+
+  /** What the worker about to start gets, each card of differences as the record of its work has it now. */
+  private async workerModesOnRecord(named: readonly string[] = []): Promise<ModeWorkerEvent> {
+    const docs = this.alignDocs;
+    const asked = docs.map(async (doc) => {
+      if (!doc.differences || this.workerRole || (doc.phase !== "implementing" && !named.includes(doc.id))) return doc;
+      const answer = doc.questions.some((q) => q.finding) ? await askRecord(this.alignHost.putCard, docs, doc) : undefined;
+      return withRecord(doc, answer && "answers" in answer ? answer : undefined);
+    });
+    return this.workerModes(await Promise.all(asked), named);
+  }
+
+  private workerModes(docs: readonly AlignDocument[], named: readonly string[] = []): ModeWorkerEvent {
     const minors = workerMinorModes(this.active.minorModes);
     // Asked as a worker starts: one started or resumed now gets an extension's mode as it stands now, or nothing of it.
     if (!this.workerRole) this.syncOwned();
@@ -392,10 +427,10 @@ export class ModeEngine {
     // The plan the chat hands its workers (§chat.alignment/worker-handoff; §chat.alignment/coordinator-card):
     // standard, read at every publish, so the next worker a chat starts carries it; plans the chat named by id
     // ride on the discovery question before each start as reference only. A worker hands nothing on.
-    const card = this.workerRole ? undefined : workerCardText(this.alignDocs, named);
-    const coordinatorCard = this.workerRole ? undefined : coordinatorCardText(this.alignDocs, named);
-    const plan = card === undefined && coordinatorCard === undefined ? undefined : workerCardPlan(this.alignDocs, named);
-    const event: ModeWorkerEvent = {
+    const card = this.workerRole ? undefined : workerCardText(docs, named);
+    const coordinatorCard = this.workerRole ? undefined : coordinatorCardText(docs, named);
+    const plan = card === undefined && coordinatorCard === undefined ? undefined : workerCardPlan(docs, named);
+    return {
       version: 1,
       minorModes: minors,
       ...(prompt === undefined ? {} : { prompt }),
@@ -404,11 +439,6 @@ export class ModeEngine {
       ...(coordinatorCard === undefined ? {} : { coordinatorCard }),
       ...(plan === undefined ? {} : { plan }),
     };
-    try {
-      this.port.emit(MODE_WORKER_EVENT, event);
-    } catch {
-      // Best-effort: without it, workers get no mode text.
-    }
   }
 
   private syncHostSection(block: string | undefined = this.modeBlock()): void {
@@ -510,9 +540,14 @@ export class ModeEngine {
       this.alignOptions(this.headStyle ?? now!.style, this.headEagerness ?? now!.eagerness),
       this.copiesOf(this.headProjects()).map((copy) => copy.text),
       this.remoteTarget === undefined,
-      endReviewOn(this.opts.agentDir),
+      this.endReviewNow(),
     );
     return this.port.flag(REPLY_SHAPE_OFF_FLAG) === true ? blocks : withReplyShape(blocks);
+  }
+
+  /** End review in force: a run keeps the value it began with. */
+  private endReviewNow(): boolean {
+    return this.running ? this.runEndReview : endReviewOn(this.opts.agentDir);
   }
 
   private fixHead(): void {
@@ -528,11 +563,14 @@ export class ModeEngine {
       const now = this.alignNow();
       this.headStyle ??= now.style;
       this.headEagerness ??= now.eagerness;
-      if (!this.workerRole && this.head.includes("align") && (this.headStyle !== "default" || this.headEagerness !== "eager")) {
+      const aligned = this.head.includes("align") && (this.headStyle !== "default" || this.headEagerness !== "eager");
+      // No prompt was sent yet: this one tells it. A reopened chat's keeps what its records say it was told.
+      if (this.head.includes("spec")) this.toldEndReview = this.endReviewNow();
+      if (!this.workerRole && (aligned || this.toldEndReview !== undefined)) {
         try {
-          this.port.recordHead({ v: 1, style: this.headStyle, ...(this.headEagerness === "careful" ? { eagerness: this.headEagerness } : {}) });
+          this.port.recordHead({ v: 1, style: this.headStyle, ...(this.headEagerness === "careful" ? { eagerness: this.headEagerness } : {}), ...(this.toldEndReview === undefined ? {} : { endReview: this.toldEndReview }) });
         } catch {
-          // Best-effort: without it, a reopen reads this head as Default, Eager.
+          // Best-effort: without it, a reopen reads this head as Default, Eager, and End review as not told yet.
         }
       }
     }
@@ -544,10 +582,11 @@ export class ModeEngine {
     const head = this.head;
     if (head === undefined) return undefined;
     const { style, eagerness } = this.alignNow();
+    const endReview = this.endReviewNow();
     const worker = this.workerRole;
     const note = worker
       ? buildModeNote(workerMinorModes(this.told), workerMinorModes(this.active.minorModes), { head: workerMinorModes(head), guides: this.guides }, null, true)
-      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness), this.remoteTarget === undefined, endReviewOn(this.opts.agentDir));
+      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness), this.remoteTarget === undefined, endReview);
     const instruction = this.writerInstruction();
     const routeNote =
       !worker && this.active.minorModes.includes("spec") && !head.includes("spec") && !note?.guides.includes("spec") && this.toldWriter !== instruction
@@ -561,7 +600,12 @@ export class ModeEngine {
     const projectNote = worker
       ? undefined
       : buildProjectModeNote(this.toldProjects, this.liveProjects(), { head: this.projectHead ?? [], guides: this.projectGuides }, this.snapshots, (ext) => this.source.ownerTitle?.(ext) ?? ext);
-    if (!note && !routeNote && !styleNote && !eagernessNote && !projectNote) return undefined;
+    // The agreed-list paragraph is in the prompt or in a note of its own; either way a change is said once, in words
+    // that replace what the chat heard before (its paragraph, or the hand-over's line).
+    const saysEndReview = !worker && this.remoteTarget === undefined && this.active.minorModes.includes("spec");
+    const endReviewNote = saysEndReview && !note?.guides.includes("spec") && this.toldEndReview !== endReview ? buildEndReviewNote(endReview) : undefined;
+    if (!note && !routeNote && !styleNote && !eagernessNote && !endReviewNote && !projectNote) return undefined;
+    if (saysEndReview) this.toldEndReview = endReview;
     if (this.active.minorModes.includes("spec")) this.toldWriter = instruction;
     const toldAlignStyle = alignGuide || styleNote !== undefined;
     if (toldAlignStyle) this.toldStyle = style;
@@ -580,7 +624,8 @@ export class ModeEngine {
     };
     if (toldAlignStyle) Object.assign(details, { style, headStyle: this.headStyle ?? style });
     if (toldAlignEagerness) Object.assign(details, { eagerness, headEagerness: this.headEagerness ?? eagerness });
-    const content = [note?.text, projectNote?.text, routeNote, styleNote, eagernessNote].filter(Boolean).join("\n\n");
+    if (saysEndReview) details.endReview = endReview;
+    const content = [note?.text, projectNote?.text, routeNote, endReviewNote, styleNote, eagernessNote].filter(Boolean).join("\n\n");
     return {
       customType: MODE_NOTE_TYPE,
       // A main chat's note names its agent_ops / team_ops, as its mode section does (composePrompt).
@@ -1103,6 +1148,8 @@ export class ModeEngine {
     this.toldStyle = restoredHead.style?.told ?? this.headStyle;
     this.headEagerness = restoredHead.headEagerness;
     this.toldEagerness = restoredHead.eagerness?.told ?? this.headEagerness;
+    // By the newest note, else by the prompt already sent. Neither says: it wasn't told yet.
+    this.toldEndReview = restoredHead.endReview ?? restoredHead.headEndReview;
     if (orchestrates(this.active.mode) && this.active.strict) this.applyStrictTools();
     else this.restoreTools();
     this.syncAlignTool();
@@ -1181,6 +1228,7 @@ export class ModeEngine {
       if (this.probeWanted() && this.routingStale()) void this.refreshRouting(ctx, this.probedKey !== undefined && key !== this.probedKey);
     }
     this.syncOwned();
+    this.prepared = true;
     this.fixHead();
     this.syncVisGuideTool();
     this.syncProjectTools();
@@ -1203,7 +1251,10 @@ export class ModeEngine {
       this.refreshPick(ctx);
       this.recomputeRoutes();
       this.syncOwned();
+      this.runEndReview = endReviewOn(this.opts.agentDir);
       this.running = true;
+      this.woken = !this.prepared;
+      this.prepared = false;
       this.hoistedNotes.clear();
       this.hoistedProcedure.clear();
       if (this.specOn() && !this.censusOff()) await this.specCensus.prime(ctx.cwd());
@@ -1248,6 +1299,11 @@ export class ModeEngine {
     };
   }
 
+  /** A run the queue's wake started is over at its last message: pi never settles it. */
+  agentEnd(): void {
+    if (this.woken) this.running = false;
+  }
+
   agentSettled(): void {
     this.running = false;
     this.runAlignCalls = 0;
@@ -1273,6 +1329,7 @@ export class ModeEngine {
     this.toldStyle = undefined;
     this.headEagerness = undefined;
     this.toldEagerness = undefined;
+    this.toldEndReview = undefined;
     this.specCensus.rearmProcedure();
     if (this.workerRole) this.agreedWatch.rearm();
     this.syncHostSection();
@@ -1335,15 +1392,16 @@ export class ModeEngine {
     writeLanded(this.env[LANDED_FILE_ENV], this.specCensus.snapshot());
     const text = [forbidden, driftNote(event.toolName, event.input, event.content), census, failure].filter(Boolean).join("\n");
     const parent = event.parentToolCallId;
-    // Not on a call inside another: the model never reads that result.
-    const agreed = this.workerRole && typeof parent !== "string" ? this.agreedWatch.note(event.toolName, event.input, ctx.cwd()) : undefined;
     if (typeof parent === "string" && text) this.hoistedNotes.set(parent, [...(this.hoistedNotes.get(parent) ?? []), text]);
     if (typeof parent === "string" && procedure) this.hoistedProcedure.set(parent, procedure);
     const hoisted = this.hoistedNotes.get(event.toolCallId);
     this.hoistedNotes.delete(event.toolCallId);
     const handedOver = this.hoistedProcedure.get(event.toolCallId) ?? procedure;
     this.hoistedProcedure.delete(event.toolCallId);
-    const all = [[...new Set((hoisted ?? []).flatMap((t) => t.split("\n")))].join("\n"), text, handedOver ? `\n${handedOver}` : "", agreed].filter(Boolean).join("\n");
+    const said = [[...new Set((hoisted ?? []).flatMap((t) => t.split("\n")))].join("\n"), text, handedOver ? `\n${handedOver}` : ""].filter(Boolean).join("\n");
+    // Not on a call inside another: the model never reads that result.
+    const agreed = this.workerRole && typeof parent !== "string" ? this.agreedWatch.note(event.toolName, event.input, ctx.cwd(), roomBeside(toolText(event.content), said)) : undefined;
+    const all = [said, agreed].filter(Boolean).join("\n");
     if (!all) return undefined;
     const structured = event.structuredContent;
     return { content: [...event.content, { type: "text" as const, text: all }], ...(structured !== undefined ? { structuredContent: structured } : {}) };

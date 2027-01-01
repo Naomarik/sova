@@ -139,7 +139,7 @@ async function checkoutOf(git: Git, cwd: string, sha: string): Promise<string | 
 }
 
 /** The drafts in a worktree, by name (a folder holding a draft.json). */
-function draftNames(root: string): string[] {
+export function draftNames(root: string): string[] {
 	const dir = join(root, DRAFTS);
 	try {
 		return readdirSync(dir).filter((n) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(n) && existsSync(join(dir, n, "draft.json"))).sort();

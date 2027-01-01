@@ -40,7 +40,7 @@ test("Needs you leads with decisions and open questions, says only where a quest
   assert.deepEqual((await page.locator(".spec-needs li").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()), [
     "A boat shows its deck plan What was built differs from the promise. Show in Chat",
     "A trip can be sailed or motored A question in the chat is waiting for your answer · al_1 · q1 Show in Chat",
-    "Crew are listed by name The promise's words were already out of date. Show in Chat",
+    "Crew are listed by name The promise's words are out of date. Show in Chat",
     // Its worker finished before it filed the review: no place in this chat to go to.
     "Fuel is counted in the price What was built differs from the promise. Reported by Worker 2",
     "A safety talk comes first A question in the chat is waiting for your answer · al_1 · q3 Show in Chat",
@@ -67,18 +67,18 @@ test("a row says its state in words, what needs most stands first, and one sente
   const o = await open("states");
   const { page } = o;
   assert.deepEqual(await rows(page), [
-    ["deck", "decision", "rewritten"], ["sail", "decision", "rewritten"], ["crew", "decision", "rewritten"], ["fuel", "decision", "rewritten"],
-    ["dock", "words", "rewritten"], ["rope", "code", "rewritten"], ["mast", "unreadable", "rewritten"], ["keel", "unknown", "rewritten"],
+    ["deck", "differs", "rewritten"], ["sail", "differs", "rewritten"], ["crew", "differs", "rewritten"], ["fuel", "differs", "rewritten"],
+    ["dock", "words", "rewritten"], ["rope", "code", "rewritten"], ["mast", "code-unreadable", "rewritten"], ["keel", "never", "rewritten"],
     ["helm", "never", "removed"], ["buoy", "never", "added"], ["oars", "never", "rewritten"], ["wake", "never", "details"],
-    ["safe", "checked", "rewritten"], ["hull", "checked", "rewritten"], ["lamp", "checked", "review"],
+    ["safe", "matches", "rewritten"], ["hull", "matches", "rewritten"], ["lamp", "matches", "review"],
   ]);
   for (const [name, state] of Object.entries({
-    deck: "Decision needed", dock: "Words changed since its check", rope: "Code changed since its check", mast: "Couldn't read its code",
+    deck: "Differs Decision needed", dock: "Words changed since its check", rope: "Code changed since its check", mast: "Couldn't read its code",
     // Its list of code files changed, not its words: nothing says the words did.
-    keel: "Needs checking", helm: "Needs checking", safe: "Checked",
+    keel: "Needs checking", helm: "Needs checking", safe: "Matches",
   })) {
-    assert.equal(await seen(row(page, name).locator(".spec-state")), state, name);
-    assert.ok(((await row(page, name).locator(".spec-toggle").getAttribute("aria-label")) ?? "").includes(state), `${name}: its name carries its state`);
+    assert.equal(await seen(row(page, name).locator(".spec-states")), state, name);
+    assert.ok(((await row(page, name).locator(".spec-toggle").getAttribute("aria-label")) ?? "").includes(state.replace(" Decision", ", Decision")), `${name}: its name carries its state`);
   }
   // The three kinds look different from each other.
   const looks = await Promise.all(["buoy", "deck", "helm"].map((n) => row(page, n).locator(".spec-id .chip").evaluate((el) => { const c = getComputedStyle(el); return `${el.textContent}|${c.color}|${c.backgroundColor}`; })));
@@ -116,20 +116,20 @@ test("a decision asked of the official promise is over once a later review in a 
   const { page } = o;
   assert.deepEqual((await page.locator(".spec-needs li").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()), [
     // Its draft was put back as it was: nothing answers the first review any more.
-    "feat/answered The helm is shown in a photo The promise's words were already out of date. Show in Chat",
+    "feat/answered The helm is shown in a photo The promise's words are out of date. Show in Chat",
     // Only the draft's own review asks.
     "feat/answered A trip can be sailed or motored What was built differs from the promise. Show in Chat",
     // Asked again, after the draft's review.
-    "feat/answered A safety talk comes first The promise's words were already out of date. Show in Chat",
+    "feat/answered A safety talk comes first The promise's words are out of date. Show in Chat",
     // The same promise in another worktree, where nobody answered.
-    "feat/beside A boat shows its deck plan The promise's words were already out of date. Show in Chat",
+    "feat/beside A boat shows its deck plan The promise's words are out of date. Show in Chat",
     // The question stands by itself: the review it would have taken over is answered.
     "feat/answered Fuel is counted in the price A question in the chat is waiting for your answer · al_1 · q1 Show in Chat",
   ]);
   const block = (branch: string) => page.locator(`#session-spec .spec-work[data-branch="${branch}"]`);
   const states = async (branch: string) => Object.fromEntries(await block(branch).locator("article[data-promise]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-promise")!.split("/")[1], e.getAttribute("data-state")])));
-  assert.deepEqual(await states("feat/answered"), { helm: "decision", sail: "decision", safe: "decision", mast: "words", rope: "code", deck: "checked", fuel: "checked", port: "checked", crew: "checked" });
-  assert.deepEqual(await states("feat/beside"), { deck: "decision" });
+  assert.deepEqual(await states("feat/answered"), { helm: "differs", sail: "differs", safe: "differs", mast: "words", rope: "code", deck: "matches", fuel: "matches", port: "matches", crew: "matches" });
+  assert.deepEqual(await states("feat/beside"), { deck: "differs" });
   assert.equal(await row(page, "port").locator(".spec-id .chip").textContent(), "Review", "a draft that never touched it wasn't put back");
   // One worker asked, another settled it: the row is the second one's.
   assert.match(await seen(row(page, "crew")), /By Worker 2/);
@@ -138,7 +138,7 @@ test("a decision asked of the official promise is over once a later review in a 
   const opened = row(page, "crew").locator(".spec-detail");
   await opened.locator(".spec-history").waitFor();
   const text = await seen(opened);
-  assert.match(text, /Stale wording, decision needed[\s\S]*Reviewed update/, "both reviews, in order");
+  assert.match(text, /Words out of date[\s\S]*Reviewed update/, "both reviews, in order");
   assert.doesNotMatch(text, /Decision needed/, "and no draft that still asks");
   await close(o);
 });
@@ -159,7 +159,7 @@ test("34 changed promises, by keyboard: filter, show more, and a refresh that mo
   const o = await open("n34");
   const { page } = o;
   const filters = page.getByRole("group", { name: "Filter promises" });
-  assert.deepEqual((await filters.getByRole("button").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), ["All 34", "Decision needed 3", "New 20", "Changed 10", "Removed 4"]);
+  assert.deepEqual((await filters.getByRole("button").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), ["All 34", "Decision needed 3", "Differs 3", "New 20", "Changed 10", "Removed 4"]);
   await filters.getByRole("button", { name: /^Removed/ }).press("Enter");
   assert.deepEqual((await rows(page)).map((r) => r[2]), ["removed", "removed", "removed", "removed"]);
   await h.refresh(o);
@@ -177,7 +177,7 @@ test("34 changed promises, by keyboard: filter, show more, and a refresh that mo
   await w.check34(first);
   await until("the later turn is read", async () => {
     await h.api("/api/health").catch(() => undefined);
-    return (await row(page, first).getAttribute("data-state")) === "checked" || (await page.locator('button[aria-label="Refresh Spec Use"]').evaluate((b) => (b as HTMLButtonElement).click()), false);
+    return (await row(page, first).getAttribute("data-state")) === "matches" || (await page.locator('button[aria-label="Refresh Spec Use"]').evaluate((b) => (b as HTMLButtonElement).click()), false);
   });
   assert.equal(await toggle.getAttribute("aria-expanded"), "true", "still open");
   assert.equal(await focused(toggle), true, "still focused");

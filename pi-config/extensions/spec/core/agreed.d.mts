@@ -21,10 +21,10 @@ export interface AgreedSection {
 }
 /**
  * The list whole, in the file's order: the blocks' `text`, joined, gives back every line of the file that isn't blank.
- * `body` is the text without what a head says for it: "Left to us"/"Needs you", or a header's fixed sentence.
+ * `body` is the text without its head, "Left to us" or "Needs you".
  */
 export type AgreedBlock =
-  | { kind: "chat"; chat: string; text: string; body: string }
+  | { kind: "chat"; chat: string; text: string }
   | { kind: "line"; line: AgreedLine; text: string }
   | { kind: "left" | "needs"; text: string; body: string }
   | { kind: "added" | "text"; text: string };
@@ -33,8 +33,15 @@ export interface ParsedAgreed {
   lines: AgreedLine[];
   sections: AgreedSection[];
   blocks: AgreedBlock[];
+  /** Where a quote mark pairs with none: the number of its line or the head of its part, each once, with its row. */
+  lone: { at: string; text: string }[];
+  /** The numbers of the rows that open like a whole decision inside a quote over several rows: no lines of the list. */
+  taken: string[];
 }
 export declare function parseAgreed(text: string): ParsedAgreed;
+/** Why the list can't be gone through line by line, each a sentence: no numbered line, a number twice, a line in a quote. */
+export declare function listFaults(list: Pick<ParsedAgreed, "lines" | "taken">): string[];
+export declare function takenWords(ids: readonly string[]): string;
 /** The Needs you entries that ask something, as written: one that is empty or only says none is left out. */
 export declare function needsYou(blocks: readonly AgreedBlock[]): string[];
 export type Agreed =
@@ -91,5 +98,6 @@ export interface ListedDraft {
   agreed: Exclude<Agreed, { state: "none" }>;
 }
 export declare function listedDrafts(root: string): ListedDraft[];
-export declare function checkRequiredDrafts(root: string): string[];
+/** Whether a draft's folder isn't official yet; one that changes nothing and never landed isn't. */
+export declare function isOpenDraft(root: string, name: string): boolean;
 export declare function agreedStamp(root: string): string;

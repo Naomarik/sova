@@ -6,7 +6,7 @@ import { existsSync, readFileSync, realpathSync, rmSync, symlinkSync } from "nod
 import { join } from "node:path";
 import { projectKey } from "./merge-queue/store";
 import { comparePromise } from "./spec-comparison";
-import { implementationDigest } from "./spec-review";
+import { ReviewedCode } from "./session-spec-code";
 import {
   assistant, call, complete, git, isoAgo, MANIFEST, NOW, repo, result, sessionText, SPEC_HISTORY, stateEntry, user, wholeAnswer, WORKER_MARK, write, type Entry,
 } from "./session-spec-tab-browser.test.helper";
@@ -120,7 +120,7 @@ export class Chat {
   }
   /** A finished review at today's words and code. Answers the row its call draws. */
   async review(d: Draft | { root: string }, name: string, outcome: "unchanged" | "updated" | "stale" | "disagreement", reason: string, code = [`src/${name}.ts`]): Promise<string> {
-    const digest = await implementationDigest(d.root, code);
+    const digest = await new ReviewedCode().digest(d.root, code);
     return this.record(d.root, d instanceof Draft ? d.name : undefined, name, "spec_review", () => ({ kind: "review", outcome, reason, files: code, digest }));
   }
   /** One revision of an alignment card. Answers the call's row. */

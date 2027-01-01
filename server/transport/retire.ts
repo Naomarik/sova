@@ -8,6 +8,7 @@ import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createZstdDecompress } from "node:zlib";
+import { saveDrafts } from "../worktree-remove";
 import { git, gitlinksOf } from "./git-snapshot";
 import { compressFolder } from "./package";
 import { checkMembers, listTar, listTarStream, type TarMemberHead } from "./tar";
@@ -53,6 +54,7 @@ export async function keepAndRemoveTree(p: string, keep: string, tid: string, na
     await rename(modules, aside);
     for (const l of links) await rm(l.file, { force: true });
   }
+  await saveDrafts(p);
   const r = await git(dirname(common), ["--git-dir", common, "worktree", "remove", "--force", p]);
   if (r.code !== 0) {
     if (hasModules) {

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,6 +67,22 @@ function addRecord(root, name, layout, id, rec, prose) {
   } else put(spec, `claims/${areaPathOf(id)}.json`, JSON.stringify({ [id]: rec }, null, 2) + "\n");
   put(spec, `claims/${areaPathOf(id)}.md`, prose);
 }
+/** The current spec without the checks a landing keeps beside it, which no draft has. */
+const claimsOf = (root) => files(join(root, ".sova/spec"), ["drafts", ".gitignore", "checks"]);
+/** One more promise in the current spec, and one a draft takes out. */
+const OLD = { kind: "behavior", authority: "accepted", requires: [], code: ["lib/top.txt"] };
+function addOfficial(root, layout, id, prose) {
+  const at = join(root, ".sova/spec");
+  if (layout === 1) { const m = JSON.parse(readFileSync(join(at, "manifest.json"), "utf8")); m.claims[id] = OLD; writeFileSync(join(at, "manifest.json"), JSON.stringify(m, null, 2) + "\n"); }
+  else put(at, `claims/${areaPathOf(id)}.json`, JSON.stringify({ [id]: OLD }, null, 2) + "\n");
+  put(at, `claims/${areaPathOf(id)}.md`, prose);
+}
+function drop(root, name, layout, id) {
+  const at = join(root, D(name));
+  if (layout === 1) { const m = JSON.parse(readFileSync(join(at, "manifest.json"), "utf8")); delete m.claims[id]; writeFileSync(join(at, "manifest.json"), JSON.stringify(m, null, 2) + "\n"); }
+  else rmSync(join(at, `claims/${areaPathOf(id)}.json`));
+  rmSync(join(at, `claims/${areaPathOf(id)}.md`));
+}
 const note = (root, name, id) => assert.equal(run(root, "evidence", name, "--id", id, "--by", "chat", "--verification", "checked", "--note", "--write").exit, 0);
 const land = (root, ...more) => run(root, "land", "--commit", "HEAD", "--by", "land-it", "--verification", "refresh test", ...more);
 const changedIds = (root, name) => run(root, "status", name).ids.map((i) => i.id).sort();
@@ -105,6 +121,124 @@ for (const layout of [1, 2]) {
     assert.equal(l.exit, 0, `the note recorded before the refresh still covers §b/new: ${JSON.stringify(l.findings)}`);
     assert.notDeepEqual(official(root), before);
     assert.match(read(root, ".sova/spec/claims/a/top.md"), /Z since another landing/, "master's text survives the landing");
+  });
+
+  test(`${L} what only this folder has official, by the draft's own landing, stays its own change: added, reworded and removed; it lands on the default branch and is forgotten then`, () => {
+    const root = project(layout);
+    addOfficial(root, layout, "§c/old", "# §c/old\n\nOld goes.\n");
+    addOfficial(root, layout, "§d/two", "# §d/two\n\nTwo is here.\n");
+    git(root, "add", "-A"); git(root, "commit", "-qm", "more"); git(root, "checkout", "-q", "-b", "feat");
+    assert.equal(run(root, "new", "feat", "--write").exit, 0);
+    const draft = ".sova/spec/drafts/feat", spec = join(root, D("feat"));
+    addRecord(root, "feat", layout, "§b/new", { kind: "behavior", authority: "accepted", requires: [], code: ["lib/new.txt"] }, "# §b/new\n\nNew does one thing.\n");
+    put(spec, "claims/a/top.md", "# §a/top\n\nThe top does X and Y.\n");
+    drop(root, "feat", layout, "§c/old");
+    const mine = ["§a/top", "§b/new", "§c/old"];
+    for (const id of mine) note(root, "feat", id);
+    const was = files(join(root, draft), ["draft.json"]), before = JSON.parse(read(root, `${B("feat")}/manifest.json`));
+    assert.equal(land(root, "--write").exit, 0);
+    git(root, "add", "-A"); git(root, "commit", "-qm", "official here");
+    // Other work of this branch, which this draft had no part in.
+    put(root, ".sova/spec/claims/d/two.md", "# §d/two\n\nTwo is here, as others say.\n");
+    git(root, "commit", "-qam", "other");
+    const w = run(root, "refresh", "feat", "--write");
+    assert.deepEqual([w.exit, w.kept, w.merged], [0, mine, ["§d/two"]]);
+    assert.match(w.keptWhy, /default branch's spec doesn't have it yet/);
+    assert.deepEqual(changedIds(root, "feat"), mine);
+    for (const f of Object.keys(was).filter((f) => !/d\/two|manifest/.test(f))) assert.equal(files(join(root, draft))[f], was[f], `${f} as it was`);
+    assert.deepEqual(Object.entries(JSON.parse(read(root, `${B("feat")}/manifest.json`)).claims).sort(), Object.entries(before.claims).sort(), "its records too");
+    assert.match(read(root, `${B("feat")}/claims/d/two.md`), /as others say/, "the rest of the base is current");
+    const again = run(root, "refresh", "feat", "--write");
+    assert.deepEqual([again.kept, again.rebased], [mine, false], "a second one moves nothing");
+    assert.equal(run(root, "check", "feat").exit, 0);
+    // The default branch gets it from this very draft, as a landing there does.
+    const kept = files(join(root, draft)), copy = mkdtempSync(join(tmpdir(), "sova-refresh-copy-"));
+    roots.push(copy);
+    cpSync(join(root, draft), join(copy, "feat"), { recursive: true });
+    git(root, "checkout", "-q", "main");
+    cpSync(join(copy, "feat"), join(root, draft), { recursive: true });
+    assert.deepEqual(files(join(root, draft)), kept);
+    const l = land(root, "--write");
+    assert.equal(l.exit, 0, JSON.stringify(l.findings));
+    assert.match(read(root, ".sova/spec/claims/a/top.md"), /X and Y/);
+    assert.equal(existsSync(join(root, ".sova/spec/claims/c/old.md")), false);
+    git(root, "add", "-A"); git(root, "commit", "-qm", "landed");
+    const last = run(root, "refresh", "feat", "--write");
+    assert.deepEqual([last.exit, last.kept], [0, undefined]);
+    assert.deepEqual(files(join(root, B("feat"))), claimsOf(root));
+    assert.deepEqual(changedIds(root, "feat"), []);
+  });
+
+  test(`${L} where no default branch can be told its base is current as before; reworded since its own landing, a draft's base is the default branch's text`, () => {
+    for (const how of ["no default branch", "reworded since"]) {
+      const root = project(layout);
+      git(root, "checkout", "-q", "-b", "feat");
+      assert.equal(run(root, "new", "feat", "--write").exit, 0);
+      put(join(root, D("feat")), "claims/a/top.md", "# §a/top\n\nThe top does X and Y.\n");
+      note(root, "feat", "§a/top");
+      assert.equal(land(root, "--write").exit, 0);
+      git(root, "add", "-A"); git(root, "commit", "-qm", "official here");
+      if (how === "no default branch") git(root, "branch", "-q", "-D", "main");
+      else put(join(root, D("feat")), "claims/a/top.md", "# §a/top\n\nThe top does Z.\n");
+      const w = run(root, "refresh", "feat", "--write");
+      assert.deepEqual([w.exit, w.kept], [0, how === "reworded since" ? ["§a/top"] : undefined], how);
+      if (how === "reworded since") assert.equal(read(root, `${B("feat")}/claims/a/top.md`), TOP);
+      else assert.deepEqual(files(join(root, B("feat"))), claimsOf(root), how);
+      assert.deepEqual(changedIds(root, "feat"), how === "reworded since" ? ["§a/top"] : []);
+    }
+  });
+
+  const SAYS = (...ps) => `# §a/top\n\n${ps.join("\n\n")}\n`, OFFICIAL = ".sova/spec/claims/a/top.md", MINE = "The top does X and Y.", OTHERS = "Other work says Z.";
+  /** Made official in its own branch, and the default branch says `words` of the same promise. */
+  const ownAndOthers = (words) => {
+    const root = project(layout);
+    git(root, "checkout", "-q", "-b", "feat");
+    assert.equal(run(root, "new", "feat", "--write").exit, 0);
+    put(join(root, D("feat")), "claims/a/top.md", SAYS(MINE));
+    note(root, "feat", "§a/top");
+    assert.equal(land(root, "--write").exit, 0);
+    git(root, "commit", "-qam", "official here");
+    if (words) { git(root, "checkout", "-q", "main"); put(root, OFFICIAL, words); git(root, "commit", "-qam", "other work"); git(root, "checkout", "-q", "feat"); }
+    return root;
+  };
+  const catchUp = (root, words) => { spawnSync("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-commit", "main"]); put(root, OFFICIAL, words); git(root, "add", OFFICIAL); git(root, "commit", "-qm", "catch up"); };
+
+  test(`${L} official in this folder only, and other work on the same promise is merged in: what this branch adds to it stays the draft's own change, whoever wrote the two together`, () => {
+    for (const first of [false, true]) {
+      const root = ownAndOthers(SAYS("The top does X.", OTHERS)), both = SAYS(MINE, OTHERS);
+      catchUp(root, both);
+      if (first) put(join(root, D("feat")), "claims/a/top.md", both);
+      const w = run(root, "refresh", "feat", "--write");
+      assert.deepEqual([w.exit, w.kept, w.conflicts.map((c) => c.id)], first ? [0, ["§a/top"], []] : [1, ["§a/top"], ["§a/top"]]);
+      put(join(root, D("feat")), "claims/a/top.md", both);
+      assert.equal(read(root, `${B("feat")}/claims/a/top.md`), SAYS("The top does X.", OTHERS), "its base is what the default branch says");
+      assert.deepEqual(changedIds(root, "feat"), ["§a/top"]);
+      const again = run(root, "refresh", "feat", "--write");
+      assert.deepEqual([again.exit, again.rebased, changedIds(root, "feat")], [0, false, ["§a/top"]]);
+      // On the default branch it is forgotten.
+      git(root, "checkout", "-q", "main"); git(root, "merge", "-q", "feat"); git(root, "checkout", "-q", "feat");
+      assert.deepEqual([run(root, "refresh", "feat", "--write").kept, changedIds(root, "feat")], [undefined, []]);
+    }
+  });
+
+  test(`${L} landed on the default branch and changed there since, by other work or put back on purpose: a folder that hasn't that yet proposes nothing against it, and takes it once it is merged in`, () => {
+    for (const since of [SAYS("The top does Z."), TOP]) {
+      const root = ownAndOthers();
+      git(root, "checkout", "-q", "main"); git(root, "merge", "-q", "--no-ff", "feat", "-m", "landed");
+      put(root, OFFICIAL, since); git(root, "commit", "-qam", "since"); git(root, "checkout", "-q", "feat");
+      const w = run(root, "refresh", "feat", "--write");
+      assert.deepEqual([w.exit, w.kept, changedIds(root, "feat")], [0, undefined, []]);
+      git(root, "merge", "-q", "main");
+      const then = run(root, "refresh", "feat", "--write");
+      assert.deepEqual([then.exit, then.kept, changedIds(root, "feat"), read(root, `${D("feat")}/claims/a/top.md`)], [0, undefined, [], since]);
+    }
+  });
+
+  test(`${L} put back in this folder on purpose before it landed: it stays put back, and is no change`, () => {
+    const root = ownAndOthers();
+    put(root, OFFICIAL, TOP); git(root, "commit", "-qam", "put back"); put(join(root, D("feat")), "claims/a/top.md", TOP);
+    const w = run(root, "refresh", "feat", "--write");
+    assert.deepEqual([w.exit, w.kept, changedIds(root, "feat"), read(root, `${D("feat")}/claims/a/top.md`), read(root, OFFICIAL)], [0, undefined, [], TOP, TOP]);
   });
 
   test(`${L} refresh where master changed the same declaration: both texts in one marked block in spec/, base/ current; land refuses until the chat rewrites it`, () => {

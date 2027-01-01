@@ -363,16 +363,6 @@ test("agreed records show who agreed and when, and whether built, in toc and rea
   assert.deepEqual(toc(root, "§a.top/hint", "up").seed.agreed, { by: "operator", at: "2026-10-05", built: false });
   assert.deepEqual(read(root, ["§a.top/hint"]).items[0].agreed, { by: "operator", at: "2026-10-05", built: false });
   assert.match(cli(root, ["read", "§a.top/hint"], { json: false }).r.stdout, /^── §a\.top\/hint — Hint .* · agreed \(decision\) 2026-10-05 by operator, not built$/m);
-  // A promise whose text carries an unanswered difference: the stamp is shown as older than the text, never simply agreeing.
-  const hintFile = join(root, ".sova/spec/claims/a/top.md"), hintText = readFileSync(hintFile, "utf8");
-  writeFileSync(hintFile, hintText.replace("A hint that only a comment points at, for tests.", "A hint that was built one way. It was agreed that another way was promised; this is not settled yet."));
-  const o = byId(toc(root, "§a.top/seed", "out"));
-  assert.deepEqual(o["§a.top/hint"].agreed, { by: "operator", at: "2026-10-05", built: false, older: true });
-  assert.match(cli(root, ["toc", "§a.top/seed", "--dir", "out"], { json: false }).r.stdout, /§a\.top\/hint — Hint .* · agreed \(decision\) 2026-10-05 by operator, not built · older than the text$/m);
-  assert.deepEqual(read(root, ["§a.top/hint"]).items[0].agreed, { by: "operator", at: "2026-10-05", built: false, older: true });
-  assert.match(cli(root, ["read", "§a.top/hint"], { json: false }).r.stdout, /^── §a\.top\/hint — Hint .* · agreed \(decision\) 2026-10-05 by operator, not built · older than the text$/m);
-  writeFileSync(hintFile, hintText.replace("A hint that only a comment points at, for tests.", "A hint that is unanswered, not the fixed sentence."));
-  assert.deepEqual(byId(toc(root, "§a.top/seed", "out"))["§a.top/hint"].agreed, { by: "operator", at: "2026-10-05", built: false }, "ordinary wording never adds older");
 });
 
 test("read names the claim's own code files (12, then a count, missing marked); toc's seed counts them", () => {

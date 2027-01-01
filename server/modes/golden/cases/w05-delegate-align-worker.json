@@ -58,8 +58,7 @@
     "spec",
     "agent_ops",
     "team_ops",
-    "align",
-    "spec_review"
+    "align"
    ],
    "entries": [
     {
@@ -128,9 +127,9 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-        "mode": "@f02ae6ba6551136f"
+        "mode": "@f07d5e40b8bebead"
        },
-       "toolsAdded": "@272d1d3f095151f2"
+       "toolsAdded": "@4540003de3295e3b"
       },
       {
        "role": "user",
@@ -226,8 +225,7 @@
     "spec",
     "agent_ops",
     "team_ops",
-    "align",
-    "spec_review"
+    "align"
    ],
    "entries": [
     {
@@ -235,7 +233,8 @@
      "customType": "mode-head",
      "data": {
       "v": 1,
-      "style": "pm"
+      "style": "pm",
+      "endReview": true
      }
     },
     {
@@ -249,9 +248,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@f02ae6ba6551136f"
+       "mode": "@f07d5e40b8bebead"
       },
-      "toolsAdded": "@0287272aece9b0cd"
+      "toolsAdded": "@0a3c74ee0c335f1a"
      }
     }
    ],
@@ -295,6 +294,7 @@
     "PI_SUBAGENT_BUILTIN_TOOLS": "read,bash,edit,write"
    },
    "agentDir": null,
+   "name": "w",
    "lowered": true
   },
   "session": {
@@ -322,7 +322,7 @@
         "addendum": "@993be60b4d56f2d2",
         "cwd": "<cwd>\n<ws:plain>\n</cwd>"
        },
-       "toolsAdded": "@1b642c7a7eba7b74"
+       "toolsAdded": "@c62286a250d41abd"
       },
       {
        "role": "user",
@@ -342,8 +342,7 @@
     "edit",
     "write",
     "project_verbs",
-    "spec",
-    "spec_review"
+    "spec"
    ],
    "entries": [
     {
@@ -359,7 +358,7 @@
        "addendum": "@993be60b4d56f2d2",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>"
       },
-      "toolsAdded": "@7688600f6e490c90"
+      "toolsAdded": "@e96b02c3c5894723"
      }
     }
    ],

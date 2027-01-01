@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
-import { AGREED_STATE_ENV, AgreedWatch, readAgreedState, writeAgreedState } from "../mode/agreed-watch.ts";
+import { AGREED_STATE_ENV, AgreedWatch, readAgreedState, TOOL_RESULT_CHARS, writeAgreedState } from "../mode/agreed-watch.ts";
 import { handedLine, namedIds, namesDraft, specRootOf, startHandout, steerHandout, takeReport, type HandoutWorker } from "./agreed-handout.ts";
 import { C, CD, LIST, put, scratch, tree } from "./tests/agreed-tree.ts";
 
@@ -105,7 +105,7 @@ test("agreed hand-out: a list written after the start brings the rules and a rep
 	put(path.join(t.dirOf("feature-x"), "agreed.md"), LIST);
 	const first = steerHandout(began, "Build §a.b/c");
 	assert.equal(first.state.drafts["feature-x"]!.report, path.join(t.reportsOf("feature-x"), "builder.md"), "each report is beside its own draft");
-	for (const rule of [/An agreed line outranks your brief/, /Stop that part and ask/, /`Stopped: A<n>`/, /feature-x\/reports\/builder\.md/]) assert.match(first.text!, rule);
+	for (const rule of [/An agreed line outranks your brief/, /Stop that part and ask/, /a result `stopped` with your `question`/, /feature-x\/reports\/builder\.md/]) assert.match(first.text!, rule);
 	const more = steerHandout(first.state, "And §a.b/cd");
 	assert.ok(more.text!.includes(CD) && !/Working to it|builder/.test(more.text!), "said once");
 	put(path.join(t.dirOf("feature-y"), "agreed.md"), LIST);
@@ -142,7 +142,7 @@ test("agreed hand-out: one draft name in two work trees of a team: the coordinat
 	assert.match(handedLine("ag_01", alike.handed)!, /promises \([^)]*\)\.$/, "nor is the chat told of a problem there isn't");
 });
 
-test("agreed hand-out: each worker its own report file beside the draft; the coordinator's division keeps its name; a read-only worker gets none", () => {
+test("agreed hand-out: each worker its own report file beside the draft; the division and the reviewers' summary keep their names; a read-only worker gets none", () => {
 	const t = one();
 	const reports = t.reportsOf("feature-x");
 	const report = (h: ReturnType<typeof start>) => h.state.drafts["feature-x"]!.report ?? "";
@@ -150,7 +150,8 @@ test("agreed hand-out: each worker its own report file beside the draft; the coo
 	assert.equal(path.dirname(report(start(t, "x"))), reports, "inside the draft's own reports/ directory");
 	assert.equal(path.basename(takeReport(reports, "division")), "division-2.md");
 	const check = takeReport(reports, "check");
-	assert.equal(check, path.join(reports, "check.md"), "the check's report is beside the draft too");
+	assert.equal(check, path.join(reports, "check-2.md"), "check.md is the reviewers' summary");
+	assert.match(path.basename(takeReport(reports, "Check")), /^Check-\d\.md$/, "on a disk that doesn't tell them apart too");
 	assert.match(fs.readFileSync(check, "utf8"), /^# Report: check\n$/);
 	assert.equal(path.basename(takeReport(reports, "../Äuth / UI")), path.basename(takeReport(reports, "../Äuth / UI")).replace("-2.md", ".md"), "a role is one safe file name");
 	const reader = start(t, "x", { writes: false });
@@ -165,13 +166,20 @@ test("agreed hand-out: each worker its own report file beside the draft; the coo
 		assert.match(text, /Whatever your brief asks for in it, the report keeps one heading per promise you worked on, `## §id`, and has what the brief asks for as well/, who);
 		assert.match(text, /If your brief names another file for your report, use that file\./, `${who}: the file is still the brief's`);
 		assert.doesNotMatch(text, /instead/, `${who}: nothing takes the headings' place`);
-		assert.match(text, /only the end check's `check\.md` takes the form its brief gives/, `${who}: the final check has its own file and form`);
+		assert.doesNotMatch(text, /\*\*Met\*\*|\*\*Part\*\*|Stopped:/, `${who}: no status is written for Sova to read`);
 	}
 	assert.match(divided.standing, /\*\*Never ask for a report in another form\.\*\*.*every report keeps one `## §id` heading per promise/, "nor does a coordinator's brief ask for another");
-	assert.match(start(t, "x", { teamAsk: true }).standing, /Ask with `team_ask`, in a question that opens `Stopped: A<n>` or `Stopped: §id`\./);
-	assert.match(divided.standing, /Ask the chat with `team_ask`, in a question that opens `Stopped: A<n>` or `Stopped: §id`\./, "the coordinator's own question opens the same way");
-	assert.match(divided.standing, /pass it to the chat with `team_ask` as the member put it, keeping that opening/, "and a member's keeps its opening on the way");
-	assert.match(reader.standing, /`Stopped: A<n>` or `Stopped: §id`/, "with no such tool it ends its turn");
+	const asks = /Record it first: a result `stopped` with your `question`.*\(`"id": "A3"`\) when no promise covers it/;
+	assert.match(start(t, "x", { teamAsk: true }).standing, asks);
+	assert.match(start(t, "x", { teamAsk: true }).standing, /Then ask the same with `team_ask`\./);
+	assert.match(reader.standing, asks);
+	assert.match(reader.standing, /Then ask the same by ending your turn with an answer\./, "with no such tool it ends its turn");
+	assert.match(divided.standing, /Ask the chat with `team_ask`\./);
+	assert.match(divided.standing, /pass it to the chat with `team_ask` as the member put it/);
+	// What it finished is a recorded fact; the coordinator builds nothing, so it has none, and records what nobody can take.
+	for (const h of [start(t, "x"), reader]) assert.match(h.standing, /\*\*Record what you finished\*\*.*`met`, `partly`, `not-met` or `stopped`.*say which in `part`/);
+	assert.doesNotMatch(divided.standing, /Record what you finished/);
+	assert.match(divided.standing, /`spec_review \{"op": "nobody", "id": "§a\.b\/c", "why": "…"\}`/);
 });
 
 test("agreed hand-out: an old worker state with one shared reportsDir is still read safely; new reports still go beside the draft", () => {
@@ -217,6 +225,48 @@ test("agreed hand-out: a resumed worker and a successor start with what it was g
 	const successor = start(t, "Continue the work.", { name: "builder-2" }, { prior: first.state });
 	assert.ok(successor.brief!.includes(now) && !successor.brief!.includes(CD));
 	assert.equal(successor.state.drafts["feature-x"]!.report, path.join(t.reportsOf("feature-x"), "builder-2.md"), "a successor starts its own beside the draft");
+});
+
+/** Every spec_review call a text spells, as JSON. */
+const calls = (text: string) => [...text.matchAll(/`spec_review (\{.*?\})`/g)].map((m) => JSON.parse(m[1]!) as Record<string, unknown>);
+
+test("agreed hand-out: a reviewer has the list and the titles, its own rules in place of a builder's, no report file, and no promise from any message", () => {
+	const t = tree({ "feature-x": { list: LIST, claims: { "a/b.md": `${C}\n${CD}` } }, "feature-y": { list: LIST, claims: { "a/z.md": "## §a.z/q — Q\n\nWords of q.\n" } } });
+	for (const duty of ["alone", "reviewer", "last"] as const) {
+		const h = start(t, "Review §a.b/c.", { review: { duty, draft: "feature-x" } });
+		assert.ok(h.standing.includes(LIST) && h.standing.includes("§a.b/cd — The longer one") && !h.standing.includes("feature-y"), `${duty}: the draft it reviews, and no other`);
+		assert.equal(h.brief, undefined, `${duty}: its promises come with the work it takes`);
+		assert.equal(h.state.drafts["feature-x"]!.report, undefined);
+		assert.equal(fs.existsSync(t.reportsOf("feature-x")), false, "and no file is made");
+		for (const rule of [/## Reviewing it/, /\*\*You change nothing\*\*/, /`matches`:/, /`differs`:/, /`unchecked`:/, /An agreed line\*\* is judged by the user's own words\..*`matches` only if that reading was shown to the user and they then answered it\. Only their own reply is an answer, also one that a decision cites; a promise, a plan or a decision that merely reads it so is none\. Without one it `differs`/, /Rewording settles no difference from an agreed line; the line's own review says `differs`/, /found by mistake\*{0,2}.*`"mistaken"/, /make the same call again/]) assert.match(h.standing, rule, duty);
+		assert.doesNotMatch(h.standing, /Record what you finished|Keep your own report|Stop that part and ask|Working to it/, `${duty}: none of a builder's`);
+		assert.deepEqual(calls(h.standing).map((c) => c.op), ["take", "begin", "report"], `${duty}: only a reviewer's ops`);
+		assert.equal(/\*\*The last part\*\*/.test(h.standing), duty !== "reviewer");
+		const steered = steerHandout({ ...h.state, unbriefed: true }, "Your brief: §a.b/c, and it runs on port 1.");
+		assert.equal(steered.text, undefined, "nor with a brief that names one");
+		assert.equal(steered.state.unbriefed, undefined);
+	}
+	const lead = start(t, "Run it.", { coordinator: true, review: { duty: "coordinator", draft: "feature-x" } });
+	assert.ok(lead.brief!.includes(C) && lead.brief!.includes(CD) && !lead.brief!.includes("Words of q."), "its coordinator has all of the draft's promises, to place the lines");
+	assert.match(lead.standing, /## Running this review/);
+	assert.deepEqual(calls(lead.standing).map((c) => c.op), ["status", "settle", "release"]);
+	assert.doesNotMatch(lead.standing, /Dividing the promises|Record what you finished/);
+});
+
+test("agreed watch: a reviewer is told of a changed list, never of a promise, and after a compaction where its work is", () => {
+	const t = one();
+	const file = path.join(t.root, "state/r.json");
+	let clock = 1_000;
+	writeAgreedState(file, start(t, "x", { review: { duty: "reviewer", draft: "feature-x" } }, { now: clock }).state, true);
+	const watch = new AgreedWatch(() => file, () => ++clock);
+	put(t.claims("feature-x", "a/b.md"), C.replace("Words", "New words"));
+	assert.equal(watch.note(), undefined);
+	put(path.join(t.dirOf("feature-x"), "agreed.md"), `${LIST}- A3. You said (ab0114b6): "round"\n`);
+	assert.match(watch.note()!, /What the work is reviewed against changed.*A3\./s);
+	watch.rearm();
+	const again = watch.note()!;
+	assert.match(again, /call spec_review \{"op": "take"\} again/);
+	assert.ok(!again.includes("New words"));
 });
 
 test("agreed watch: each change once with the new words whole, a change back too, never the worker's own edit; all again after a compaction", () => {
@@ -266,6 +316,54 @@ test("agreed watch: each change once with the new words whole, a change back too
 	assert.equal(watch.note(), undefined, "a draft that is gone says nothing");
 });
 
+/** A draft of `k` promises of some `size` characters, its worker given them all, and every one reworded since. */
+function many(k: number, size: number, listSize = 0) {
+	const id = (i: number) => `§m.x/p-${String.fromCharCode(97 + i)}`, words = (i: number, v: string) => `## ${id(i)} — Number ${i}\n\n${v} ${i}. ${`"Quoted" words.\n`.repeat(size / 16)}End of ${i}.\n`;
+	const all = (v: string) => Array.from({ length: k }, (_, i) => words(i, v)).join("\n");
+	const t = tree({ "feature-x": { list: LIST, claims: { "m/x.md": all("Old") } } });
+	const file = path.join(t.root, "state/w.json");
+	let clock = 1_000;
+	writeAgreedState(file, start(t, "Build it.", {}, { now: clock }).state, true);
+	put(t.claims("feature-x", "m/x.md"), all("New"));
+	const list = `${LIST}- A3. You said (ab0114b6): "round${"!".repeat(listSize)}"\n`;
+	put(path.join(t.dirOf("feature-x"), "agreed.md"), list);
+	return { t, file, list, id, words, watch: () => new AgreedWatch(() => file, () => ++clock) };
+}
+/** As a result counts what it carries. */
+const carried = (...texts: string[]) => texts.reduce((n, s) => n + JSON.stringify(s).length, 0);
+
+test("agreed watch: many changes at once stay within what a tool result carries: the list first, each promise whole or named with its file, never cut, and told once", () => {
+	const m = many(22, 4_000), watch = m.watch(), note = watch.note()!;
+	assert.ok(carried(note) <= TOOL_RESULT_CHARS, `${carried(note)}`);
+	const whole = Array.from({ length: 22 }, (_, i) => i).filter((i) => note.includes(m.words(i, "New")));
+	assert.ok(whole.length > 3 && whole.length < 22, `${whole.length} whole`);
+	assert.ok(note.indexOf(m.list) > 0 && note.indexOf(m.list) < note.indexOf("<promise "), "the list, whole and first");
+	assert.equal(note.match(/<promise /g)!.length, whole.length, "none is cut");
+	const named = note.slice(note.lastIndexOf("</promise>"));
+	for (let i = 0; i < 22; i++) assert.equal(named.includes(m.id(i)), !whole.includes(i), m.id(i));
+	assert.ok(named.includes(m.t.claims("feature-x", "m/x.md")), "and where to read them");
+	assert.match(named, /changed too.*read each/is);
+	assert.equal(watch.note(), undefined, "told once, the named ones too");
+	watch.rearm();
+	const again = watch.note()!;
+	assert.ok(carried(again) <= TOOL_RESULT_CHARS && again.includes(m.list) && /Your history was compacted/.test(again) && again.includes(m.id(21)));
+});
+
+test("agreed watch: the tool's own output has its room; where not even the names fit beside it, the next call tells it", () => {
+	const m = many(22, 4_000), watch = m.watch();
+	assert.equal(watch.note(undefined, undefined, undefined, 500), undefined);
+	assert.equal(m.watch().note(undefined, undefined, undefined, 500), undefined, "nor is it taken as told");
+	const room = 3_000, note = watch.note(undefined, undefined, undefined, room)!;
+	assert.ok(carried(note) <= room && note.includes(m.list) && note.includes(m.id(21)) && !note.includes("<promise "));
+	assert.equal(watch.note(), undefined);
+});
+
+test("agreed watch: a list too long for it is named with its file, and the promises still come", () => {
+	const m = many(1, 1_000, TOOL_RESULT_CHARS), note = m.watch().note()!;
+	assert.ok(carried(note) <= TOOL_RESULT_CHARS && !note.includes("<agreed-list") && note.includes(m.words(0, "New")));
+	assert.ok(note.includes(path.join(m.t.dirOf("feature-x"), "agreed.md")));
+});
+
 test("agreed watch in a pi worker (spec-worker.ts): a tool result carries the change once, and everything after a compaction; without a list it is untouched", async () => {
 	const { default: specWorker } = await import("../mode/spec-worker.ts");
 	const handlers = new Map<string, any>();
@@ -289,6 +387,11 @@ test("agreed watch in a pi worker (spec-worker.ts): a tool result carries the ch
 		assert.equal(await result(), undefined, "once");
 		await handlers.get("session_compact")({}, ctx);
 		assert.ok((await result()).content[1].text.includes(C));
+		const m = many(22, 4_000);
+		process.env[AGREED_STATE_ENV] = m.file;
+		await handlers.get("session_start")({}, ctx);
+		const long = await handlers.get("tool_result")({ toolCallId: "2", toolName: "read", input: { path: "x" }, content: [{ type: "text", text: "own\n".repeat(6_000) }] }, ctx);
+		assert.ok(carried(...long.content.map((c: { text: string }) => c.text)) <= TOOL_RESULT_CHARS && long.content[1].text.includes(m.id(21)), "the whole result, its own output with it");
 	} finally {
 		if (before === undefined) delete process.env[AGREED_STATE_ENV]; else process.env[AGREED_STATE_ENV] = before;
 	}

@@ -63,6 +63,8 @@ export interface QueueReading {
   target?(): string | null;
   /** The branch's entry that is still under way: in line, checking, waiting on the user or with its chat. */
   open?(branch: string): { id: string; state: string } | null;
+  /** The user's approval of the branch stands, at whatever commit: in line, checking, waiting, with its chat, or open on the host. */
+  stands?(branch: string): boolean;
   /** The user approved exactly this commit, and that approval is in line, checking, waiting or landed (not with its chat). */
   approvedAt(branch: string, head: string): boolean;
 }
@@ -99,6 +101,9 @@ export function queueTargetAt(rootOrCommonDir: string): string | null {
 export function landingRecordsAt(rootOrCommonDir: string, branch: string | undefined): LandingRecords {
   return branch ? (queueReadingAt(rootOrCommonDir)?.landings(branch) ?? NO_LANDINGS) : NO_LANDINGS;
 }
+
+/** Whether an approval of the branch stands at `root`, so that what it pinned stays as it is. */
+export const approvalStands = (root: string, branch: string): boolean => !!queueReadingAt(root)?.stands?.(branch);
 
 /** The branch's open entry at `root`, from the loaded queue's every entry; null: none, or no queue. */
 export function openQueueEntry(root: string, branch: string): { id: string; state: string } | null {

@@ -57,7 +57,7 @@ callerKeys.setLiveness(() => true);
 const ownKey = callerKeys.issue(SID, "unit-mark-own");
 const otherKey = callerKeys.issue("01a0eeee-e385-72b1-a202-0000000000bb", "unit-mark-other");
 
-const mark = async (key: string, action: "done" | "undone", unchecked?: string) => {
+const mark = async (key: string, action: "done" | "undone" | "official", unchecked?: string) => {
   const res = await app.request("/api/worktrees/mark", { method: "POST", headers: { "content-type": "application/json", "x-sova-caller": key }, body: JSON.stringify({ action, path: wt, branch: "feat/mark", commit: head, ...(unchecked ? { unchecked } : {}) }) });
   return { status: res.status, body: (await res.json()) as { ok: boolean; state?: string; text?: string; error?: string } };
 };
@@ -104,4 +104,13 @@ test("its own chat marks the branch done: Ready to land, read back through the A
   const back = await treeUntil((t) => !!t && !t.landing, "Not marked done after undone");
   assert.equal(back?.mark, undefined);
   assert.match(back?.reason ?? "", /^Not marked done/);
+});
+
+test("before a merge into another branch: the route says whether the branch's drafts may be official there, and marks nothing", async () => {
+  const may = await mark(ownKey, "official");
+  assert.deepEqual([may.status, may.body.state], [200, "official"]);
+  const other = await mark(otherKey, "official");
+  assert.deepEqual([other.status, /doesn't know this chat/.test(other.body.error ?? "")], [403, true]);
+  const read = r.readinessReading(path);
+  assert.equal(read.known && read.value?.trees[0]?.mark, undefined);
 });

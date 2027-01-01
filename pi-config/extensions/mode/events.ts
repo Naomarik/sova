@@ -59,6 +59,9 @@ export interface ModeWorkerEvent {
 export interface ModeWorkerDiscoverEvent {
 	version: 1;
 	named?: string[];
+	/** Takes what this worker gets, where the one who asks can wait for it: what a card of differences hands over is asked
+	 * of its work's record. Without it, and in every other announcement, none of such a card's answers counts as released. */
+	reply?(event: Promise<ModeWorkerEvent>): void;
 }
 
 const PLAN_ID = /^al_[1-9][0-9]*$/;
@@ -69,7 +72,7 @@ export function parseModeWorkerDiscoverEvent(data: unknown): ModeWorkerDiscoverE
 	const e = data as Record<string, unknown>;
 	if (e.version !== 1) return undefined;
 	const named = Array.isArray(e.named) ? e.named.filter((id): id is string => typeof id === "string" && PLAN_ID.test(id)) : undefined;
-	return { version: 1, ...(named && named.length > 0 ? { named: [...new Set(named)] } : {}) };
+	return { version: 1, ...(named && named.length > 0 ? { named: [...new Set(named)] } : {}), ...(typeof e.reply === "function" ? { reply: e.reply as ModeWorkerDiscoverEvent["reply"] } : {}) };
 }
 
 /** An alignment a worker started from: its id and its title, the two things a row names it by. */
@@ -128,3 +131,21 @@ export const WORKER_ROLE_DISCOVER_EVENT = "subagents:worker-discover";
 export interface WorkerRoleEvent {
 	version: 1;
 }
+
+// ── A card of differences and the record of its work ─────────────────────────
+
+/** The chat's other cards of differences on its branch that aren't dropped. */
+export interface OtherCard { card: string; made: string; title: string }
+/** What the record has on a card's questions: the user's answer to each, null where none stands, and who has its change. */
+export interface CardStanding {
+	answers: Record<string, { decision: string; choice: "accept" | "change"; text: string; at: string; released: boolean } | null>;
+	sent: Record<string, { to: string; name: string; at: string }>;
+}
+/** What the work's record answers. unrecorded: it couldn't be written, or nobody knows whether it was. */
+export type CardAnswer =
+	| (CardStanding & { work?: string; findings: Record<string, { line?: string; agreed: string }>; mistaken?: Record<string, string> })
+	| { refused: string }
+	| { unrecorded: string };
+/** Asks the chat's host to record a card, on its own event bus. drops: the questions this call drops, and the differences it pointed a question away from. Nobody listens where no Sova server hosts the chat. */
+export const CARD_RECORD_EVENT = "sova:card-record";
+export interface CardRecordAsk { version: 1; doc: unknown; cards: readonly OtherCard[]; drops: readonly string[]; reply(answer: Promise<CardAnswer>): void }

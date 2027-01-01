@@ -11,6 +11,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import type { CardAnswer, CardStanding, OtherCard } from "./events.ts";
 
 /** The tool's name, in the loadout and on every tool result. */
 export const ALIGN_TOOL = "align";
@@ -41,9 +42,17 @@ export interface AlignRejected {
 	why: string;
 }
 
+/** What an answer on a card of differences comes to: what was built stands, or it is changed to what was agreed. */
+export type AlignAnswerOutcome = "accept" | "change";
+
+/** Whether a stored or given value is one. */
+export const isOutcome = (v: unknown): v is AlignAnswerOutcome => v === "accept" || v === "change";
+
 export interface AlignOption {
 	label: string;
 	tradeoff: string;
+	/** Only on a card of differences: what picking it comes to. */
+	outcome?: AlignAnswerOutcome;
 }
 
 export interface AlignRecommendation {
@@ -74,6 +83,8 @@ export interface RecordedDecision {
 	recommendedBy?: string;
 	supersedes?: string;
 	target?: string;
+	/** Only on a card of differences. Never exported to a spec: it says what is done with the answer, not what was decided. */
+	outcome?: AlignAnswerOutcome;
 }
 
 /** The old `by` was a basis, not a name. Keep those snapshots exactly as written. */
@@ -84,7 +95,9 @@ export function basisOfDecision(d: AlignDecision): DecisionBasis {
 	return d.basis ?? "unknown";
 }
 
-/** How far a change the user asked for on a card of differences got, in order. */
+/** The one step of a change a card records: it went back to be made. */
+export const ALIGN_FIX_STEP = "sent" as const;
+/** The steps an older card can hold, in order, still shown. Now the fixer records the fix and the reviewer what came of it. */
 export const ALIGN_FIX_STEPS = ["sent", "fixed", "matches", "differs"] as const;
 export interface AlignFix {
 	/** The answer it carries out (RecordedDecision.id). */
@@ -93,8 +106,10 @@ export interface AlignFix {
 	step: (typeof ALIGN_FIX_STEPS)[number];
 	/** When that step was recorded. */
 	at: string;
-	/** sent: who has it; from fixed on: who fixed it. */
+	/** sent: who has it, as the chat typed it until the work's record names them; from fixed on: who fixed it. */
 	worker?: string;
+	/** sent: the session that has it, from the work's record: there only once it is recorded there. */
+	to?: string;
 	fixedAt?: string;
 	/** matches, differs: who checked it again. */
 	checker?: string;
@@ -113,6 +128,10 @@ export interface AlignQuestion {
 	decision?: AlignDecision;
 	/** Oldest first. Reopening or dropping retires the current decision, not its record. */
 	decisionHistory?: AlignDecision[];
+	/** Only on a card of differences: the recorded difference it asks about. */
+	finding?: string;
+	/** Beside `finding`, from the work's record: the agreed line and what was agreed, for the worker who changes it. */
+	agreed?: { line?: string; text: string };
 	/** Only on a card of differences: how far the change its current answer asks for got. */
 	fix?: AlignFix;
 	dropped?: { why: string; at: string };
@@ -222,8 +241,16 @@ export interface AlignDocument {
 	style?: AlignDocStyle;
 	/** The document's own drawing (§chat.alignment/visuals). */
 	visual?: AlignVisual;
-	/** A card of differences (§chat.alignment/document): the draft it is about. Set when it is made, never changed. */
-	differences?: { draft: string };
+	/** A card of differences (§chat.alignment/document): the draft it is about, set when it is made and never changed. */
+	differences?: {
+		draft: string;
+		/** The piece of work it is about, from its record. Absent: from before works had one. */
+		work?: string;
+		/** The answers (decision ids) of those it has now that the user released to be acted on. Never saved here: worked out
+		 * from the chat's go-aheads, or as the work's record has them (`withRecord`), which is what anyone is told. Absent:
+		 * nobody knows which, which is neither none nor all (answerStanding). */
+		released?: string[];
+	};
 	createdAt: string;
 	updatedAt: string;
 }
@@ -446,8 +473,9 @@ function list<T>(value: unknown, where: string, item: (v: unknown, where: string
 function option(value: unknown, where: string): AlignOption {
 	need(isRecord(value), `${where} must be an object {label, tradeoff}`);
 	const v = value as Record<string, unknown>;
-	onlyKeys(v, ["label", "tradeoff"], where);
-	return { label: text(v.label, `${where}.label`), tradeoff: text(v.tradeoff, `${where}.tradeoff`) };
+	onlyKeys(v, ["label", "tradeoff", "outcome"], where);
+	need(v.outcome === undefined || isOutcome(v.outcome), `${where}.outcome must be "accept" or "change" (only on a card of differences)`);
+	return { label: text(v.label, `${where}.label`), tradeoff: text(v.tradeoff, `${where}.tradeoff`), ...(isOutcome(v.outcome) ? { outcome: v.outcome } : {}) };
 }
 
 function recommendation(value: unknown, where: string): AlignRecommendation {
@@ -461,6 +489,8 @@ function recommendation(value: unknown, where: string): AlignRecommendation {
 export interface AlignQuestionInput {
 	topic: string;
 	spec?: string;
+	/** On a card of differences: the recorded difference it asks about. */
+	finding?: string;
 	ask: string;
 	context?: string;
 	options?: AlignOption[];
@@ -488,13 +518,14 @@ function linkList(value: unknown, where: string, kind: "f" | "a"): string[] {
 export function questionInput(value: unknown, where: string, visuals = false): AlignQuestionInput {
 	need(isRecord(value), `${where} must be an object {topic, ask, context?, options?, recommendation, basedOn?, shapes?, spec?${visuals ? ", visual?" : ""}}`);
 	const v = value as Record<string, unknown>;
-	onlyKeys(v, ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes", "spec", ...(visuals ? ["visual"] : [])], where);
+	onlyKeys(v, ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes", "spec", "finding", ...(visuals ? ["visual"] : [])], where);
 	const q: AlignQuestionInput = {
 		topic: text(v.topic, `${where}.topic`),
 		ask: text(v.ask, `${where}.ask`),
 		recommendation: recommendation(v.recommendation, `${where}.recommendation`),
 	};
 	if (v.spec !== undefined) q.spec = text(v.spec, `${where}.spec`);
+	if (v.finding !== undefined) q.finding = findingInput(v.finding, `${where}.finding`);
 	if (v.context !== undefined) q.context = text(v.context, `${where}.context`);
 	if (v.options !== undefined) {
 		const options = list(v.options, `${where}.options`, option);
@@ -510,6 +541,12 @@ export function questionInput(value: unknown, where: string, visuals = false): A
 		if (ids.length > 0) q.shapes = ids;
 	}
 	return q;
+}
+
+function findingInput(value: unknown, where: string): string {
+	const id = text(value, where);
+	need(FINDING_ID.test(id), `${where} must be a recorded difference's id, like "find_3f9a1c2b…"`);
+	return id;
 }
 
 /** A visual as an op gives it: a kind word and its source, both non-empty. */
@@ -561,16 +598,113 @@ export const DOC_INPUT_KEYS = ["title", "summary", "findings", "approach", "reje
 // ── The card of differences (§chat.alignment/document) ───────────────────────
 
 /** The title every card of differences has (spec/AGREED.md section 4), and the form before "where": such a card needs its mark. */
-export const DIFFERENCES_TITLE = /^\W*[\p{L}\p{N}]+ places? (?:where )?this work differs from what you agreed/iu;
+const DIFFERENCES_TITLE = /^\W*[\p{L}\p{N}]+ places? (?:where )?this work differs from what you agreed/iu;
 const DRAFT_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const FINDING_ID = /^find_[\w-]{4,64}$/;
 /** Whether a question's `spec` names a promise: one whole §id and nothing else. */
 const namesPromise = (q: Pick<AlignQuestion, "spec">): boolean => /^§[\w-]+(?:[./][\w-]+)*$/u.test(q.spec?.trim() ?? "");
 
-/** Every live question of a marked card names the promise it is about, however the call left it so. */
-function checkDifferences(doc: AlignDocument, where: string): void {
+/**
+ * How a question's answer may be passed on. On a card of differences only a released answer is work to do: one given or
+ * changed since the user last said to go ahead waits, until every question is answered or they go ahead again. "unknown":
+ * the card doesn't say which were released, and the chat's history no longer tells. Any other alignment's answers all are.
+ */
+export type AlignAnswerStanding = "none" | "released" | "waiting" | "unknown";
+export function answerStanding(doc: AlignDocument, q: AlignQuestion): AlignAnswerStanding {
+	if (q.dropped || !q.decision) return "none";
+	if (!doc.differences || (!q.finding && openQuestionsOf(doc).length === 0)) return "released";
+	if (!doc.differences.released) return "unknown";
+	return q.decision.id !== undefined && doc.differences.released.includes(q.decision.id) ? "released" : "waiting";
+}
+/** The same beside an answer, for the chat that holds the card. */
+const STANDING_WORDS: Record<AlignAnswerStanding, string> = { waiting: " (waits for the user's go-ahead: not to be acted on yet)", unknown: " (not known whether the user released it: ask before acting on it)", released: "", none: "" };
+
+const answerIds = (doc: AlignDocument, except: ReadonlySet<string> = new Set()): string[] =>
+	liveQuestionsOf(doc).flatMap((q) => (q.decision?.id !== undefined && !except.has(q.id) ? [q.decision.id] : []));
+
+/** The user went ahead with what is answered now. */
+function releaseAnswers(doc: AlignDocument): void {
+	if (doc.differences) doc.differences.released = answerIds(doc);
+}
+
+/** After a call: with no question left open every answer is released; else those still standing of the ones that were. */
+function settleReleased(doc: AlignDocument): void {
 	if (!doc.differences) return;
+	if (openQuestionsOf(doc).length === 0) return releaseAnswers(doc);
+	const now = new Set(answerIds(doc));
+	if (doc.differences.released) doc.differences.released = doc.differences.released.filter((id) => now.has(id));
+}
+
+/**
+ * The released answers of a card read back, from the go-aheads on the branch: `before` is its snapshot
+ * just before this one. A revision missing between the two may have been a go-ahead, so nothing is known then until the
+ * next one, or until every question is answered.
+ */
+function rebuildReleased(doc: AlignDocument, before: AlignDocument | undefined, changes: readonly AlignChange[]): void {
+	if (!doc.differences) return;
+	const go = changes.map((c) => c.kind === "status" && c.to === "implementing").lastIndexOf(true);
+	if (go >= 0) {
+		const since = new Set(changes.slice(go + 1).flatMap((c) => (c.kind === "decided" ? [c.q] : c.kind === "accepted" ? c.qs : [])));
+		doc.differences.released = answerIds(doc, since);
+	} else if (doc.rev === 1) doc.differences.released = [];
+	else if (before?.differences?.released && before.rev === doc.rev - 1) doc.differences.released = before.differences.released;
+	settleReleased(doc);
+}
+
+/** A card of differences put into its work's record, as it is now or is about to be saved: what the record has on it, or why not. */
+export function askRecord(put: ((doc: AlignDocument, cards: readonly OtherCard[], drops: readonly string[]) => Promise<CardAnswer>) | undefined, docs: readonly AlignDocument[], doc: AlignDocument, drops: readonly string[] = []): Promise<CardAnswer> {
+	const cards = docs.filter((d) => d.differences && d.phase !== "dropped" && d.id !== doc.id).map((d) => ({ card: d.id, made: d.createdAt, title: d.title }));
+	return (put?.(doc, cards, drops) ?? Promise.resolve({ unrecorded: "no Sova server hosts this chat" } as CardAnswer)).catch((error): CardAnswer => ({ unrecorded: error instanceof Error ? error.message : String(error) }));
+}
+
+/**
+ * A card of differences as the record of its work has its answers, which is what workers, coordinators and `get` are told:
+ * a chat that went back holds an older card. `record` undefined: it couldn't be asked, so nobody knows which answers were
+ * released. A question with no recorded difference (a card from before there were any) keeps what the chat's go-aheads say.
+ */
+export function withRecord(doc: AlignDocument, record: CardStanding | undefined): AlignDocument {
+	if (!doc.differences || !doc.questions.some((q) => q.finding)) return doc;
+	const { released: went, ...differences } = doc.differences;
+	if (!record) return { ...doc, differences };
+	const released = doc.questions.flatMap((q) => (!q.finding && q.decision?.id !== undefined && went?.includes(q.decision.id) ? [q.decision.id] : []));
+	const questions = doc.questions.map((q): AlignQuestion => {
+		const a = record.answers[q.id];
+		if (!q.finding || q.dropped || a === undefined) return q;
+		if (a?.released) released.push(a.decision);
+		const { decision: had, fix: _, ...rest } = q, sent = record.sent[q.id];
+		const past = had && had.id !== a?.decision ? { decisionHistory: [...(q.decisionHistory ?? []), had] } : {};
+		if (!a) return { ...rest, ...past };
+		const known = [had, ...(q.decisionHistory ?? [])].find((d) => d?.id === a.decision);
+		return {
+			...rest, ...past,
+			decision: known ?? { id: a.decision, text: a.text, ask: q.ask, basis: "unknown", recordedBy: "agent", at: a.at, outcome: a.choice, ...(q.spec ? { target: q.spec } : {}) },
+			...(sent ? { fix: { decision: a.decision, step: ALIGN_FIX_STEP, at: sent.at, worker: sent.name, to: sent.to } } : {}),
+		};
+	});
+	return { ...doc, questions, differences: { ...differences, released } };
+}
+
+/**
+ * Every live question of a marked card names the promise it is about, however the call left it so. One this call wrote
+ * (`asked`) also names the recorded difference and has options that say what picking each comes to; a card from before
+ * differences were recorded keeps the questions it has. No other alignment takes either field.
+ */
+function checkDifferences(doc: AlignDocument, asked: ReadonlySet<string>, where: string): void {
+	if (!doc.differences) {
+		const odd = doc.questions.find((q) => q.finding !== undefined || q.options?.some((o) => o.outcome !== undefined));
+		return need(odd === undefined, `${where}: ${odd?.id} has finding, or an option with outcome: both are only for a card of differences`);
+	}
 	const bare = liveQuestionsOf(doc).filter((q) => !namesPromise(q));
 	need(bare.length === 0, `${where}: ${bare.map((q) => `${q.id} ${quoted(q.topic)}`).join(", ")} ${bare.length === 1 ? "names" : "name"} no promise: on a card of differences (differences: "${doc.differences.draft}") every question gives in spec the full §id of the promise that differs`);
+	const mine = liveQuestionsOf(doc).filter((q) => asked.has(q.id));
+	const unnamed = mine.filter((q) => q.finding === undefined);
+	need(unnamed.length === 0, `${where}: ${unnamed.map((q) => `${q.id} ${quoted(q.topic)}`).join(", ")} ${unnamed.length === 1 ? "says" : "say"} no recorded difference: every question gives in finding the id the review's record has for it (spec_review {"op": "status"} lists the open ones)`);
+	for (const q of mine) {
+		const outcomes = new Set(q.options?.map((o) => o.outcome));
+		need(outcomes.size === 2 && outcomes.has("accept") && outcomes.has("change"), `${where}: ${q.id} ${quoted(q.topic)} needs options that each say their outcome, at least one "accept" (it stays as built) and one "change" (it is changed to what was agreed)`);
+	}
+	const twice = liveQuestionsOf(doc).filter((q) => q.finding !== undefined && liveQuestionsOf(doc).some((o) => o !== q && o.finding === q.finding));
+	need(twice.length === 0, `${where}: ${twice.map((q) => q.id).join(" and ")} ask about the same difference: one question each. For a second round, reopen its question`);
 }
 
 /**
@@ -668,11 +802,11 @@ export const ALIGN_OP_FIELDS: Record<AlignOpName, { required: readonly string[];
 	import: { required: ["path"], optional: [] },
 	add: { required: [], optional: ["findings", "approach", "rejected", "technical", "questions"], atLeast: 1 },
 	edit: { required: ["id", "text"], optional: [] },
-	edit_question: { required: ["q"], optional: ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes", "spec"], atLeast: 1 },
+	edit_question: { required: ["q"], optional: ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes", "spec", "finding"], atLeast: 1 },
 	edit_rejected: { required: ["id"], optional: ["option", "why"], atLeast: 1 },
 	edit_doc: { required: [], optional: ["title", "summary"], atLeast: 1 },
 	remove: { required: ["ids"], optional: [] },
-	decide: { required: ["q", "decision"], optional: ["by", "reason", "reasonBy", "basis", "rule"] },
+	decide: { required: ["q", "decision"], optional: ["by", "reason", "reasonBy", "basis", "rule", "outcome"] },
 	accept: { required: ["qs"], optional: ["by", "reason", "reasonBy"] },
 	accept_all: { required: [], optional: ["by", "reason", "reasonBy"] },
 	reopen: { required: ["q"], optional: [] },
@@ -782,10 +916,9 @@ export interface AlignOutcome {
 	details: AlignDetails;
 	/** An explicit go-ahead, not a late review's automatic return to implementing. */
 	goAhead?: boolean;
-	/** A card of differences whose answers are to be acted on now, as `text` says. */
-	acts?: true;
-	/** The documents a `get` showed. */
+	/** The documents a `get` showed, and `text` with others in their place: a card of differences as its work's record has it. */
 	read?: AlignDocument[];
+	say?(shown: readonly AlignDocument[]): string;
 	/** The tool result's text: the compact echo, plus markdown for `get`. */
 	text: string;
 }
@@ -824,7 +957,7 @@ function freshDoc(id: string, input: AlignDocInput, now: string, model?: string)
 	};
 	addItems(doc, input, model);
 	if (input.visual) doc.visual = input.visual;
-	if (input.differences) doc.differences = { draft: input.differences };
+	if (input.differences) doc.differences = { draft: input.differences, released: [] };
 	return doc;
 }
 
@@ -954,8 +1087,8 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	const changes: AlignChange[] = [];
 	/** The questions this call wrote, or whose options or recommendation it set: the only ones checkOptions judges. */
 	const written = new Set<string>();
-	/** The questions whose fix this call recorded: a second check's result comes in a later one. */
-	const fixedNow = new Set<string>();
+	/** The questions of a card of differences this call asked, or changed what they ask about or offer. */
+	const asked = new Set<string>();
 	let importPath: string | undefined;
 	/** The written questions that broke the rule when an op recorded their answer, which is kept as it stood then. */
 	const recorded = new Map<string, { what: string; fixes: string[] }>();
@@ -990,7 +1123,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 			parsed = parseDocInput(Object.fromEntries([...DOC_INPUT_KEYS, ...(visuals ? ["visual"] : [])].map((k) => [k, o[k]])), `ops[${lead}] (create)`, visuals);
 		}
 		doc = freshDoc(nextDocId(docs), parsed, env.now, o.op === "import" ? undefined : model);
-		for (const q of doc.questions) written.add(q.id);
+		for (const q of doc.questions) (written.add(q.id), asked.add(q.id));
 		changes.push(o.op === "import" ? { kind: "created", fromFile: true } : { kind: "created" });
 	} else {
 		const open = openDocsOf(docs);
@@ -1030,7 +1163,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 					questions: o.questions === undefined ? [] : list(o.questions, `${where}: questions`, (q, at) => questionInput(q, at, visuals)),
 				}, model);
 				need(ids.length > 0, `${where}: nothing to add (every list is empty)`);
-				for (const id of ids) written.add(id);
+				for (const id of ids) (written.add(id), asked.add(id));
 				changes.push({ kind: "added", ids });
 				break;
 			}
@@ -1047,6 +1180,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 			case "edit_question":
 				changes.push({ kind: "edited", ids: [editQuestion(d, o, where, visuals, model)] });
 				if (o.options !== undefined || o.recommendation !== undefined) written.add(o.q as string);
+				if (o.finding !== undefined || (o.options !== undefined && d.questions.find((q) => q.id === o.q)?.finding !== undefined)) asked.add(o.q as string);
 				break;
 			case "edit_rejected": {
 				const id = text(o.id, `${where}: id`);
@@ -1106,6 +1240,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				recordDecision(q, oneLine(text(o.decision, `${where}: decision`)), env.now, where, {
 					basis, ...choiceDetails(o, where, extra),
 					...(o.rule !== undefined ? { rule: oneLine(text(o.rule, `${where}: rule`)) } : {}),
+					...outcomeInput(d, o.outcome, where),
 				}, model, extra);
 				changes.push({ kind: "decided", q: q.id });
 				break;
@@ -1129,7 +1264,10 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				const details = choiceDetails(o, where, extra);
 				for (const q of targets) {
 					judgeRecorded(q, where);
-					recordDecision(q, q.recommendation.choice, env.now, where, { basis: "accepted-recommendation", ...details }, model, extra);
+					const picked = recommendedOption(q);
+					const outcome = picked === undefined ? undefined : q.options![picked]!.outcome;
+					need(q.finding === undefined || outcome !== undefined, `${where}: ${q.id}'s recommendation doesn't say whether it accepts what was built: record the answer with decide and its outcome`);
+					recordDecision(q, q.recommendation.choice, env.now, where, { basis: "accepted-recommendation", ...details, ...(outcome ? { outcome } : {}) }, model, extra);
 				}
 				changes.push({ kind: "accepted", qs: targets.map((q) => q.id) });
 				break;
@@ -1184,12 +1322,13 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				const phase: AlignPhase = to;
 				need(d.phase !== phase || partly, `${where}: ${d.id} is already ${to === "open" ? "open" : to}`);
 				d.phase = phase;
+				if (to === "implementing") releaseAnswers(d);
 				delete d.droppedWhy;
 				changes.push({ kind: "status", to });
 				break;
 			}
 			case "fix":
-				changes.push({ kind: "edited", ids: [recordFix(d, o, where, env.now, fixedNow, extra)] });
+				changes.push({ kind: "edited", ids: [recordFix(d, o, where, env.now)] });
 				break;
 			case "review":
 				applyReview(d, o, where, env, changes, extra);
@@ -1208,7 +1347,8 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	if (doc && changed) {
 		checkLinks(doc);
 		checkOptions(doc, written, recorded, importPath);
-		checkDifferences(doc, importPath !== undefined ? `import ${importPath}` : creates ? `ops[${lead}] (create)` : doc.id);
+		settleReleased(doc);
+		checkDifferences(doc, asked, importPath !== undefined ? `import ${importPath}` : creates ? `ops[${lead}] (create)` : doc.id);
 		const n = visualCount(doc);
 		need(n <= ALIGN_VISUALS_MAX, `${doc.id} would carry ${n} visuals: at most ${ALIGN_VISUALS_MAX} per alignment (its questions' and its own); remove one with edit_question or edit_doc {visual: null}`);
 		// The style in effect at the document's latest change (§chat.alignment/document); "default" is Technical.
@@ -1233,9 +1373,10 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	if (doc && changed) details.doc = doc;
 	const lines = doc ? echoLines(after, doc.id, changed ? details.line : "") : [gets.length === 0 ? "No open alignments on this branch." : ""];
 	if (!doc) lines.push(...otherDocsLine(after, undefined));
-	const body = gets.length > 0 ? `\n\n${gets.map((doc) => toMarkdown(doc, true)).join("\n\n---\n\n")}` : "";
+	const body = (shown: readonly AlignDocument[]) => (shown.length > 0 ? `\n\n${shown.map((doc) => toMarkdown(doc, true)).join("\n\n---\n\n")}` : "");
 	const more = extra.length > 0 ? `\n\n${extra.join("\n\n")}` : "";
-	return { details, ...(goAhead ? { goAhead } : {}), ...(acts ? { acts } : {}), ...(gets.length ? { read: gets } : {}), text: `${marked}${lines.filter((l) => l !== "").join("\n")}${body}${more}`.trim() };
+	const say = (shown: readonly AlignDocument[]) => `${marked}${lines.filter((l) => l !== "").join("\n")}${body(shown)}${more}`.trim();
+	return { details, ...(goAhead ? { goAhead } : {}), ...(gets.length ? { read: gets, say } : {}), text: say(gets) };
 }
 
 function reviewPhaseOf(value: unknown, where: string): AlignReviewPhase {
@@ -1343,6 +1484,11 @@ function editQuestion(d: AlignDocument, o: Record<string, unknown>, where: strin
 		need(typeof value === "string", `${where}: ${key} must be a string ("" clears it)`);
 		if (value.trim() === "") delete q[key];
 		else q[key] = value.trim();
+	}
+	if (o.finding !== undefined) {
+		const finding = findingInput(o.finding, `${where}: finding`);
+		need(finding === q.finding || !(q.decision || q.decisionHistory?.length), `${where}: ${q.id} has had an answer, which belongs to the difference it asked about (${q.finding ?? "none was named"}): drop it and ask about ${finding} in a new question`);
+		q.finding = finding;
 	}
 	if (o.options !== undefined) {
 		const options = list(o.options, `${where}: options`, option);
@@ -1465,13 +1611,15 @@ function choiceDetails(o: Record<string, unknown>, where: string, extra: string[
  * Freeze the answer with the question as it stood then. The option label can resolve a letter,
  * but neither a matching label nor a matching recommendation says anything about the basis.
  */
-function recordDecision(q: AlignQuestion, answer: string, at: string, where: string, fields: Pick<RecordedDecision, "basis" | "by" | "reason" | "reasonBy" | "rule">, model: string | undefined, extra: string[]): void {
+function recordDecision(q: AlignQuestion, answer: string, at: string, where: string, fields: Pick<RecordedDecision, "basis" | "by" | "reason" | "reasonBy" | "rule" | "outcome">, model: string | undefined, extra: string[]): void {
 	need(!q.decision, `${where}: ${q.id} is already decided ("${q.decision?.text}"); reopen it first to replace that`);
 	const normalized = bareLabel(answer).replace(/[`\"]/g, "").replace(/[.!]+$/, "").trim();
 	const recommended = recommendedOption(q);
 	const chosenOption = recommended !== undefined && answer === q.recommendation.choice
 		? q.options![recommended]!.label
 		: q.options?.find((_, i) => namesOption(q, normalized, i))?.label;
+	const meant = chosenOption === undefined ? undefined : q.options!.find((o) => o.label === chosenOption)?.outcome;
+	need(meant === undefined || fields.outcome === meant, `${where}: ${q.id}'s option "${chosenOption}" has outcome ${meant}, not ${fields.outcome}`);
 	const previous = q.decisionHistory?.at(-1);
 	const recommendation = oneLine(q.recommendation.choice);
 	const rationale = oneLine(q.recommendation.why);
@@ -1495,6 +1643,16 @@ function recordDecision(q: AlignQuestion, answer: string, at: string, where: str
 	}
 }
 
+/** A `decide`'s outcome: needed on a card of differences, and taken nowhere else. */
+function outcomeInput(doc: AlignDocument, value: unknown, where: string): Pick<RecordedDecision, "outcome"> {
+	if (!doc.differences) {
+		need(value === undefined, `${where}: outcome is only for a card of differences`);
+		return {};
+	}
+	need(value === "accept" || value === "change", `${where}: outcome is required on a card of differences: "accept" when the answer lets it stay as built, "change" when it is to be changed`);
+	return { outcome: value as AlignAnswerOutcome };
+}
+
 function retireDecision(q: AlignQuestion): void {
 	if (q.decision) (q.decisionHistory ??= []).push(q.decision);
 	delete q.decision;
@@ -1505,34 +1663,32 @@ function retireDecision(q: AlignQuestion): void {
 /** A worker's name as a fix keeps it. */
 const FIX_NAME_MAX = 80;
 
+/** Where each step an older card could be given is recorded now. */
+const FIX_STEPS_MOVED: Record<string, string> = {
+	fixed: "whoever made the change records it, as the result of that fix (spec_review), never the card",
+	matches: "the reviewer who looked at it again records it, as a review (spec_review), never the card",
+	differs: "the reviewer who looked at it again records it, as a review (spec_review), never the card; for the second round, reopen this question",
+};
+
 /**
- * The fix op: how far the change a question's current answer asks for got, on a card of differences. A second check
- * needs a fix recorded before this call (`fixedNow`: the ones recorded in it), and another name than the fixer's. It
- * is the chat's record: nothing here knows whether the named worker did it.
+ * The fix op: the change a question's current answer asks for went back to be made, on a card of differences. It is the
+ * chat's record of who has it; that it was made, and what the new review found, are other callers' to say.
  */
-function recordFix(d: AlignDocument, o: Record<string, unknown>, where: string, now: string, fixedNow: Set<string>, extra: string[]): string {
-	need(d.differences !== undefined, `${where}: ${d.id} is not a card of differences (AGREED.md section 4): only such a card records how far a change got`);
+function recordFix(d: AlignDocument, o: Record<string, unknown>, where: string, now: string): string {
+	need(d.differences !== undefined, `${where}: ${d.id} is not a card of differences (AGREED.md section 4): only such a card records who has a change`);
 	const q = findQuestion(d, questionIdOf(o.q, `${where}: q`), where);
 	need(!q.dropped, `${where}: ${q.id} is dropped; reopen it and decide it first`);
 	const decision = q.decision?.id;
 	need(decision !== undefined, `${where}: ${q.id} ${q.decision ? "has an answer from before answers had ids; reopen it and" : "is open;"} decide it first`);
-	const step = ALIGN_FIX_STEPS.find((s) => s === o.step);
-	need(step !== undefined, `${where}: step must be one of ${ALIGN_FIX_STEPS.join(", ")}`);
+	const moved = typeof o.step === "string" ? FIX_STEPS_MOVED[o.step] : undefined;
+	need(moved === undefined, `${where}: step ${o.step} is no longer recorded here: ${moved}`);
+	need(o.step === ALIGN_FIX_STEP, `${where}: step must be ${ALIGN_FIX_STEP}`);
+	const standing = answerStanding(d, q);
+	need(standing === "released", `${where}: ${standing === "unknown" ? `it isn't known whether the user released ${q.id}'s answer` : `the user hasn't released ${q.id}'s answer yet`}: no fix is sent before every question is answered, or the user says to go ahead with what they answered (then set status implementing first)`);
+	need(q.decision!.id === undefined || q.decision!.outcome !== "accept", `${where}: ${q.id}'s answer accepts what was built: there is nothing to fix`);
 	const worker = o.worker === undefined ? undefined : oneLine(text(o.worker, `${where}: worker`));
-	need(worker !== undefined || step === "sent", `${where}: worker is required with step ${step}: ${step === "fixed" ? "who fixed it" : "who checked it again"}`);
-	need(worker === undefined || (worker.length <= FIX_NAME_MAX && safeDetail(worker, true)), `${where}: worker must be a worker's name, at most ${FIX_NAME_MAX} characters, with no id, path or other private detail`);
-	if (step === "sent" || step === "fixed") {
-		q.fix = { decision: decision!, step, at: now, ...(worker !== undefined ? { worker } : {}), ...(step === "fixed" ? { fixedAt: now } : {}) };
-		fixedNow.add(q.id);
-		if (step === "fixed") extra.push(`${q.id} is fixed and not checked again yet. Have someone other than ${worker} check it again and update reports/check.md, then, in a later call, record what they found: {op: "fix", q: "${q.id}", step: "matches" or "differs", worker: who checked}. Until it matches, its promise keeps what was built and the fixed sentence. ${LANDING_HOLD}`);
-		return q.id;
-	}
-	const fix = q.fix;
-	need(fix?.step === "fixed" && !fixedNow.has(q.id), `${where}: ${q.id}'s newest step before this call isn't fixed: record step fixed first, and the second check's result in a later call`);
-	need(worker!.toLowerCase() !== fix!.worker?.toLowerCase(), `${where}: ${worker} fixed ${q.id}: someone other than the fixer checks it again`);
-	q.fix = { ...fix!, step: step!, at: now, checker: worker! };
-	if (step === "matches") extra.push(`${q.id} matches. Once no landing of this branch is queued or checking, its promise says what was agreed, with the decision (get on this card has its record); then mark done again.`);
-	else extra.push(`${q.id} still differs. Its promise keeps what was built and the fixed sentence. In a later call, ask it as a new question on this card (${d.phase === "done" ? 'status open first, then ' : ""}add {questions}, the same promise in spec).`);
+	need(worker === undefined || (worker.length <= FIX_NAME_MAX && (/^ag_\d+$/.test(worker) || safeDetail(worker, true))), `${where}: worker must be the worker's ag_NN, "me" when you make the change, or a name only one of your workers has, at most ${FIX_NAME_MAX} characters, with no path or other private detail`);
+	q.fix = { decision: decision!, step: ALIGN_FIX_STEP, at: now, ...(worker !== undefined ? { worker } : {}) };
 	return q.id;
 }
 
@@ -1546,8 +1702,9 @@ function answersLine(doc: AlignDocument, acts: boolean): string {
 	const open = openQuestionsOf(doc).map((q) => q.id).join(", ");
 	const one = !open.includes(",");
 	if (!acts) return `${open} on this card of differences still ${one ? "has" : "have"} no answer: change no promise and send no fix until every question is answered, or the user says to go ahead with what they answered: then set status implementing first.`;
-	const now = open ? `The user goes ahead with what they answered: act on those answers now (AGREED.md section 4). ${open} ${one ? "stays" : "stay"} open, and what ${one ? "its promise says" : "their promises say"} stays as marked.` : "Every difference on this card is answered: act on the answers now (AGREED.md section 4).";
-	return `${now} Accepted as built: its promise says only what was built, with the decision. To be changed: send it back to a worker, quoting the agreed line, and record {op: "fix", q, step: "sent", worker}; its promise keeps what was built and the fixed sentence until the second check matches. Once this branch has landed and its folder is gone, do this on a new branch with a new name, in a draft with another name than "${doc.differences!.draft}". ${LANDING_HOLD}`;
+	const later = liveQuestionsOf(doc).filter((q) => answerStanding(doc, q) === "waiting").map((q) => q.id).join(", ");
+	const now = open ? `The user goes ahead with what they answered: act on those answers now (AGREED.md section 4). ${open} ${one ? "stays" : "stay"} open, and ${one ? "its promise stays as it is" : "their promises stay as they are"}.${later ? ` ${later}: answered after that go-ahead, so not to be acted on yet.` : ""}` : "Every difference on this card is answered: act on the answers now (AGREED.md section 4).";
+	return `${now} Accepted as built: its promise says only what was built, with the decision. To be changed, in this order: send it back to a worker, quoting the agreed line and the difference, and record {op: "fix", q, step: "sent", worker} (its ag_NN, or "me" when you make the change), so that its result can be recorded as the fix; once it is made, reword its promise to what was agreed; then have someone other than the fixer review it again. If that review finds the same difference, reopen its question for a second round, never ask it as a new one. Once this branch has landed and its folder is gone, do this on a new branch with a new name, in a draft with another name than "${doc.differences!.draft}". ${LANDING_HOLD}`;
 }
 
 /**
@@ -1622,6 +1779,7 @@ export function foldAlignments(entries: readonly unknown[]): AlignFold {
 	for (const entry of entries) {
 		const details = alignResultOf(entry);
 		if (details?.doc) {
+			rebuildReleased(details.doc, docs.get(details.doc.id), details.changes);
 			docs.delete(details.doc.id);
 			docs.set(details.doc.id, details.doc);
 			continue;
@@ -1673,6 +1831,7 @@ function normDecision(v: unknown): AlignDecision | undefined {
 		if (!nonEmpty(value)) return undefined;
 		d[k] = value;
 	}
+	if (isOutcome(v.outcome)) d.outcome = v.outcome;
 	return d;
 }
 
@@ -1695,7 +1854,7 @@ function normQuestion(v: unknown, ids: Set<string>): AlignQuestion | undefined {
 		const options: AlignOption[] = [];
 		for (const o of v.options) {
 			if (!isRecord(o) || !nonEmpty(o.label) || !nonEmpty(o.tradeoff)) return undefined;
-			options.push({ label: o.label, tradeoff: o.tradeoff });
+			options.push({ label: o.label, tradeoff: o.tradeoff, ...(isOutcome(o.outcome) ? { outcome: o.outcome } : {}) });
 		}
 		if (options.length > 0) q.options = options;
 	}
@@ -1703,6 +1862,9 @@ function normQuestion(v: unknown, ids: Set<string>): AlignQuestion | undefined {
 		if (!nonEmpty(v.spec)) return undefined;
 		q.spec = v.spec;
 	}
+	// Read or left out, never a reason to lose the snapshot.
+	if (str(v.finding) && FINDING_ID.test(v.finding)) q.finding = v.finding;
+	if (q.finding && isRecord(v.agreed) && nonEmpty(v.agreed.text)) q.agreed = { ...(nonEmpty(v.agreed.line) ? { line: v.agreed.line } : {}), text: v.agreed.text };
 	if (v.decisionHistory !== undefined) {
 		if (!Array.isArray(v.decisionHistory)) return undefined;
 		q.decisionHistory = [];
@@ -1750,7 +1912,7 @@ function normFix(v: unknown, decision: AlignDecision | undefined): AlignFix | un
 	if (!isRecord(v) || decision?.id === undefined || v.decision !== decision.id || !str(v.at)) return undefined;
 	const step = ALIGN_FIX_STEPS.find((s) => s === v.step);
 	if (!step || (v.worker !== undefined && !nonEmpty(v.worker))) return undefined;
-	const fix: AlignFix = { decision: decision.id, step, at: v.at, ...(v.worker !== undefined ? { worker: v.worker } : {}) };
+	const fix: AlignFix = { decision: decision.id, step, at: v.at, ...(v.worker !== undefined ? { worker: v.worker } : {}), ...(step === "sent" && nonEmpty(v.to) ? { to: v.to } : {}) };
 	if (step === "sent") return fix;
 	if (!fix.worker || !str(v.fixedAt)) return undefined;
 	fix.fixedAt = v.fixedAt;
@@ -1871,7 +2033,7 @@ export function normalizeAlignDocument(v: unknown): AlignDocument | undefined {
 		if (v.differences !== undefined) {
 			const d = v.differences;
 			if (!isRecord(d) || !str(d.draft) || !DRAFT_NAME.test(d.draft)) return undefined;
-			doc.differences = { draft: d.draft };
+			doc.differences = { draft: d.draft, ...(nonEmpty(d.work) ? { work: d.work } : {}) };
 		}
 		if (v.review !== undefined) {
 			const review = normReview(v.review);
@@ -2041,14 +2203,35 @@ export function workerCardPlan(docs: readonly AlignDocument[], namedIds: readonl
 	return first === undefined ? undefined : { id: first.id, title: oneLine(first.title) };
 }
 
+/** The answers of a card of differences nobody may act on yet, under the words that say so: never the answer itself. */
+function unreleasedOf(doc: AlignDocument): { heading: string; questions: AlignQuestion[] }[] {
+	const of = (standing: AlignAnswerStanding) => doc.questions.filter((q) => answerStanding(doc, q) === standing);
+	return [
+		{ heading: "Answered, waiting for the user's go-ahead (not decided, never work to do)", questions: of("waiting") },
+		{ heading: "It isn't known which of these answers the user released, so none counts as decided (never work to do)", questions: of("unknown") },
+	].filter(({ questions }) => questions.length > 0);
+}
+
+/** What an answer on a card of differences comes to, for whoever is handed it: nothing to build, or what was agreed and how its fix is recorded. */
+function changeFacts(q: AlignQuestion): string[] {
+	const d = q.decision;
+	if (!d || d.id === undefined || d.outcome === undefined) return [];
+	if (d.outcome === "accept") return ["It stays as built: nothing to change."];
+	return [
+		...(q.agreed ? [`What was agreed${q.agreed.line ? ` (${q.agreed.line})` : ""}: ${oneLine(q.agreed.text)}`] : []),
+		...(q.finding ? [`The recorded difference is ${q.finding}. Once it is fixed, record your result with \`fixes: "${q.finding}"\` (spec_review result${q.spec ? `, id "${q.spec}"` : ""}).`] : []),
+	];
+}
+
 /** One alignment as a standalone worker reads it: what it builds to, what was turned down, and nothing written for the user to choose with. */
 function workerCardDoc(doc: AlignDocument): string {
 	const lines = [`## ${doc.id} "${oneLine(doc.title)}"`, oneLine(doc.summary)];
-	const decided = doc.questions.filter((q) => !q.dropped && q.decision);
+	const decided = doc.questions.filter((q) => answerStanding(doc, q) === "released");
 	if (decided.length > 0) {
 		lines.push("Decided with the user:");
-		for (const q of decided) lines.push(`- ${q.id} ${oneLine(q.topic)}: ${oneLine(q.decision!.text)}`);
+		for (const q of decided) lines.push(`- ${q.id} ${oneLine(q.topic)}: ${oneLine(q.decision!.text)}`, ...changeFacts(q).map((line) => `  ${line}`));
 	}
+	for (const { heading, questions } of unreleasedOf(doc)) lines.push(`${heading}:`, ...questions.map((q) => `- ${q.id} ${oneLine(q.topic)}`));
 	const open = doc.questions.filter((q) => !q.dropped && !q.decision);
 	if (open.length > 0) {
 		// A card of differences may be built from with some of it unanswered: a worker never takes those for work.
@@ -2185,7 +2368,7 @@ const earlierAnswer = (d: AlignDecision): string => {
 /** The labelled facts of one question, after its decision-first line. Never a label that claims more than the record holds. */
 function questionFacts(q: AlignQuestion, kind: "decided" | "open" | "dropped"): string[] {
 	const lines: string[] = [];
-	if (q.decision) lines.push(decisionSummaryLine(q.decision));
+	if (q.decision) lines.push(decisionSummaryLine(q.decision), ...changeFacts(q).map((line) => `  ${line}`));
 	lines.push(`  Asked: ${oneLine(q.ask)}`);
 	if (q.context) lines.push(`  Context: ${oneLine(q.context)}`);
 	if (q.spec) lines.push(`  Promise this question names: ${q.spec}`);
@@ -2242,12 +2425,16 @@ function coordinatorCardDoc(doc: AlignDocument): string {
 		`Status: ${alignStatusWord(alignStatus(doc))} · ${openText(doc)} · v${doc.rev}${style} · created ${isoDate(doc.createdAt)} · last changed ${isoDate(doc.updatedAt)}`,
 	];
 	if (doc.visual) lines.push("Drawing of the plan (context; a decision wins over it):", ...visualMarkdown(doc.visual));
-	const decided = doc.questions.filter((q) => !q.dropped && q.decision);
+	const decided = doc.questions.filter((q) => answerStanding(doc, q) === "released");
 	const open = doc.questions.filter((q) => !q.dropped && !q.decision);
 	const dropped = doc.questions.filter((q) => q.dropped);
 	if (decided.length > 0) {
 		lines.push("", "### Decided");
 		for (const q of decided) lines.push(`- ${q.id} ${oneLine(q.topic)}. Decided: ${oneLine(q.decision!.text)}`, ...questionFacts(q, "decided"));
+	}
+	for (const { heading, questions } of unreleasedOf(doc)) {
+		lines.push("", `### ${heading}`);
+		for (const { decision: _held, ...q } of questions) lines.push(`- ${q.id} ${oneLine(q.topic)}`, ...questionFacts(q, "open"));
 	}
 	if (open.length > 0) {
 		lines.push("", doc.differences ? "### Open (not decided, never work to do)" : "### Open (not decided)");
@@ -2399,7 +2586,7 @@ export function alignStateNote(docs: readonly AlignDocument[], afterCompaction =
 		for (const q of doc.questions) {
 			const state = questionState(q);
 			if (state === "open") lines.push(`  ${q.id} ${q.topic}: ${oneLine(q.ask)}${optionsLine(q)} (rec: ${recommendedText(q)})`);
-			else if (afterCompaction && state === "decided") lines.push(`  ${q.id} ${q.topic}: decided — ${oneLine(q.decision!.text)}`);
+			else if (afterCompaction && state === "decided") lines.push(`  ${q.id} ${q.topic}: decided — ${oneLine(q.decision!.text)}${STANDING_WORDS[answerStanding(doc, q)]}`);
 			else if (afterCompaction) lines.push(`  ${q.id} ${q.topic}: dropped — ${oneLine(q.dropped!.why)}`);
 		}
 		// A card of differences may stay open for good, and isn't done while it has open questions.
@@ -2484,9 +2671,10 @@ export function toMarkdown(doc: AlignDocument, forAgent = false): string {
 			out.push("", `Recommended: ${rec === undefined ? `**${q.recommendation.choice}**` : `${optionLetter(rec)} — **${q.options![rec]!.label}**`} — ${q.recommendation.why}`);
 			const links = [q.basedOn?.length ? `Based on: ${q.basedOn.join(", ")}` : "", q.shapes?.length ? `Shapes: ${q.shapes.join(", ")}` : ""].filter(Boolean);
 			if (links.length > 0) out.push("", links.join(" · "));
+			if (forAgent && q.finding) out.push("", `Asks about: ${q.finding}`);
 			if (q.decision) {
 				const basis = basisOfDecision(q.decision);
-				out.push("", `Decided: ${q.decision.text} (${basis === "stated" ? "user" : basis.replace("-", " ")})`);
+				out.push("", `Decided: ${q.decision.text} (${basis === "stated" ? "user" : basis.replace("-", " ")})${forAgent ? STANDING_WORDS[answerStanding(doc, q)] : ""}`);
 				if (q.fix) out.push("", fixLine(q.fix));
 			}
 			if (q.dropped) out.push("", `Dropped: ${q.dropped.why}`);

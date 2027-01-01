@@ -58,7 +58,6 @@
    "agent_ops",
    "team_ops",
    "align",
-   "spec_review",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -155,9 +154,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@69e3d85fef54087c"
+       "mode": "@bddde816c5057eb9"
       },
-      "toolsAdded": "@326e22de4c50e43f"
+      "toolsAdded": "@aeb0929289d5e412"
      },
      {
       "role": "user",
@@ -197,7 +196,6 @@
    "agent_ops",
    "team_ops",
    "align",
-   "spec_review",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -212,7 +210,8 @@
     "customType": "mode-head",
     "data": {
      "v": 1,
-     "style": "pm"
+     "style": "pm",
+     "endReview": true
     }
    },
    {
@@ -226,9 +225,9 @@
       "rules": "@e389a39a8404dc13",
       "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-      "mode": "@69e3d85fef54087c"
+      "mode": "@bddde816c5057eb9"
      },
-     "toolsAdded": "@0d2d6cefb8dc8598"
+     "toolsAdded": "@d6498675a3dc1957"
     }
    }
   ],

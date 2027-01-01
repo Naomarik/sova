@@ -1225,7 +1225,7 @@ export function buildApp(deps: AppDeps) {
     const textless = MARK_TEXT_FIELDS.find((k) => typeof body[k] !== "string");
     if (textless) return bad(`${textless} must be text.`);
     if (body.unchecked !== undefined && typeof body.unchecked !== "string") return bad("unchecked must be text.");
-    if (body.action !== "done" && body.action !== "undone") return bad("action must be done or undone.");
+    if (body.action !== "done" && body.action !== "undone" && body.action !== "official") return bad("action must be done, undone or official.");
     if (typeof body.path !== "string" || !body.path.startsWith("/")) return bad("path must be the worktree's folder, an absolute path.");
     if (typeof body.branch !== "string" || !body.branch) return bad("branch must be the branch's name.");
     if (typeof body.commit !== "string" || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(body.commit)) return bad("commit must be the full head commit (40 or 64 hex characters).");
@@ -1235,8 +1235,9 @@ export function buildApp(deps: AppDeps) {
     const caller = callerKeys.callerOf(c.req.header(CALLER_HEADER));
     if (!caller.startsWith("chat:")) return c.json({ ok: false, error: "Only a chat Sova runs can mark a branch done, by its own key: this request names no chat. Nothing was marked." }, 403);
     const { listedSession } = await import("./sessions-index");
-    const { markBranch } = await import("./merge-readiness");
-    const r = await markBranch(await listedSession(caller.slice("chat:".length)).catch(() => undefined), req);
+    const { markBranch, mayBeOfficial } = await import("./merge-readiness");
+    const s = await listedSession(caller.slice("chat:".length)).catch(() => undefined), { action } = req;
+    const r = action === "official" ? await mayBeOfficial(s, req) : await markBranch(s, { ...req, action });
     return c.json(r.body, r.status);
   });
   app.post("/api/worktrees/restore", async (c) => {

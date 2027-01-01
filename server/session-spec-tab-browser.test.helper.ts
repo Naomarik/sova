@@ -17,7 +17,7 @@ import type { SessionSpecView } from "../shared/session-spec";
 import { authCookieName } from "./auth";
 import { builtApp } from "./built-app.test.helper";
 import { startHermeticServer, type HermeticServer } from "./testing/hermetic-server";
-import { implementationDigest } from "./spec-review";
+import { ReviewedCode } from "./session-spec-code";
 import { comparePromise, passages } from "./spec-comparison";
 import { launchTourBrowser } from "./tours/browser";
 
@@ -458,7 +458,7 @@ async function writeFixture(dirs: { scratch: string; agentDir: string; work: str
 
   // Review digests: a review is current only while the promise's revision AND the implementation content still match.
   write(join(shop, "src/cart/empty-view.ts"), "export const view = 1;\n");
-  const digest = (root: string, files: string[]) => implementationDigest(root, files);
+  const digest = (root: string, files: string[]) => new ReviewedCode().digest(root, files);
   const dV2Total = await digest(shopRoot, ["src/cart/total.ts"]);
   const dV2Discount = await digest(shopRoot, ["src/cart/discount.ts"]);
   const dFixTotal = await digest(shopRoot, ["src/cart/total.ts"]);

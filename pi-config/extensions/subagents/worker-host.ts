@@ -57,6 +57,21 @@ export interface WorkerSpec {
 	    without, which this worker does without too, with nothing of its folder loaded. Stamped by Sova's worker host
 	    from the parent chat, never taken from the request; absent = an ordinary parent. */
 	check?: { remove: string[] };
+	/** From the request: the review it is started for (Sova's server makes its seat, and refuses the start with why). */
+	review?: WorkerReview;
+	/** From the request: the worker of the same parent it takes over from. */
+	succeeds?: string;
+	/** What the chat calls it, for its record: a label, never who it is. */
+	name?: string;
+	/** Whether its chat had Spec on when it was started or resumed, its seat in a review (opaque here) and the sessions
+	    it took over from. Stamped by Sova's server on its record before its process starts, never taken from the request. */
+	served?: { spec: boolean; seat?: unknown; took?: string[] };
+}
+/** The review of a finished draft a worker is started for, and its part in it. `root`: the folder that holds the draft. */
+export interface WorkerReview {
+	draft: string;
+	root?: string;
+	duty: "alone" | "reviewer" | "last" | "coordinator";
 }
 
 /** How its session file comes to be, before the chat opens it. */
@@ -108,6 +123,9 @@ export interface WorkerHost {
 	/** Why this parent can't start a worker asked for so, or null: agent_spawn's and the team tools' own fields, asked of
 	    every spec before anything of it is resolved. Absent: this parent may ask for anything. */
 	refuses?(spec: Readonly<Record<string, unknown>>): string | null;
+	/** Why nobody can be started for this review, in the server's own sentence, or null: asked before anything of a batch
+	    starts, so the chat reads it as its call's answer. Absent, or no answer from an older server: the start says it. */
+	review?(review: WorkerReview): Promise<string | null | undefined>;
 	start(req: WorkerStart): Promise<WorkerRef>;
 	/** `images`: pictures sent with the text, as a start's are (a Lookbook's Creative Director seeing a pasted screenshot). */
 	send(chatId: string, input: { text: string; delivery: "prompt" | "steer" | "followUp"; key: string; images?: WorkerStart["images"] }): Promise<{ queued: boolean }>;

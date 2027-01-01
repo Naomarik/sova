@@ -6,8 +6,11 @@
  *
  *   POST <SOVA_URL>/api/worktrees/mark
  *   x-sova-token: <the operator token>   x-sova-caller: <this chat's own key, SOVA_CALLER_KEY>
- *   { "action": "done" | "undone", "path": <worktree top level>, "branch": <branch>, "commit": <full head sha>, "unchecked"?: <text> }
+ *   { "action": "done" | "undone" | "official", "path": <worktree top level>, "branch": <branch>, "commit": <full head sha>, "unchecked"?: <text>, "call"?: <tool call id> }
  *   → 200 { ok: true, state, text }   → 4xx/5xx { ok: false, error }
+ *
+ * `official` marks nothing: it asks whether the branch's spec drafts may be made official in a branch that isn't the
+ * default one, which they may not while their review is owed.
  *
  * The caller key alone says which chat asks, so only the chat that owns the branch can set or clear its mark (the
  * server checks that, never this file). A chat Sova didn't start (no SOVA_URL or no caller key) can't mark anything.
@@ -27,7 +30,7 @@ export const UNCHECKED_MAX = 300;
 /** How long the tool waits for the server's answer. */
 export const MARK_TIMEOUT_MS = 20_000;
 
-export type MarkAction = "done" | "undone";
+export type MarkAction = "done" | "undone" | "official";
 
 export interface MarkRequest {
 	action: MarkAction;
@@ -38,14 +41,17 @@ export interface MarkRequest {
 	commit: string;
 	/** done: what the chat didn't verify, one short line. */
 	unchecked?: string;
+	/** The tool call it is: the mark links to the reply that made it. */
+	call?: string;
 }
 
 /** What the branch reads as after the call: Ready to land (queue on), Done (queue off or no queue), still kept from
- *  Ready (`blocked`; the text names what), or the mark taken back (`cleared`). */
-export type MarkState = "ready" | "done" | "blocked" | "cleared";
-export const MARK_STATES: readonly MarkState[] = ["ready", "done", "blocked", "cleared"];
+ *  Ready (`blocked`; the text names what), the mark taken back (`cleared`), or that its drafts may become `official`. */
+export type MarkState = "ready" | "done" | "blocked" | "cleared" | "official";
+export const MARK_STATES: readonly MarkState[] = ["ready", "done", "blocked", "cleared", "official"];
 
-export type MarkAnswer = { ok: true; state: MarkState; text: string } | { ok: false; error: string };
+/** `covers`: the drafts the mark covers, by name, where it was asked whether their work was reviewed; absent where it wasn't. */
+export type MarkAnswer = { ok: true; state: MarkState; text: string; covers?: string[] } | { ok: false; error: string };
 
 /** A "not checked" line as kept: one line, trimmed, at most UNCHECKED_MAX characters; empty → undefined. */
 export function cleanUnchecked(v: unknown): string | undefined {
@@ -61,14 +67,15 @@ const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 /** A request body as the server takes it; null when it isn't one (a "not checked" line longer than UNCHECKED_MAX
  *  once trimmed is refused, never cut: the tool sends it through cleanUnchecked first). */
 export function parseMarkRequest(v: unknown): MarkRequest | null {
-	if (!isRec(v) || (v.action !== "done" && v.action !== "undone")) return null;
+	if (!isRec(v) || (v.action !== "done" && v.action !== "undone" && v.action !== "official")) return null;
 	if (typeof v.path !== "string" || !v.path.startsWith("/") || v.path.length > 4096) return null;
 	if (typeof v.branch !== "string" || !v.branch || v.branch.length > 512) return null;
 	if (typeof v.commit !== "string" || !SHA.test(v.commit)) return null;
 	if (v.unchecked !== undefined && typeof v.unchecked !== "string") return null;
 	if (typeof v.unchecked === "string" && v.unchecked.replace(/\s+/g, " ").trim().length > UNCHECKED_MAX) return null;
+	if (v.call !== undefined && (typeof v.call !== "string" || v.call.length > 256)) return null;
 	const unchecked = v.action === "done" ? cleanUnchecked(v.unchecked) : undefined;
-	return { action: v.action, path: v.path, branch: v.branch, commit: v.commit, ...(unchecked ? { unchecked } : {}) };
+	return { action: v.action, path: v.path, branch: v.branch, commit: v.commit, ...(unchecked ? { unchecked } : {}), ...(v.call ? { call: v.call } : {}) };
 }
 
 /** pi's agent dir as pi resolves it: $PI_CODING_AGENT_DIR (a leading ~ expanded), else ~/.pi/agent. */
@@ -88,6 +95,9 @@ export function chatToken(env: NodeJS.ProcessEnv = process.env): string | null {
 		return null;
 	}
 }
+
+/** Whether Sova started this chat, so that its server can be asked. */
+export const inSova = (env: NodeJS.ProcessEnv = process.env): boolean => !!env.SOVA_URL?.trim() && !!env.SOVA_CALLER_KEY?.trim();
 
 /** Refused before any request: this chat has no way to reach Sova's server. */
 export const NOT_IN_SOVA = "Only Sova keeps a branch's done mark, and this chat wasn't started by Sova (it has no server address or chat key). Nothing was marked.";
@@ -110,6 +120,7 @@ export async function postMark(req: MarkRequest, env: NodeJS.ProcessEnv = proces
 			signal: AbortSignal.timeout(MARK_TIMEOUT_MS),
 		});
 	} catch (e) {
+		if (req.action === "official") return { ok: false, error: `Sova's server didn't answer (${e instanceof Error ? e.message : String(e)}), so nobody can say whether ${req.branch}'s spec drafts were reviewed. Try the merge again.` };
 		return { ok: false, error: `Sova's server didn't answer (${e instanceof Error ? e.message : String(e)}), so the mark wasn't changed as far as this chat knows. Try again once; if it fails again, say so to the user.` };
 	}
 	let body: unknown = null;
@@ -118,7 +129,7 @@ export async function postMark(req: MarkRequest, env: NodeJS.ProcessEnv = proces
 	} catch {
 		// not JSON: judged by its status below
 	}
-	if (isRec(body) && body.ok === true && typeof body.state === "string" && (MARK_STATES as readonly string[]).includes(body.state) && typeof body.text === "string") return { ok: true, state: body.state as MarkState, text: body.text };
+	if (isRec(body) && body.ok === true && typeof body.state === "string" && (MARK_STATES as readonly string[]).includes(body.state) && typeof body.text === "string") return { ok: true, state: body.state as MarkState, text: body.text, ...(Array.isArray(body.covers) ? { covers: body.covers.filter((x) => typeof x === "string") } : {}) };
 	if (isRec(body) && typeof body.error === "string" && body.error.trim()) return { ok: false, error: body.error };
 	return { ok: false, error: `Sova's server refused the mark (HTTP ${res.status}). Nothing was marked.` };
 }

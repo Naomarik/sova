@@ -8,9 +8,12 @@ and its two sentences) and w07 (a worktree-config worker whose tree has no mode 
 started by the engine). Since then only intended changes moved them: the spec block's trusted-tools line reads
 `SOVA_SPEC_CORE` first (al_1 q1), the built-in Claude profile plans on Opus where the login isn't known to include
 Fable, as here, and a main chat's spec block is followed by the agreed list's paragraph, its hand-over by
-`AGREED.md`, `align`'s create takes the draft a card of differences is about (`differences`), its `fix` op records how
-far a change on such a card got, its `to` says such a card may be set implementing with questions open, and
-`AGREED.md` marks the branch done with that card still open. They are the yardstick that keeps every prompt and tool where it is. The code is in
+`AGREED.md`, `align`'s create takes the draft a card of differences is about (`differences`), its `fix` op records
+who has a change such a card asked for, such a card's questions name the recorded difference they ask about
+(`finding`) and its options and answers what they come to (`outcome`), its `to` says such a card may be set implementing with questions open, and
+`AGREED.md` marks the branch done with that card still open, and `spec_review` left the recorded
+lists: Sova's server serves it, and a recorded chat runs in this process with no server. Its own tests have it
+(`server/review-callers.test.ts`, `server/chat-handle.test.ts`). They are the yardstick that keeps every prompt and tool where it is. The code is in
 `server/modes/tests/` (`harness.fixture.ts` says what a recording holds; `cases.fixture.ts` lists the cases).
 
 ```

@@ -3,7 +3,6 @@
 // (§chat.worktrees/ready-to-land). Drawn with Solid's SSR build (src/lib/align-card-ssr.mjs), as session-row.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkedLine, checkedMarkLine } from "../../shared/mark-line";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -50,9 +49,17 @@ test("a marked, ready row: Ready to land, the chat's mark, what it didn't check,
   assert.ok(text.indexOf("Chat: marked") < text.indexOf("Code:") && text.indexOf("Code:") < text.indexOf("Its chat has"), text);
 });
 
-test("a mark that says it was checked: its line whole, with no Not checked before it", () => {
-  const text = draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: checkedMarkLine(1) } }) }));
-  assert.ok(text.split("\n").includes(checkedLine(checkedMarkLine(1))!), text);
+test("a mark whose work was reviewed: Sova's own counts between the mark and what wasn't checked; none without a review", () => {
+  const marked = (mark: object) => draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: "the Safari layout", ...mark } }) }));
+  const text = marked({ reviewed: { matches: 36, differs: 4, unchecked: 2, open: 4 } });
+  assert.match(text, /marked done at c0ffee1\nReviewed when marked: 4 differences from what you agreed are open\. 2 couldn't be checked\.\nNot checked: the Safari layout\n/);
+  assert.match(text, /^.*Ready to land/m, "a difference left open holds nothing");
+  assert.doesNotMatch(marked({}), /Reviewed/);
+});
+
+test("an older mark that says it was checked: its line whole, with no Not checked before it", () => {
+  const text = draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: "checked; 1 difference not settled" } }) }));
+  assert.ok(text.split("\n").includes("Checked; 1 difference not settled"), text);
   assert.doesNotMatch(text, /Not checked/);
 });
 

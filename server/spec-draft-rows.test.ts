@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import type { SessionSummary } from '../shared/protocol';
 import { blockSentence, rowWords } from '../src/lib/session-spec';
+import { workView } from '../src/lib/spec-work';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'spec-draft-rows-')));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -201,12 +202,12 @@ test('a promise read first and changed by a shell is one row, a change and not a
   assert.deepEqual(rows.map(r => r.drafts.map(d => d.change)), [['rewritten']]);
 });
 
-test('reviewed though never recorded it is Checked; changed by a shell again, its words changed since', async () => {
+test('reviewed though never recorded it matches; changed by a shell again, its words changed since', async () => {
   const p = project();
   p.shell('claims/app/cart.md', 'Old total.', 'New total.');
   const recorded = fact(p, TOTAL, { kind: 'change' }), review = fact(p, TOTAL, { kind: 'review' });
   const [alone, both] = [chat(p.root, review), chat(p.root, [...recorded, ...review])];
-  assert.deepEqual([rowWords((await alone.rows())[0]!), rowWords((await both.rows())[0]!)], ['Checked', 'Checked']);
+  assert.deepEqual([rowWords((await alone.rows())[0]!), rowWords((await both.rows())[0]!)], ['Matches', 'Matches']);
   p.shell('claims/app/cart.md', 'New total.', 'Newer total.');
   assert.equal(rowWords((await both.rows())[0]!), 'Words changed since its check');
   assert.equal(rowWords((await alone.rows())[0]!), 'Words changed since its check');
@@ -282,6 +283,32 @@ test('where a file of the draft can’t be read the block says so, keeps the res
   assert.deepEqual([lost.groups[0]!.rows.map(r => [r.id, r.drafts[0]!.change]), !!lost.groups[0]!.works![0]!.promisesUnread], [[[SHIP, 'rewritten']], true]);
 });
 
+test('the head of Promises never counts while a file of the draft can’t be read, whatever rows are still known', async () => {
+  const p = project(), file = join(p.dir, 'draft.json'), had = readFileSync(file, 'utf8');
+  p.shell('claims/app/ship.md', 'Old cost.', 'New cost.');
+  const c = chat(p.root, fact(p, SHIP, { kind: 'change' })), head = async () => {
+    const group = (await c.view()).groups[0]!;
+    return [group.rows.length, workView(group.works![0]!, group.rows, { group, endReview: 'on' }).sections.find(s => s.key === 'promises')!.meta];
+  };
+  assert.deepEqual(await head(), [1, '1']);
+  const losses = { gone: () => rmSync(file), emptied: () => writeFileSync(file, ''), 'cut short': () => writeFileSync(file, had.slice(0, 40)), 'chmod 0': () => chmodSync(file, 0) };
+  for (const [what, lose] of Object.entries(losses)) {
+    lose();
+    // What was recorded under its name can be another draft's then, so none of it is a row of this one.
+    assert.deepEqual(await head(), [0, "Can't be read"], what);
+    rmSync(file, { force: true });
+    writeFileSync(file, had);
+  }
+  assert.deepEqual(await head(), [1, '1'], 'put back');
+  const claims = join(p.dir, 'spec/claims/app/ship.md'), words = readFileSync(claims, 'utf8');
+  rmSync(claims);
+  symlinkSync('cart.md', claims);
+  assert.deepEqual(await head(), [1, "Can't be read"], "a promise's own file: its row stays");
+  rmSync(claims);
+  writeFileSync(claims, words);
+  assert.deepEqual(await head(), [1, '1']);
+});
+
 test('while a promise’s file can’t be read, a recorded text shows only when it is what the chat kept last, and the readable ones stay the draft’s own', async () => {
   const p = project();
   p.shell('claims/app/ship.md', 'Old cost.', 'New cost.');
@@ -304,7 +331,7 @@ test('while a promise’s file can’t be read, a recorded text shows only when 
 });
 
 test('a whole draft that can’t be read keeps its rows from the chat’s copy, and a recorded text only when it is the one kept last', async () => {
-  for (const gone of ['spec', 'spec/manifest.json', 'base', 'draft.json', 'chmod 0']) for (const moved of [false, true]) {
+  for (const gone of ['spec', 'spec/manifest.json', 'base', 'chmod 0']) for (const moved of [false, true]) {
     const p = project();
     p.shell('claims/app/cart.md', 'Old total.', 'New total.');
     const recorded = fact(p, TOTAL, { kind: 'change' });
@@ -347,15 +374,15 @@ test('a reading kept from an earlier look gives way to any edit, also one that k
   assert.deepEqual(await first.now(), ['New total.', 'reworded', 'Was total.']);
 });
 
-test('a card of differences finds the row, and the fixed sentence, of a promise nobody recorded', async () => {
+test('a card of differences finds the row of a promise nobody recorded, and reads nothing from its words', async () => {
   const p = project();
   p.shell('claims/app/cart.md', 'Old total.', 'It was agreed that the total is live; this is not settled yet.');
   const at = '2026-12-30T10:00:00.000Z';
   const doc = { id: 'al_1', title: '1 place where this work differs from what you agreed', summary: 's', findings: [], approach: [], rejected: [], phase: 'open', next: { f: 0, a: 0, x: 0, q: 1 }, rev: 1, createdAt: at, updatedAt: at, differences: { draft: 'cart' },
     questions: [{ id: 'q1', topic: 'Total', ask: 'Which?', spec: TOTAL, recommendation: { choice: 'Keep', why: 'w' }, decision: { id: 'd1', text: 'Keep', ask: 'Which?', basis: 'stated', recordedBy: 'agent', at } }] };
   const c = chat(p.root, [tracks(p.root), call('a1', 'align'), { type: 'message', message: { role: 'toolResult', toolCallId: 'a1', toolName: 'align', isError: false, content: [{ type: 'text', text: 'ok' }], details: { v: 1, changes: [], line: '', doc } } }]);
-  const data = await c.view(), group = data.groups[0]!, [question] = group.works![0]!.differences!.questions;
-  assert.deepEqual([question!.row, question!.unsettled, group.works![0]!.differences!.notApplied], [group.rows[0]!.key, true, 1]);
+  const data = await c.view(), group = data.groups[0]!, [question] = group.works![0]!.differing!.list;
+  assert.deepEqual([question!.row, question!.state, group.rows[0]!.drafts[0]!.open], [group.rows[0]!.key, 'not-known', undefined]);
 });
 
 test('kept rows past the limit are said, and never make the work read as all landed', async () => {

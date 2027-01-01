@@ -31,6 +31,8 @@ import { frameMember } from "./member-frame";
 
 /** The text a call gets when the chat's process can't be reached (design §2.5). */
 export const UNREACHABLE = "The chat's process is not reachable right now.";
+/** What a served call hears when it names another chat or session than its link's. */
+const NOT_THIS_CHAT = "Refused: this call names another chat than the one it came from.";
 /** How long a command waits for a chat whose link is down to be linked again (a reconnect, a reload). */
 export const RELINK_WAIT_MS = 15_000;
 /** The wait in use (tests shorten it), as server/ws.ts openRetry. */
@@ -776,7 +778,10 @@ export class RemoteChatHandle extends ChatHandle {
     const abort = new AbortController();
     this.running.set(call.effectId, abort);
     try {
+      // Who calls is the link's chat, by this server's own record of it: the frame is the process's word, and never decides it.
+      if (call.chatId !== this.path) throw new Error(NOT_THIS_CHAT);
       const snap = await fileSnapshot(this.path, f.ctx);
+      if (snap.id !== null && f.ctx.sessionId !== snap.id) throw new Error(NOT_THIS_CHAT);
       const ctx = snap.ctx;
       // What the call reads of the chat is its file as it stood, plus what it wrote since; its writes
       // and nested tools are calls back to the chat, within this call (§app.harness/session-special).

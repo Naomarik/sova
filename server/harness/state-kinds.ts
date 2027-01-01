@@ -104,9 +104,9 @@ export const SPEC_HISTORY = kind<SpecHistoryEvent>("sova-spec-history", "branch-
   return d as SpecHistoryEvent;
 });
 
-export interface SpecKeptRow { id: string; title: string; change: "added" | "rewritten" | "removed" | "details"; words?: string; /** How many differences its words said aren't settled yet; none, or a copy from before this was kept, says nothing. */ open?: number }
-/** A draft's agreed list as it last stood, and what sat beside it (§app.subagents-pane/spec-tab-kept): what a chat
-    still shows once the draft's folder is gone. `list` and `rows` only when they changed since that draft's newest record. */
+export interface SpecKeptRow { id: string; title: string; change: "added" | "rewritten" | "removed" | "details"; words?: string }
+/** A draft's agreed list as it last stood, and what sat beside it, as chats kept it before a piece of work had a record of
+    its own (read by migrations/spec-kept-copies; nothing writes it any more). `list` and `rows` only when they changed since that draft's newest record. */
 export interface SpecKeptData {
   v: 1;
   root: string;
@@ -135,9 +135,6 @@ export const SPEC_KEPT_ROWS = 500;
 const keptRows = (rows: unknown) => Array.isArray(rows) && rows.length <= SPEC_KEPT_ROWS && rows.every((r) => isRecord(r) && filled(r.id) && r.id.startsWith("§")
   && typeof r.title === "string" && ["added", "rewritten", "removed", "details"].includes(r.change as string)
   && (r.words === undefined || (filled(r.words) && /^[0-9a-f]{64}$/.test(r.words))));
-const badOpen = (r: SpecKeptRow) => r.open !== undefined && !(Number.isInteger(r.open) && r.open > 0);
-/** An `open` that makes no sense reads as none, and never costs the list beside it. */
-const openRows = <R extends SpecKeptRow>(rows: R[]): R[] => rows.some(badOpen) ? rows.map((r) => { if (!badOpen(r)) return r; const { open: _, ...rest } = r; return rest as R; }) : rows;
 export const SPEC_KEPT = kind<SpecKeptData>("sova-spec-kept", "branch-list", (d) => {
   if (!isRecord(d) || d.v !== 1 || !filled(d.root) || !isAbsolute(d.root) || !Number.isFinite(d.at)
     || !filled(d.draft) || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(d.draft)) return null;
@@ -151,8 +148,7 @@ export const SPEC_KEPT = kind<SpecKeptData>("sova-spec-kept", "branch-list", (d)
   if (e !== undefined && (!isRecord(e) || !keptRows(e.rows) || !(e.rows as { at?: unknown }[]).every((r) => r.at === undefined || (Number.isInteger(r.at) && (r.at as number) >= 0))
     || !Array.isArray(e.gone) || !e.gone.every(filled) || !filled(e.sum))) return null;
   if (d.moreRows !== undefined && (!(rows ?? e) || !Number.isInteger(d.moreRows) || (d.moreRows as number) < 1)) return null;
-  const kept = d as SpecKeptData, all = kept.rows && openRows(kept.rows), some = kept.edits && openRows(kept.edits.rows);
-  return all === kept.rows && some === kept.edits?.rows ? kept : { ...kept, ...(all ? { rows: all } : {}), ...(some ? { edits: { ...kept.edits!, rows: some } } : {}) };
+  return d as SpecKeptData;
 });
 
 /** A rewind's marker (harness/pi/history-ops `rewindSession`): pi's leaf on reopen, and insights' rewinds. Any body

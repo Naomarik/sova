@@ -50,7 +50,7 @@ export const MAX_SUBJECT_CHARS = 120;
 export const MAX_NOTE_CHARS = 200;
 export const MAX_INBOX_IDS = 20;
 /** Stated in team_msg, team_ask and team_steer (§app.teams/inbox). */
-export const MESSAGE_LIMIT_TEXT = "At most 8,000 characters; for longer, write a file and send its path.";
+export const MESSAGE_LIMIT_TEXT = "At most 8,000 characters; for longer, write a file in the chat's shared folder ($SOVA_SHARED_DIR) and send its path.";
 const ITEM_ID = /^i_[0-9a-z]{1,12}$/;
 export type MonitorNotice = "wrap-up" | "pause" | "resume";
 export const isMonitorNotice = (value: unknown): value is MonitorNotice => typeof value === "string" && NOTICES.has(value);
@@ -211,6 +211,16 @@ export function decodeMemberContext(raw: string | undefined): MemberContext | un
 		version: 1, teamId, teamName, workerId, role, orchestrator, dir,
 		...(duty === undefined ? {} : { duty }), ...(coordinated ? { coordinated: true } : {}), ...(successorOf === undefined ? {} : { successorOf }),
 	};
+}
+
+/**
+ * What a worker is to its team, from its member record alone. "unreadable" is a record that is there and can't be
+ * decoded: whoever withholds something from a monitor withholds it then too, since nothing says it isn't one.
+ */
+export function memberStanding(raw: string | undefined): "none" | "member" | "coordinator" | "monitor" | "unreadable" {
+	if (raw === undefined) return "none";
+	const me = decodeMemberContext(raw);
+	return me === undefined ? "unreadable" : (me.duty ?? "member");
 }
 
 export function decodeRequest(value: unknown): MailboxRequest | undefined {

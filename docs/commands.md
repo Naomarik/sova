@@ -37,7 +37,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
 | Document/window keydown listeners | 17 |
-| Hand-written tool specs | 161 |
+| Hand-written tool specs | 162 |
 
 ## Catalogue entries
 
@@ -1351,7 +1351,7 @@ Per file, the tool names its object literals declare (`<computed: …>` where th
 | `server/baton-read-link.ts` | 1 | `read_link` |
 | `server/baton-told.ts` | 1 | `<computed: t.name>` |
 | `server/baton-wrapup.ts` | 1 | `write_profile_updates` |
-| `server/chat-handle.ts` | 4 | `<computed: shorthand name>`, `<computed: spec.name>`, `@powers.send`, `trial_served_sleep` |
+| `server/chat-handle.ts` | 5 | `<computed: shorthand name>`, `<computed: spec.name>`, `@align.card`, `@powers.send`, `trial_served_sleep` |
 | `server/conversation-draft-routes.ts` | 3 | `sova_draft_specs`, `sova_draft_approve`, `sova_draft_build` |
 | `server/conversation-draft-tools.ts` | 3 | `requirement_drop`, `requirements_summary`, `requirements_confirm` |
 | `server/create-settings-tool.ts` | 1 | `sova_settings` |
@@ -1382,7 +1382,7 @@ Per file, the tool names its object literals declare (`<computed: …>` where th
 | `server/session-powers.ts` | 4 | `session_list`, `session_detail`, `session_read`, `session_send` |
 | `server/spec-coding-tool.ts` | 1 | `<computed: SPEC_CODING_TOOL>` |
 | `server/spec-lookup.ts` | 2 | `spec_lookup`, `code_read` |
-| `server/spec-review.ts` | 1 | `spec_review` |
+| `server/spec-work/tool.ts` | 1 | `spec_review` |
 | `server/topics.ts` | 2 | `queue_push`, `queue_open` |
 | `server/tours/tools.ts` | 3 | `<computed: RECORD_TOUR_TOOL>`, `<computed: SHOW_TOUR_TOOL>`, `<computed: SHOW_TOUR_TOOL>` |
 | `server/transcript-cards-tool.ts` | 1 | `<computed: CARD_TOOL>` |

@@ -1798,8 +1798,8 @@ export const getSessionSpec = (path: string, signal: AbortSignal) =>
 export const getSessionSpecDetail = (path: string, key: string, signal: AbortSignal) =>
   request<SessionSpecDetail>(`${sessionSpecPath(path)}&detail=${encodeURIComponent(key)}`, { cache: "no-store", signal });
 /** One part of a piece of work, whole: asked for only once it is opened. */
-export const getSessionSpecPart = (path: string, ask: { part: SpecPartName; work: string; report?: string }, signal: AbortSignal) =>
-  request<SpecPart>(`${sessionSpecPath(path)}&part=${ask.part}&work=${encodeURIComponent(ask.work)}${ask.report ? `&report=${encodeURIComponent(ask.report)}` : ""}`, { cache: "no-store", signal });
+export const getSessionSpecPart = (path: string, ask: { part: SpecPartName; work: string; report?: string; subject?: string }, signal: AbortSignal) =>
+  request<SpecPart>(`${sessionSpecPath(path)}&part=${ask.part}&work=${encodeURIComponent(ask.work)}${ask.report ? `&report=${encodeURIComponent(ask.report)}` : ""}${ask.subject ? `&subject=${encodeURIComponent(ask.subject)}` : ""}`, { cache: "no-store", signal });
 /** Files people sent the project (§app.organizations/files-card). */
 export const getProjectFiles = (projectId: string) => request<ProjectFilesAnswer>(`${projectPath(projectId)}/files`, { cache: "no-store" });
 export const projectFileHref = (projectId: string, id: string): string => `${projectPath(projectId)}/files/${encodeURIComponent(id)}`;

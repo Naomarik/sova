@@ -2,11 +2,10 @@
 // `graph` (one paged payload) and `impact --near` (one reverse hop). Node stdlib only; never writes.
 // map.mjs and where.mjs build on the index here.
 import { posix } from "node:path";
-import { aboutNotes } from "./fields.mjs";
+import { aboutNotes, openOf } from "./fields.mjs";
 import { mask, namedIn, whatOf, whyOf, titleOf, sizeOf, kb, fingerprintOf, tokenFor, decodeToken, boundedRefusal, emit, sizeIn, isBuilt, mixedCause }
   from "./toc.mjs";
 import { marksText as marksTextFrom } from "./checks.mjs";
-import { hasOpenDifference } from "./open-difference.mjs";
 
 const ID_RE = /^§[a-z][a-z-]*(?:\.[a-z][a-z-]*)?\/[a-z][a-z-]*$/;
 
@@ -160,8 +159,9 @@ export function agreedCounts(ctx, ids) {
 export const agreedText = (a) => (a
   ? `agreed (decision), not built: ${a.notBuilt} of ${a.agreed} agreed${a.notBuilt ? ` · decided ${a.oldest}${a.newest !== a.oldest ? ` … ${a.newest}` : ""}` : ""}`
   : "agreed-not-built: no record here carries agreed");
-// One record's agreement, as the views print it: who decided and when, never that they read this text.
-export const agreementOf = (rec, text = "") => { const a = agreedOf(rec); return a ? { agreed: { by: rec.agreed.by, at: a.at, ...(hasOpenDifference(text) ? { older: true } : {}) }, built: isBuilt(rec) } : {}; };
+// One record's agreement, as the views print it: who decided and when, never that they read this text. While a
+// difference is open on it, it is older than the text.
+export const agreementOf = (rec) => { const a = agreedOf(rec); return a ? { agreed: { by: rec.agreed.by, at: a.at, ...(openOf(rec).open ? { older: true } : {}) }, built: isBuilt(rec) } : {}; };
 export const agreementText = (e) => (e.agreed ? ` · agreed (decision) ${e.agreed.at} by ${e.agreed.by}, ${e.built ? "built" : "not built"}${e.agreed.older ? " · older than the text" : ""}` : "");
 
 // ---------------------------------------------------------------- bounded pages
@@ -194,7 +194,7 @@ export function graphPayload(ix) {
     const d = ctx.decls.get(id), rec = ctx.claims.get(id), w = whatOf(d);
     return { id, kind: rec.kind, level: d.level, namespace: namespaceOf(id), area: ix.areaOf(id), title: titleOf(d), what: w.what, whatSource: w.whatSource,
       ...labelsOf(rec), ...sizeOf(ctx, id), file: d.file, lines: d.lines, requires: rec.requires === undefined ? null : rec.requires.length, code: (rec.code ?? []).length,
-      ...(rec.core === true ? { core: true } : {}), ...(agreedOf(rec) ? { agreed: rec.agreed } : {}) };
+      ...(rec.core === true ? { core: true } : {}), ...openOf(rec), ...(agreedOf(rec) ? { agreed: rec.agreed } : {}) };
   });
   const edges = [];
   const known = (to) => (ctx.claims.has(to) && ctx.decls.has(to) ? {} : { dangling: true });

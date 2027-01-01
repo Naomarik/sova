@@ -38,7 +38,7 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   exactly one single-line `sh` block. The census hook reads `WRITING.md`, then for a chat `AGREED.md`,
   from the installed tools at hand-over (`CensusHook.takeProcedure`), including a main chat's first
   touch of a draft holding an agreed list (`touchesListedDraft`). `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin them: every flag they spell is parsed by its command, the
-  procedure's `--doc-only` cases are the draft tool's own, and each text's word count is capped (`AGREED.md` is at its 1,500-word cap: raise a cap before dropping a word that carries a rule). `subagents/spec-brief.ts`
+  procedure's `--doc-only` cases are the draft tool's own, and each text's word count is capped (`AGREED.md` is near its 1,500-word cap: raise a cap before dropping a word that carries a rule). `subagents/spec-brief.ts`
   quotes rules from both by anchor, so moving a rule can break the worker brief, and `SPEC_WORKER_NOTE` must equal
   the procedure's Workers paragraph.
 - **A change to the short part needs a measured run.** Since al_3 (round 3 of the context test), a change to
@@ -46,8 +46,8 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   `WRITING.md` or `AGREED.md` change needs its tests and a changelog entry.
 - **Nothing kept beside a draft can hold a landing by what it says.** No reading of a draft for landing or readiness
   opens `agreed.md`, `first-wording/` or `reports/`; in the draft tool only `first-wording` and `reworded` open the
-  first two, and readiness before the done mark only checks that `reports/check.md` exists and is non-empty when spec
-  mode and End review are on and a listed draft holds both the agreed list and its first wording. They never count as uncommitted
+  first two. The done mark is apart from that: with spec mode and End review on it waits for the reviews in the work's
+  record, and reads `agreed.md` only for which lines need one. They never count as uncommitted
   files in any project, tracked, staged, modified or untracked, with or without an ignore file (`core/porcelain.mjs`).
   Which files are a draft's own, and which are kept beside it (`agreed.md`, `first-wording/`, `reports/`):
   `worktrees/draft-files.ts` (worktrees guide).
@@ -59,7 +59,7 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   machine, when a landing touches `spec/core/`, `spec/tests/replay/` or `mode/spec-guard.ts`. Without `SOVA_SPEC_REPLAY=1` every test in it skips.
 - **What Sova imports.** `server/spec-drafts-state.ts` imports `core/official.mjs` (types in `official.d.mts`), the
   one rule for whether a draft is official, and through it `sova-spec.mjs`. `server/merge-readiness.ts`,
-  `server/spec-kept.ts`, `server/spec-draft-rows.ts` (which promises a draft changes, for the Spec tab and the kept copy)
+  `server/spec-draft-rows.ts` (which promises a draft changes, for the Spec tab)
   and the Spec tab's readers (`server/session-spec-work.ts`, `server/session-spec-blocks.ts`)
   import `core/agreed.mjs` (types in `agreed.d.mts`). All stay free of work at import. An edit to one can break
   Sova's typecheck, readiness or Spec tab: run `pnpm run typecheck` and `pnpm test` too.
@@ -98,7 +98,7 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   (`tests/usage.test.mjs` pins it to the commands).
 - **`spec/AGREED.md` or `SPEC_AGREED_PARAGRAPH`:** the caps and pins in `mode/modes.test.ts` and `mode/spec-mode.test.ts`,
   `mode/spec-guard.test.ts` (the hand-over), the golden cases with spec on, the site page's "Keeping what you agreed",
-  and `subagents/agreed-handout.ts` where it tells a worker the same rule.
+  and `subagents/agreed-handout.ts` and `subagents/review-brief.ts` where they tell a worker or a reviewer the same rule.
 - **`spec-mode.md` or `spec/WRITING.md`:** `mode/modes.test.ts`'s and `mode/spec-mode.test.ts`'s pins, the brief's anchors
   (`subagents/spec-brief.test.ts`), the review flag-off fixture (`server/modes/tests/fixtures/align-flag-off-master.json`, for
   `spec-mode.md`), the site page, and an UPGRADING step.

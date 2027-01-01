@@ -10,11 +10,9 @@ import { dirname, join, resolve } from "node:path";
 import type { Browser, Locator, Page } from "playwright-core";
 import type { SessionSpecView } from "../shared/session-spec";
 import { authCookieName } from "./auth";
-import { lineEntry, readBranch } from "./harness/pi/reader";
-import { SPEC_KEPT } from "./harness/state-kinds";
-import { stateView } from "./harness/state-view";
+import { lineEntry } from "./harness/pi/reader";
 import { builtinHelpers } from "../pi-config/extensions/subagents/builtin-profiles.ts";
-import { type ModelControl, modelsJson, type Step, VERSION } from "./session-spec-model.test.helper";
+import { type ModelControl, modelsJson, type Step } from "./session-spec-model.test.helper";
 
 const ROOT = resolve(import.meta.dirname, "..");
 export const DRAFT_TOOL = join(ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs");
@@ -240,15 +238,12 @@ export class LiveChat {
     assert.deepEqual(refused.map((l) => JSON.stringify(l.message!.content).slice(0, 600)), [], "no tool refused a call");
   }
   results(tool: string) { return this.lines().flatMap((l) => (l.message?.role === "toolResult" && l.message.toolName === tool ? [{ id: l.id!, details: l.message.details }] : [])); }
-  /** What was kept of its lists, one per record. */
-  async kept() { return stateView(await readBranch(this.path)).list(SPEC_KEPT).map((r) => r.data); }
   view() { return call<Extract<SessionSpecView, { read: "ok" }>>(this.t, "GET", `/api/sessions/spec?path=${encodeURIComponent(this.path)}`); }
 }
 
 export const bash = (command: string): Step => ({ call: "bash", args: { command } });
 export const says = (text: string): Step => ({ say: text });
 const puts = (path: string, content: string): Step => ({ call: "write", args: { path, content } });
-export const NOT_SETTLED = (what: string) => `It was agreed that ${what}; this is not settled yet.`;
 
 /** The Land button's own request, from a page of the user's. */
 export async function landing(page: Page, tree: string) {
@@ -328,7 +323,6 @@ ${needs ? `\nNeeds you: ${needs}\n` : ""}`;
     return puts(join(this.dir, `reports/${name.replace(/ /g, "-")}.md`), `# Report: ${name}\n\n## ${pid(promise)}\n\n**Part**: all of it.\n**Built**: src/${promise}.ts, from ${SECRET_PATH} and 2026-12-30T09-33-07-057Z_${SECRET_CHAT}.jsonl\n**Met**: ${met}\n**Chose**: nothing.\n`);
   }
   division(lines: Record<string, string>) { return puts(join(this.dir, "reports/division.md"), `# Division\n\nFrom ${SECRET_PATH}.\n\n${Object.entries(lines).map(([n, who]) => `- ${pid(n)} — ${who}`).join("\n")}\n`); }
-  check() { return puts(join(this.dir, "reports/check.md"), `# Check of the boat rules\n\nMatches 0 of 3 promises, read in ${SECRET_PATH} (${SECRET_CHAT}).\n\n- The crew list shows full names.\n- Fuel is only in the total.\n- The plan is at the bottom.\n`); }
   /** The card of differences: one question for each promise. Without `mark`, an ordinary alignment about the same. */
   card(differ: Record<string, [topic: string, ask: string]>, mark = true): Step {
     const names = Object.keys(differ), n = names.length;
@@ -347,18 +341,6 @@ ${needs ? `\nNeeds you: ${needs}\n` : ""}`;
   private lines = 4;
   /** A line on the list for a decision, citing the message that made it. */
   listed(words: string): Late { return (turn) => ({ call: "edit", args: { path: join(this.dir, "agreed.md"), edits: [{ oldText: "\nLeft to us (", newText: `- A${++this.lines}. You accepted (${turn}, "${words}"): ${words}.\n\nLeft to us (` }] } }); }
-  private review(name: string, args: Record<string, unknown>, draft = true): Step { return { call: "spec_review", args: { id: pid(name), ...(draft ? { draft: this.draft } : {}), root: this.tree, ...args } }; }
-  /** The chat's word for a version it made by shell: only then is that version its own on record. */
-  attests(name: string, reason = "The user kept it as built."): Step { return this.review(name, { outcome: "intent", authored: true, reason }); }
-  /** Each promise compared with its code by the review tool, as spec/WRITING.md asks: begun, then reported with the version that
-   * gave. `draft` false: the draft isn't named, which the tool lets pass. */
-  finds(names: string[], outcome: "unchanged" | "updated" | "stale" | "disagreement", reason: string, draft = true): Step[] {
-    return names.flatMap((n) => [this.review(n, { outcome: "begin" }, draft), this.review(n, { outcome, version: VERSION, reason }, draft)]);
-  }
-  /** The same by who has just reworded them, with why. */
-  compares(names: string[], outcome: Parameters<Work["finds"]>[1], reason: string): Step[] {
-    return names.flatMap((n) => [this.attests(n, reason), ...this.finds([n], outcome, reason)]);
-  }
   notes(names: string[]) { return names.map((n) => this.draftTool("evidence", "--id", pid(n), "--by", "the chat", "--verification", "Read its code.", "--note")); }
   done(unchecked?: string): Step { return { call: "worktree", args: { action: "done", path: this.tree, ...(unchecked ? { unchecked } : {}) } }; }
 
@@ -465,7 +447,9 @@ export async function nothingPrivate(chat: LiveChat) {
   for (const g of view.groups) {
     for (const r of g.rows) all.push([`the detail of ${r.id}`, await call(chat.t, "GET", `${at}&detail=${r.key}`)]);
     for (const w of g.works ?? []) {
-      for (const part of ["agreed", "division", "check", "differences"]) all.push([part, await call(chat.t, "GET", `${at}&part=${part}&work=${w.key}`)]);
+      for (const part of ["agreed", "division", "check", "summary", "differing"]) all.push([part, await call(chat.t, "GET", `${at}&part=${part}&work=${w.key}`)]);
+      for (const e of w.earlier ?? []) for (const part of ["agreed", "differing"]) all.push([`${part} of the earlier work`, await call(chat.t, "GET", `${at}&part=${part}&work=${e.key}`)]);
+      for (const key of [...(w.review?.lines.open ?? []).map((l) => l.key), w.review?.journey.key]) if (key) all.push(["a review", await call(chat.t, "GET", `${at}&part=review&work=${w.key}&subject=${key}`)]);
       for (const r of w.reports) all.push([`the report of ${r.name}`, await call(chat.t, "GET", `${at}&part=report&work=${w.key}&report=${r.key}`)]);
     }
   }

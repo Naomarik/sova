@@ -1,15 +1,20 @@
 // What a draft with an agreed list keeps beside it, read for the Spec tab: the list, its first wording, the division,
 // the reports and the end check's report. One draft's own files, never the whole spec trees. Reads only.
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
+import { agreedStateFile, readAgreedState, workerKeyOf } from '../pi-config/extensions/mode/agreed-watch.ts';
+import { sessionDirKey } from '../pi-config/extensions/sandbox/shared-folder.ts';
+import { canonical } from '../pi-config/extensions/worktrees/state.ts';
 import { AGREED_FILE, FIRST_WORDING_DIR, needsYou, parseAgreed, REPORTS_DIR, rewordedPromises } from '../pi-config/extensions/spec/core/agreed.mjs';
 import { claimFileOf, claimsRootOf, dirKindsOf, ROOT_FILE } from '../pi-config/extensions/spec/core/layout.mjs';
 import { specFile, validPromise } from './spec-comparison';
 import type { DraftRow } from './spec-draft-rows';
-import type { KeptWork } from './spec-kept';
+import type { WorkCopy } from './spec-kept';
+import { agentRoot } from './state-root';
+import type { LineBy, LedgerUnread, Standing } from '../shared/spec-ledger';
 import type { HEntry } from '../shared/harness';
 import { reportSections, type ReportSection } from '../shared/spec-report';
-import type { SpecAgreed, SpecAgreedBlock, SpecBeside, SpecEarlier, SpecFirst, SpecMet, SpecReport, SpecUnread, SpecWas, SpecWork } from '../shared/session-spec';
+import type { SpecAgreed, SpecAgreedBlock, SpecBeside, SpecEarlier, SpecFirst, SpecReport, SpecUnread, SpecWas, SpecWork } from '../shared/session-spec';
 
 export const MAX_PART = 256 * 1024;
 export const MAX_REPORTS = 50;
@@ -75,19 +80,10 @@ export function draftsWithList(root: string, kept: ReadonlySet<string>): string[
 
 // ---------------------------------------------------------------- the division
 const ID = /§[\w-]+(?:[./][\w-]+)*/gu;
-const PUNCTUATION = /^[^\p{L}\p{N}]+/u;
-export interface Divided { line: string; nobody: boolean }
-/** Each promise named, by its whole id, with the first line that names it. */
-export function divisionLines(text: string): Map<string, Divided> {
-  const out = new Map<string, Divided>();
-  for (const raw of text.split(/\r?\n/)) {
-    const ids = raw.match(ID);
-    if (!ids) continue;
-    // Only the word itself, opening what the line says of the promise: "nobody else" and "nobody's" say something else.
-    const says = raw.replace(ID, '').replace(PUNCTUATION, '');
-    const nobody = /^nobody(?![\p{L}\p{N}'’]|\s+(?:else|but|except)\b)/iu.test(says);
-    for (const id of ids) if (!out.has(id)) out.set(id, { line: raw.trim(), nobody });
-  }
+/** Each promise named, by its whole id, with the first line that names it, as written. */
+export function divisionLines(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const raw of text.split(/\r?\n/)) for (const id of raw.match(ID) ?? []) if (!out.has(id)) out.set(id, raw.trim());
   return out;
 }
 
@@ -117,25 +113,6 @@ export function namedFirst<T>(items: readonly T[], nameOf: (item: T) => string, 
 }
 
 // ---------------------------------------------------------------- the reports
-const FIELD = /^\s*(?:[-*+]\s+)?(?:\*\*|__)?(Part|Built|Met|Chose|Not checked)\b(?:\*\*|__)?\s*(?:[:(—–-]|$)/i;
-const MET = /^\s*(?:[-*+]\s+)?(?:\*\*|__)?Met(?:\*\*|__)?\s*[:—–-]\s*(.*)$/i;
-/** What starts a block of its own, so the line above it had ended. */
-const BLOCK = /^\s*(?:$|[-*+]\s|\d+[.)]\s|#{1,6}\s|>|\||`{3}|~{3})/;
-/** Whether a section opens its answer with yes as a whole sentence: "yes", or "Yes." with the evidence after it. A yes
- * with anything more in its own sentence, on the next line too, is only "reported". */
-function plainYes(lines: string[]): boolean {
-  let met = 0;
-  for (const [i, line] of lines.entries()) {
-    const value = MET.exec(line)?.[1];
-    if (value === undefined) continue;
-    met++;
-    const says = value.replace(/[*_]/g, '').trim();
-    if (/^yes\.(?:\s|$)/i.test(says)) continue;
-    const next = lines[i + 1] ?? '';
-    if (!/^yes$/i.test(says) || (!BLOCK.test(next) && !FIELD.test(next))) return false;
-  }
-  return met > 0;
-}
 /** The promises a report without a section for any of them covers: those its title names, and what stands between that and
  * the next heading. One with no "## " heading at all has only its first paragraph there. */
 function openingIds(sections: readonly ReportSection[]): string[] {
@@ -151,26 +128,39 @@ function openingIds(sections: readonly ReportSection[]): string[] {
   const text = [title?.heading ?? '', ...lines.filter(l => !l.quoted).map(l => l.text)].join('\n');
   return (text.match(ID) ?? []).filter(validPromise);
 }
-/** The promises a title ends with, in brackets: they are no part of whose report it is. */
-const TITLE_IDS = /(?:\s{0,8}\([`*_]*§[^()]*\))+$/u;
-export interface Told { name?: string; empty: boolean; promises: Map<string, SpecMet> }
+/** empty: nothing in it but the title Sova writes as it makes the file. */
+export interface Told { empty: boolean; promises: string[] }
 export function readReport(text: string): Told {
   const lines = text.split(/\r?\n/);
   const title = lines.findIndex(l => l.trim());
-  const titled = /^#\s+Report:\s*(\S.*)$/.exec(lines[title]?.trimEnd() ?? '')?.[1];
-  const name = titled?.replace(TITLE_IDS, '').trimEnd() || undefined;
-  const empty = !lines.some((l, i) => l.trim() && !(i === title && titled !== undefined));
-  const promises = new Map<string, SpecMet>();
-  const sections = reportSections(text);
-  for (const { ids, lines: section } of sections) {
-    // What a report quotes in a code block answers nothing.
-    const met: SpecMet = ids.length === 1 && plainYes(section.map(l => l.quoted ? '```' : l.text)) ? 'yes' : 'said';
-    // A promise reported twice in one file is met only when both say so.
-    for (const id of ids) promises.set(id, promises.get(id) === 'said' ? 'said' : met);
+  const empty = !lines.some((l, i) => l.trim() && !(i === title && /^#\s+Report:\s*\S/.test(l)));
+  const sections = reportSections(text), promises = [...new Set(sections.flatMap(({ ids }) => ids))];
+  return { empty, promises: promises.length || empty ? promises : [...new Set(openingIds(sections))] };
+}
+
+/** One worker, whichever chat started it. */
+export const workerOf = (chat: string, worker: string): string => workerKeyOf(sessionDirKey(chat, ''), worker);
+/** Names each report by the worker Sova gave that very file to, as it saved it at that worker's start. What the report calls
+ * itself is never read: one with no such path goes by its file. Given to several, as a folder and a name used again can have
+ * it, it is the one's who recorded a result in this very work; with none or several of those nobody can say, and it goes by
+ * its file too. `results`: the names they recorded under. */
+export function ownReports(works: readonly WorkFacts[], workers: Iterable<string>, results: ReadonlyMap<string, string>, recordedBy: (by: LineBy) => string): void {
+  const states = [...new Set(workers)].flatMap(worker => { const state = readAgreedState(agreedStateFile(agentRoot(), worker)); return state ? [{ worker, state }] : []; });
+  for (const work of works) {
+    work.owners = new Map();
+    const here = new Set(work.record?.st?.results.map(r => recordedBy(r.by))), holders = new Map<SpecWork['reports'][number], { worker: string; name?: string }[]>();
+    for (const { worker, state } of states) {
+      const given = state.drafts[work.draft]?.report, file = given && canonical(dirname(given)) === canonical(join(draftPath(work.root, work.draft), REPORTS_DIR)) ? basename(given) : undefined;
+      const report = file && work.wire.reports.find(r => work.files.get(r.key) === file);
+      if (report) holders.set(report, [...holders.get(report) ?? [], { worker, name: state.worker?.name }]);
+    }
+    for (const [report, all] of holders) {
+      const [owner, other] = all.length > 1 ? all.filter(h => here.has(h.worker)) : all;
+      if (!owner || other) continue;
+      work.owners.set(report.key, owner.worker);
+      report.name = results.get(owner.worker) ?? owner.name ?? report.name;
+    }
   }
-  // In a form of its own it says no promise is met, whatever stands in it.
-  if (!promises.size && !empty) for (const id of openingIds(sections)) promises.set(id, 'said');
-  return { name, empty, promises };
 }
 
 // ---------------------------------------------------------------- one draft
@@ -179,30 +169,42 @@ export interface WorkFacts {
   root: string;
   draft: string;
   wire: SpecWork;
-  /** When this draft was made, epoch ms, where that is known: what was recorded before that was in another of its name. */
+  /** When this draft was made, epoch ms, where that is known: what was recorded before that was in another of its name.
+   * Infinity where its own file is lost: nobody can say that any of it was in this one. */
   made?: number;
   /** The chat's kept copy of this very draft: what it is shown from once the draft is gone. */
-  copy?: KeptWork;
+  copy?: WorkCopy;
   /** The drafts of its name in its folder before it that the chat has a copy of, oldest first. What was marked or landed
    * from `from` on, where that is known, and before `before`, epoch ms, was in that one. */
-  earlier?: { wire: SpecEarlier; copy: KeptWork; from?: number; before: number }[];
+  earlier?: { wire: SpecEarlier; copy: WorkCopy; from?: number; before: number; record?: WorkRecord }[];
   /** What the list's Needs you says, whole, one per entry. */
   needs: string[];
   /** The numbers of its lines, A1 on. */
   lines: string[];
   /** The chats the headers of its list, and of those before it, name. */
   chats: string[];
-  division: Map<string, Divided>;
+  division: Map<string, string>;
+  /** What stands in the end check's report: from before reviews were recorded the check's own, since then its coordinator's summary. */
+  check: SpecBeside;
   /** Report file by its key: the only way a caller's key becomes a file. */
   files: Map<string, string>;
-  told: Map<string, Map<string, SpecMet>>;
+  /** Whose each is, by its key, where Sova gave it to one: workerOf's key. */
+  owners?: Map<string, string>;
+  /** Its work's identity, once it has one. */
+  id?: string;
+  /** What Sova recorded of it: absent where nothing is. */
+  record?: WorkRecord;
+  /** The done mark needs its promises reviewed, by reviewers who didn't build them. */
+  needed?: boolean;
   /** What the draft changes. Absent when nobody can say: a copy from before the chat kept its rows, or no list. */
   drafted?: Drafted;
   /** Each promise against the first wording, by its id (firstStates). */
   first?: FirstStates;
 }
+/** A work's own record, as it stands for the draft there now, or for what was kept of it. */
+export interface WorkRecord { id: string; st?: Standing; unread?: LedgerUnread }
 /** open: of a row from the copy, how many differences its words said aren't settled. */
-export type DraftedRow = Omit<DraftRow, 'file'> & { open?: number };
+export type DraftedRow = Omit<DraftRow, 'file'> & { open?: number; said?: string };
 /** The promises a draft changes: from its files, or once they are gone from the chat's copy, which holds no wording. */
 export interface Drafted {
   kept: boolean;
@@ -211,6 +213,8 @@ export interface Drafted {
   undone: Map<string, string>;
   /** The draft is there, but what these are in can't be read: as the chat kept them last. */
   lost?: Map<string, DraftedRow>;
+  /** The differences that the headings of its promises' areas list, by the heading's id. */
+  headings?: Map<string, readonly string[]>;
   /** Some may be missing from `rows`. */
   partial: boolean;
   /** When the copy was kept, epoch ms. */
@@ -226,23 +230,25 @@ function listFacts(text: string) {
     chats: sections.flatMap(s => s.chat ? [s.chat] : []),
   };
 }
-/** The chats a draft's list names; null for lines above any header. */
+/** The chats a list names; null for lines above any header. */
+export const listChats = (text: string): (string | null)[] => parseAgreed(text).sections.map(s => s.chat);
+/** The same of a draft's own list; null for lines above any header. */
 export function chatsOf(root: string, draft: string): (string | null)[] {
   const list = readPart(root, draft, AGREED_FILE);
-  return list.state === 'ok' ? parseAgreed(list.text).sections.map(s => s.chat) : [];
+  return list.state === 'ok' ? listChats(list.text) : [];
 }
-const nothing = { needs: [], lines: [], chats: [], division: new Map(), files: new Map(), told: new Map() };
+const nothing = { check: { state: 'none' } as SpecBeside, needs: [], lines: [], chats: [], division: new Map(), files: new Map() };
 
 /** The chat's copy of a draft's list, where it is all there is: the file alone is gone, or blank. One that can't be read says so itself. */
-export const keptInstead = (list: Part, copy: KeptWork | undefined): KeptWork['list'] | undefined =>
+export const keptInstead = (list: Part, copy: WorkCopy | undefined): WorkCopy['list'] | undefined =>
   list.state === 'none' || (list.state === 'ok' && !list.text.trim()) ? copy?.list : undefined;
-const keptAgreed = (list: KeptWork['list'], count: ReturnType<typeof listFacts>['count']): SpecEarlier['agreed'] => ({ state: 'ok', ...count, ...(list.cut ? { cut: true } : {}) });
-const keptAt = ({ at }: KeptWork) => { const saved = iso(at); return saved ? { keptAt: saved } : {}; };
-const wasOf = ({ was: { checkAt, ...was } }: KeptWork): SpecWas => { const at = checkAt === undefined ? undefined : iso(checkAt); return { ...was, ...(at ? { checkAt: at } : {}) }; };
+const keptAgreed = (list: WorkCopy['list'], count: ReturnType<typeof listFacts>['count']): SpecEarlier['agreed'] => ({ state: 'ok', ...count, ...(list.cut ? { cut: true } : {}) });
+const keptAt = ({ at }: WorkCopy) => { const saved = iso(at); return saved ? { keptAt: saved } : {}; };
+const wasOf = ({ was: { checkAt, ...was } }: WorkCopy): SpecWas => { const at = checkAt === undefined ? undefined : iso(checkAt); return { ...was, ...(at ? { checkAt: at } : {}) }; };
 
 /** From the draft's folder. `copy`: the chat's own of this very draft, which says what was there before, and has its list
  * when the file is gone. Then what that list leaves to the user is asked no more. */
-export function readWork(root: string, draft: string, key: Key, group: string, copy?: KeptWork): WorkFacts {
+export function readWork(root: string, draft: string, key: Key, group: string, copy?: WorkCopy): WorkFacts {
   const workKey = key('work', group, draft);
   const list = readPart(root, draft, AGREED_FILE);
   const saved = keptInstead(list, copy);
@@ -258,14 +264,14 @@ export function readWork(root: string, draft: string, key: Key, group: string, c
 
   const dividing = readPart(root, draft, `${REPORTS_DIR}/${DIVISION}`), divided: Part = dividing.state === 'ok' && !dividing.text.trim() ? { state: 'none' } : dividing;
   const checked = readPart(root, draft, `${REPORTS_DIR}/${CHECK}`);
-  const reports: SpecReport[] = [], files = new Map<string, string>(), told: WorkFacts['told'] = new Map();
-  let reportsUnread: SpecUnread | undefined;
+  const reports: SpecReport[] = [], files = new Map<string, string>();
+  let reportsUnread: SpecUnread | undefined, more = 0;
   const folder = entryAt(root, draft, REPORTS_DIR);
   if (folder.kind === 'folder') {
     let names: string[] = [];
     try { names = readdirSync(folder.path).filter(n => n.endsWith('.md') && n !== DIVISION && n !== CHECK).sort(); }
     catch (e) { reportsUnread = { why: failed(e) }; }
-    if (names.length > MAX_REPORTS) reportsUnread = { why: `there are ${names.length}, and only the first ${MAX_REPORTS} are read` };
+    more = Math.max(0, names.length - MAX_REPORTS);
     for (const file of names.slice(0, MAX_REPORTS)) {
       const reportKey = key('report', workKey, file), stem = file.slice(0, -3);
       const part = readPart(root, draft, `${REPORTS_DIR}/${file}`);
@@ -276,39 +282,36 @@ export function readWork(root: string, draft: string, key: Key, group: string, c
         reports.push({ key: reportKey, name: stem, promises: [], unreadable });
         continue;
       }
-      const { name, empty, promises } = readReport(part.text);
-      told.set(reportKey, promises);
-      reports.push({ key: reportKey, name: name ?? stem, promises: [...promises.keys()], at: part.at, ...(empty ? { empty: true as const } : {}), ...(part.text.trim() ? {} : { blank: true as const }) });
+      const { empty, promises } = readReport(part.text);
+      reports.push({ key: reportKey, name: stem, promises, at: part.at, ...(empty ? { empty: true as const } : {}), ...(part.text.trim() ? {} : { blank: true as const }) });
     }
   } else if (folder.kind !== 'none') reportsUnread = { why: folder.kind === 'bad' ? folder.why : 'it is not a folder' };
 
   return {
-    root, draft, files, told, ...(copy ? { copy } : {}), needs: saved ? [] : facts?.needs ?? [], lines: facts?.ids ?? [], chats: facts?.chats ?? [],
-    division: divided.state === 'ok' ? divisionLines(divided.text) : new Map(),
+    root, draft, files, ...(copy ? { copy } : {}), needs: saved ? [] : facts?.needs ?? [], lines: facts?.ids ?? [], chats: facts?.chats ?? [],
+    division: divided.state === 'ok' ? divisionLines(divided.text) : new Map(), check: checked.state === 'ok' && !checked.text.trim() ? { state: 'none' } : beside(checked),
     wire: {
       key: workKey, draft, source: 'files', ...(saved ? keptAt(copy!) : {}), agreed, ...(copy ? { was: wasOf(copy) } : {}), firstWording, division: beside(divided), reports,
-      ...(reportsUnread ? { reportsUnread } : {}),
-      check: checked.state === 'ok' && !checked.text.trim() ? { state: 'empty', at: checked.at } : beside(checked),
+      ...(reportsUnread ? { reportsUnread } : {}), ...(more ? { reportsMore: more } : {}),
     },
   };
 }
 
 /** From the chat's own copy, once the draft is gone. What sat beside the draft went with it; one never there isn't said. */
-export function keptWork(root: string, draft: string, kept: KeptWork, key: Key, group: string): WorkFacts {
+export function keptWork(root: string, draft: string, kept: WorkCopy, key: Key, group: string): WorkFacts {
   const facts = listFacts(kept.list.text), was = (there: boolean): SpecBeside => ({ state: there ? 'not-kept' : 'none' });
   return {
-    ...nothing, root, draft, copy: kept, needs: facts.needs, lines: facts.ids, chats: facts.chats,
+    ...nothing, root, draft, copy: kept, check: was(kept.beside.check), needs: facts.needs, lines: facts.ids, chats: facts.chats,
     wire: {
       key: key('work', group, draft), draft, source: 'kept', ...keptAt(kept),
       agreed: keptAgreed(kept.list, facts.count), was: wasOf(kept),
       firstWording: was(kept.beside.firstWording), division: was(kept.beside.division),
       reports: [], ...(kept.beside.reports ? { reportsNotKept: kept.beside.reports } : {}),
-      check: was(kept.beside.check),
     },
   };
 }
 /** What the chat's copy says of a draft whose block a later one of its name took over, and the chats its list names. */
-export function earlierWork(kept: KeptWork, key: Key, group: string): { wire: SpecEarlier; chats: string[] } {
+export function earlierWork(kept: WorkCopy, key: Key, group: string): { wire: SpecEarlier; chats: string[] } {
   const { count, chats } = listFacts(kept.list.text), made = kept.made === undefined ? undefined : iso(kept.made);
   return { chats, wire: { key: key('earlier', group, kept.draft, String(kept.made)), ...keptAt(kept), agreed: keptAgreed(kept.list, count),
     ...(kept.rows ? { promises: kept.rows.length + (kept.moreRows ?? 0) } : {}), was: wasOf(kept), ...(made ? { made } : {}) } };
@@ -316,7 +319,7 @@ export function earlierWork(kept: KeptWork, key: Key, group: string): { wire: Sp
 /** A card of differences whose list was never saved: nothing but the card. */
 export const unlistedWork = (root: string, draft: string, key: Key, group: string): WorkFacts => ({
   ...nothing, root, draft, wire: { key: key('work', group, draft), draft, source: draftThere(root, draft) ? 'files' : 'kept',
-    agreed: { state: 'none' }, firstWording: { state: 'none' }, division: { state: 'none' }, reports: [], check: { state: 'none' } },
+    agreed: { state: 'none' }, firstWording: { state: 'none' }, division: { state: 'none' }, reports: [] },
 });
 
 export type FirstStates = Map<string, { state: SpecFirst; words?: string; title: string }>;
@@ -359,7 +362,7 @@ export function agreedBlocks(text: string, session: string, branch: readonly HEn
   return parseAgreed(text).blocks.map((b): SpecAgreedBlock => {
     if (b.kind === 'chat') {
       here = !!session && b.chat === session;
-      return { kind: 'chat', here, ...(b.body ? { text: b.body } : {}) };
+      return { kind: 'chat', here };
     }
     if (b.kind !== 'line') return b.kind === 'left' || b.kind === 'needs' ? { kind: b.kind, text: b.text, body: b.body } : { kind: b.kind, text: b.text };
     const rowId = here ? replyRow(b.line.sources, branch) : undefined;

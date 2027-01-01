@@ -227,12 +227,11 @@ test('later reads preserve changes, independent drafts, version reasons and revi
   const data = await view(file, live);
   const row = data.groups[0]!.rows[0]!;
   assert.doesNotMatch(JSON.stringify(data), /words|reason|verified|digest/);
-  assert.deepEqual(row.drafts.map(d => [d.draft, d.change, d.check]), [['first', 'rewritten', 'current'], ['second', 'removed', 'never']]);
+  assert.deepEqual(row.drafts.map(d => [d.draft, d.change, d.review]), [['first', 'rewritten', 'matches'], ['second', 'removed', 'never']]);
   valid = false;
   for (const sources of [live, deps]) {
     const expanded = await detail(file, row.key, sources);
-    assert.equal(expanded.drafts[0]!.check, sources === live ? 'code' : 'unknown');
-    assert.equal(expanded.drafts[0]!.outcome, undefined);
+    assert.equal(expanded.drafts[0]!.review, sources === live ? 'code' : 'never');
     assert.equal(expanded.drafts[0]!.before, 'old words');
     assert.equal(expanded.drafts[0]!.reason, 'this reason');
     assert.equal(expanded.events.filter(e => e.kind === 'review').length, 1);
@@ -240,10 +239,10 @@ test('later reads preserve changes, independent drafts, version reasons and revi
 });
 
 test('a later parent disagreement supersedes a worker approval of the same revision and implementation', async () => {
-  const { implementationDigest } = await import('./spec-review');
+  const { ReviewedCode } = await import('./session-spec-code');
   const files = ['a.ts'];
   writeFileSync(join(root, files[0]!), 'implementation');
-  const digest = await implementationDigest(root, files);
+  const digest = await new ReviewedCode().digest(root, files);
   const review = (at: number, outcome: string) => history({ kind: 'review', files, digest, outcome, at, reason: outcome });
   const worker = session([{ type: 'custom', customType: 'subagents-worker-session', data: { v: 1 } },
     call('c', 'spec_review', {}), review(1000, 'updated')]);
@@ -254,10 +253,9 @@ test('a later parent disagreement supersedes a worker approval of the same revis
   const row = (await view(parent, sources)).groups[0]!.rows[0]!;
   const expanded = await detail(parent, row.key, sources);
   for (const draft of [row.drafts[0]!, expanded.drafts[0]!]) {
-    assert.equal(draft.check, 'current');
-    assert.equal(draft.outcome, 'disagreement');
+    assert.equal(draft.review, 'differs');
   }
-  assert.deepEqual(expanded.events.map(e => [e.actor, e.outcome ?? e.kind]), [['Worker 1', 'updated'], ['Chat', 'disagreement'], ['Chat', 'read']]);
+  assert.deepEqual(expanded.events.map(e => [e.actor, e.older ?? e.kind]), [['Worker 1', 'updated'], ['Chat', 'disagreement'], ['Chat', 'read']]);
 });
 
 test('private local identifiers are removed even from authored fields; relative source references survive', async () => {
@@ -321,10 +319,10 @@ const review = (over: Entry = {}) => history({ kind: 'review', files: ['a.ts'], 
 const firstDraft = async (path: string, sources: typeof liveSessionSpec) => (await view(path, sources)).groups[0]!.rows[0]!.drafts[0]!;
 
 test('an out-of-date check names its cause, and only one the record can prove', async () => {
-  const { implementationDigest } = await import('./spec-review');
+  const { ReviewedCode } = await import('./session-spec-code');
   writeFileSync(join(root, 'cause.ts'), 'checked');
   symlinkSync('cause.ts', join(root, 'linked.ts'));
-  const digest = await implementationDigest(root, ['cause.ts']);
+  const digest = await new ReviewedCode().digest(root, ['cause.ts']);
   const checked = review({ files: ['cause.ts'], digest });
   const official = review({ draft: undefined, files: ['cause.ts'], digest });
   const cases: [string, Entry[], Entry, string][] = [
@@ -342,8 +340,7 @@ test('an out-of-date check names its cause, and only one the record can prove', 
   const run = async (list: typeof cases) => {
     for (const [name, entries, today, check] of list) {
       const draft = await firstDraft(session([call('c', 'edit', {}), ...entries]), comparison(today));
-      assert.equal(draft.check, check, name);
-      assert.equal(draft.outcome, check === 'current' ? 'updated' : undefined, name);
+      assert.equal(draft.review, { current: 'matches', unknown: 'never', unreadable: 'code-unreadable' }[check as string] ?? check, name);
     }
   };
   await run(cases);
@@ -358,7 +355,7 @@ test('an out-of-date check names its cause, and only one the record can prove', 
 test('an older review that still fits never overrules a newer one', async () => {
   const path = session([call('c', 'edit', {}), history(), review(), history({ revision: 'v2', after: 'later words' }), review({ revision: 'v2', outcome: 'stale' })]);
   const sources = { ...comparison(), review: async () => 'current' as const };
-  assert.equal((await firstDraft(path, sources)).check, 'words');
+  assert.equal((await firstDraft(path, sources)).review, 'words');
   assert.deepEqual((await view(path, sources)).needs, []);
 });
 
@@ -517,12 +514,12 @@ const edited = call('c', 'edit', {});
 
 test('an answered review of the official promise stops asking once its draft is reviewed, and stays in the history', async () => {
   const path = session([edited, official('stale'), history(), review()]);
-  assert.deepEqual(await words(path), [{ words: 'Checked', workers: [], needs: [] }]);
+  assert.deepEqual(await words(path), [{ words: 'Matches', workers: [], needs: [] }]);
   const row = (await view(path, current)).groups[0]!.rows[0]!;
   const opened = await detail(path, row.key, current);
-  assert.deepEqual(opened.events.filter(e => e.kind === 'review').map(e => [e.draft, e.outcome]), [[undefined, 'stale'], ['first', 'updated']]);
+  assert.deepEqual(opened.events.filter(e => e.kind === 'review').map(e => [e.draft, e.older]), [[undefined, 'stale'], ['first', 'updated']]);
   assert.deepEqual(opened.drafts.map(d => d.draft), row.drafts.map(d => d.draft), 'the opened row and the closed one speak for the same drafts');
-  assert.deepEqual((await words(session([edited, official('stale'), history()])))[0]!.words, 'Decision needed', 'the change alone answers nothing');
+  assert.deepEqual((await words(session([edited, official('stale'), history()])))[0]!.words, 'Differs, Decision needed', 'the change alone answers nothing');
 });
 
 test('after that draft lands the row is Landed, whatever the landing did to the official promise', async () => {
@@ -535,20 +532,20 @@ test('after that draft lands the row is Landed, whatever the landing did to the 
 
 test('a draft whose own review asks is one item, its own', async () => {
   const path = session([edited, history(), official('stale'), call('d', 'spec_review', {}), review({ outcome: 'disagreement', callId: 'd' })]);
-  assert.deepEqual(await words(path), [{ words: 'Decision needed', workers: [], needs: [['disagreement', undefined, 'e3:0']] }]);
+  assert.deepEqual(await words(path), [{ words: 'Differs, Decision needed', workers: [], needs: [['disagreement', undefined, 'e3:0']] }]);
 });
 
 test('a later review of the official promise asks again; so does one whose draft was put back', async () => {
   assert.deepEqual(await words(session([edited, official('stale'), history(), review(), official('stale')])),
-    [{ words: 'Decision needed', workers: [], needs: [['stale', undefined, 'e0:0']] }]);
+    [{ words: 'Differs, Decision needed', workers: [], needs: [['stale', undefined, 'e0:0']] }]);
   const back = { ...comparison({ change: 'reverted' }), review: current.review };
-  assert.equal((await words(session([edited, official('stale'), history(), review()]), back))[0]!.words, 'Decision needed');
+  assert.equal((await words(session([edited, official('stale'), history(), review()]), back))[0]!.words, 'Differs, Decision needed');
 });
 
 test('a draft that never touched the promise isn’t one that put it back', async () => {
   // Words equal to the draft's own baseline read as reverted, whether or not anyone changed them.
   const same = { ...comparison({ change: 'reverted' }), review: current.review };
-  assert.deepEqual(await words(session([edited, official('stale'), review({ outcome: 'unchanged' })]), same), [{ words: 'Checked', workers: [], needs: [] }]);
+  assert.deepEqual(await words(session([edited, official('stale'), review({ outcome: 'unchanged' })]), same), [{ words: 'Matches', workers: [], needs: [] }]);
 });
 
 test('a recorded put-back still counts once the draft’s baseline is lost', async () => {
@@ -556,13 +553,13 @@ test('a recorded put-back still counts once the draft’s baseline is lost', asy
     compare: async (_: string, draft: string | undefined) => ({ revision: 'v1', files: [], title: '', after: 'old words',
       ...(draft ? { change: 'unknown' as const, status: 'unavailable' as const } : { change: 'reverted' as const, status: 'current' as const }) }) };
   const path = session([edited, official('stale'), history({ change: 'reverted', after: 'old words' }), review()]);
-  assert.deepEqual((await words(path, lost)).map(r => [r.words, r.needs.length]), [['Decision needed', 1]]);
+  assert.deepEqual((await words(path, lost)).map(r => [r.words, r.needs.length]), [['Differs, Decision needed', 1]]);
 });
 
 test('a review in one worktree answers nothing in another', async () => {
   const there = { root: join(root, 'second') };
   assert.deepEqual((await words(session([edited, official('stale'), official('stale', there), history(there), review(there)]))).map(r => [r.words, r.needs.length]),
-    [['Decision needed', 1], ['Checked', 0]]);
+    [['Differs, Decision needed', 1], ['Matches', 0]]);
 });
 
 test('between two workers the later review speaks, and only its draft’s worker is named; equal times keep the reader’s order', async () => {
@@ -571,11 +568,11 @@ test('between two workers the later review speaks, and only its draft’s worker
     const files = [worker([official('stale', { at: staleAt })]), worker([history({ at: updatedAt }), review({ at: updatedAt })])];
     return (await words(session((draftFirst ? files.reverse() : files).map(ref))))[0]!;
   };
-  assert.deepEqual(await run(1000, 2000), { words: 'Checked', workers: ['Worker 2'], needs: [] });
-  assert.equal((await run(3000, 2000)).words, 'Decision needed');
+  assert.deepEqual(await run(1000, 2000), { words: 'Matches', workers: ['Worker 2'], needs: [] });
+  assert.equal((await run(3000, 2000)).words, 'Differs, Decision needed');
   // The history lists the first worker's review first when both have one time: that same order decides.
-  assert.equal((await run(2000, 2000)).words, 'Checked');
-  assert.equal((await run(2000, 2000, true)).words, 'Decision needed');
+  assert.equal((await run(2000, 2000)).words, 'Matches');
+  assert.equal((await run(2000, 2000, true)).words, 'Differs, Decision needed');
 });
 
 test('a question about a promise takes over its review, which comes back when the question closes', async () => {

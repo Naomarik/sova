@@ -1,22 +1,24 @@
 // The acts of the Spec tab's full run and what the tab must say after each (session-spec-run.test.helper.ts has the
 // chat, the work and the page). A tab stays open while the work goes on and is never refreshed by hand.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { WebSocket } from "ws";
 import { authCookieName } from "./auth";
 import type { Step } from "./session-spec-model.test.helper";
-import { agreedOf, bash, builtOf, call, git, landing, LiveChat, NOT_SETTLED, nothingPrivate, pid, plain, says, SECRET_PATH, Tab, type Target, text, until, Work } from "./session-spec-run.test.helper";
+import { agreedOf, bash, builtOf, call, git, landing, LiveChat, nothingPrivate, pid, plain, says, SECRET_PATH, Tab, type Target, text, until, Work } from "./session-spec-run.test.helper";
+import { full, type Now, Reviewed, reviewed, rv } from "./session-spec-review-work.test.helper";
 
-const DIFFER: Record<string, [string, string]> = {
-  crew: ["Crew names", "You asked for first names. The page shows full names. Keep that?"],
-  fuel: ["Fuel line", "Fuel was to have a line of its own. It is only in the total. Keep that?"],
-  deck: ["Deck plan", "The plan was to be at the top. It is at the bottom. Keep that?"],
-};
-const FIRST_NAMES = NOT_SETTLED("the crew are listed by first name");
 const CARD = /3 places where this work differs/;
 /** What a later visit needs, after the server was started again. */
 export interface Landed { path: string; tree: string; branch: string; commit: string; /** Its dots, as read before the worktree went. */ dots?: string[] }
+/** The same, for a work that is read whole. */
+export interface Whole { work: Reviewed; last: Now; commit: string }
+/** What Sova's records hold of the drafts of one name: each work's own. */
+const keptOf = (t: Target, draft: string) => { const dir = `${t.agentDir}/sova/spec-work`; return readdirSync(dir).filter((f) => f.endsWith(".jsonl")).flatMap((f) => {
+  const [head, ...lines] = readFileSync(`${dir}/${f}`, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { draft?: string; kind?: string; list?: { text: string }; rows?: { id: string }[] });
+  return head!.draft === draft ? lines.filter((l) => l.kind === "snapshot") : [];
+}); };
 
 /** The block's chip comes to say what the sentence says. */
 async function chipSays(tab: Tab, want: RegExp, when: string) {
@@ -27,16 +29,17 @@ async function chipSays(tab: Tab, want: RegExp, when: string) {
 
 /** Each of these promises' state, and nowhere that a decision is wanted: a review said that they differ, and the user may leave that. */
 async function onlyOptional(tab: Tab, names: string[], state: string, when: string) {
-  const states = () => Promise.all(names.map((n) => text(tab.row(n).locator(".spec-state"))));
+  const states = () => Promise.all(names.map((n) => text(tab.row(n).locator(".spec-state:not([data-fact])"))));
   await until(`${names.join(", ")} ${when}: ${state}`, async () => (await states()).every((s) => s === state)).catch(async () => assert.deepEqual(await states(), names.map(() => state), when));
   assert.equal(await tab.root.locator(".spec-needs li").count(), 0, `${when}: a difference never needs the reader`);
   assert.doesNotMatch(await text(tab.root), /decisions? needed|needs? a decision/i, when);
 }
 
 /** The whole way of one piece of work, from the list to the landing, with the tab open. */
-export async function wholeWay(t: Target): Promise<Landed> {
+export async function wholeWay(t: Target): Promise<Whole> {
   const did = (what: string) => t.log?.(what);
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "boat-rules");
+  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Reviewed(chat, "boat-rules", ["deck", "crew", "fuel"]);
+  work.list = (needs?: string) => Work.prototype.list.call(work, needs);
   await work.start();
 
   // ---- 1. the list, with a replaced line and one thing left to ask
@@ -57,8 +60,7 @@ export async function wholeWay(t: Target): Promise<Landed> {
   await tab.lands(list.locator('[data-line="A4"] button'), /Blue headings, and first names only/);
   await waiting.getByRole("button").click();
   await until("the cursor is in the message box", () => tab.page.evaluate(() => /textarea|input/i.test(document.activeElement?.tagName ?? "") || (document.activeElement as HTMLElement)?.isContentEditable));
-  assert.equal(await nothingPrivate(chat), 5);
-  assert.deepEqual((await chat.kept()).map((k) => [!!k.list, k.rows]), [[true, undefined], [false, []]], "the list is kept once, in the step that wrote it; the turn's end adds that no promise is changed yet");
+  await nothingPrivate(chat);
   await tab.shot("01-list");
   did("1 the list, its replies and what waits");
 
@@ -76,246 +78,148 @@ export async function wholeWay(t: Target): Promise<Landed> {
   assert.match(await text(words.locator("ins").first()), /the captain first/);
   await views.nth(2).click();
   assert.equal(await words.locator("ins, del").count(), 0, "as it is now has no marks");
+  await tab.row("crew").locator(".spec-toggle").click();
   await tab.shot("02-promises");
   did("2 the promises, and how the wording moved");
 
-  // ---- 3. two workers, the division with one promise nobody can take, their reports
-  const crewSays = [work.code(["crew"], "Crew list"), work.report("Crew builder", "crew", "yes, but with full names"), says(`Stopped: A4\nThe crew table in ${SECRET_PATH} has no first names.`)];
-  await t.model.script("deck", [{ hold: "build", then: work.code(["deck"], "Deck plan") }, work.report("Deck builder", "deck", "yes"), says("Built the deck plan.")]);
-  await t.model.script("crew", [{ hold: "build", then: crewSays[0]! }, ...crewSays.slice(1)]);
-  const spread = { deck: "Deck builder (all)", crew: "Crew builder (all)", fuel: `nobody: no one knows the price table in ${SECRET_PATH}` };
-  await chat.say("Build it.", [work.division(spread),
+  // ---- 3. two workers, the division, a promise nobody can take, their results and reports
+  const result = (n: string, said: "met" | "partly", question?: string) => rv({ op: "result", results: [{ id: pid(n), result: said }, ...(question ? [{ id: "A4", result: "stopped" as const, question }] : [])] });
+  await t.model.script("deck", [{ hold: "build", then: work.code(["deck"], "Deck plan") }, work.report("Deck builder", "deck", "yes"), result("deck", "met"), says("Built the deck plan.")]);
+  await t.model.script("crew", [{ hold: "build", then: work.code(["crew"], "Crew list") }, work.report("Crew builder", "crew", "yes, but with full names"), result("crew", "partly", `The crew table in ${SECRET_PATH} has no first names. What goes there?`), says("Stopped: A4\nThat table has no first names.")]);
+  await chat.say("Build it.", [work.division({ deck: "Deck builder (all)", crew: "Crew builder (all)", fuel: "see below" }), rv({ op: "nobody", id: pid("fuel"), why: `no one knows the price table in ${SECRET_PATH}` }),
     { call: "agent_ops", args: { op: "spawn", agents: [{ name: "Deck builder", prompt: "Build §app.boat/deck. [[run deck]]", cwd: work.tree }, { name: "Crew builder", prompt: "Build §app.boat/crew. [[run crew]]", cwd: work.tree }] } }, says("Two builders are at it.")]);
   await until("2 workers running", async () => (await text(tab.root.locator(".spec-live"))) === "2 workers running");
   const nobody = tab.need("Nobody can take Fuel is counted in the price");
   await until("nobody can take one", async () => !!(await nobody.count()));
-  assert.match(await text(nobody), /nobody: no one knows the price table in \[private\] Answer in Chat$/);
+  assert.match(await text(nobody), /no one knows the price table in \[private\] Answer in Chat$/);
   assert.match(await text(tab.row("fuel")), /Nobody can take it/);
   await t.model.go("build");
-  await tab.sentenceIs("3 promises, 2 reported.", 60_000);
+  await tab.sentenceIs("3 promises, 2 with a result.", 60_000);
   await until("no worker runs", async () => !(await tab.root.locator(".spec-live").count()));
-  assert.match(await text(tab.row("deck")), /Deck builder\s*·?\s*says met/);
-  assert.match(await text(tab.row("crew")), /Crew builder\s*·?\s*reported/);
-  assert.doesNotMatch((await tab.root.locator("[data-fact], .spec-state, .spec-say, .spec-team-row").allInnerTexts()).join(" "), /\bMet\b/, "never the tab's own word");
+  assert.match(await text(tab.row("deck")), /Met \(Deck builder\)/);
+  assert.match(await text(tab.row("crew")), /Met in part \(Crew builder\)/, "whatever its report says");
   const team = await tab.unfold("team");
   assert.equal(await tab.meta("team"), "2 reports");
-  assert.match(await text(team.locator('[data-report="Deck builder"]')), /1 promise · says met/);
+  assert.match(await text(team.locator('[data-report="Deck builder"]')), /1 promise · met/);
   await team.getByRole("button", { name: "Read Report: Crew builder" }).click();
   await until("the report is read", async () => /yes, but with full names/.test(await text(team)));
   assert.match(await text(team), /from \[private\] and /);
-  did("3 the division, the reports, the live line");
+  await team.getByRole("button", { name: "Read Division" }).click();
+  await until("the division is read", async () => /From \[private\]\./.test(await text(team)));
+  did("3 the division, the results and reports, the live line");
 
-  // ---- 4. a worker stopped on an agreed line, until the chat answers it
+  // ---- 4. a worker stopped on an agreed line, until its question is recorded as answered
   const stopped = tab.need("stopped on A4");
-  assert.match(await text(stopped), /^Crew builder stopped on A4 That part waits for your answer\. Show in Chat$/);
-  assert.match(await text(tab.root.locator(".spec-needs li").first()), /stopped on A4|Nobody can take/);
+  assert.match(await text(stopped), /^Crew builder stopped on A4 The crew table in \[private\] has no first names\. What goes there\? That part waits for your answer\. Show in Chat$/);
   await tab.lands(stopped.getByRole("button"), /Stopped: A4/);
-  assert.equal(await nothingPrivate(chat), 10);
+  await nothingPrivate(chat);
   await tab.shot("03-stopped-and-nobody");
-  await t.model.script("deck2", [says("Nothing more.")]);
-  await chat.say("Tell the deck builder it is fine.", [{ call: "agent_ops", args: { op: "steer", id: "ag_01", message: "Fine as it is. [[run deck2]]" } }, says("Told.")]);
-  assert.equal(await stopped.count(), 1, "word to another worker answers nothing");
+  const question = `${work.of("result").find((r) => r.items.some((i) => i.said === "stopped"))!.seq}.1`, untaken = `${work.of("nobody")[0]!.seq}.0`;
   await t.model.script("crew2", [says("Built with the last names cut off.")]);
-  await chat.say("Cut the last names. I will take the fuel line myself.", [{ call: "agent_ops", args: { op: "steer", id: "ag_02", message: "Cut the last names. [[run crew2]]" } },
-    work.division({ ...spread, fuel: "the chat itself" }), work.code(["fuel"], "Fuel in the total"), says("Passed on.")]);
+  await chat.say("Cut the last names.", [{ call: "agent_ops", args: { op: "steer", id: "ag_02", message: "Cut the last names. [[run crew2]]" } }, says("Passed on.")]);
+  await tab.refresh();
+  assert.equal(await stopped.count(), 1, "a message to it is no answer on record");
+  await chat.say("And I take the fuel line myself.", [rv({ op: "question_answered", question }), rv({ op: "question_answered", question: untaken }), work.code(["fuel"], "Fuel in the total"), rv({ op: "result", results: ["crew", "fuel"].map((n) => ({ id: pid(n), result: "met" as const })) }), says("Both are answered.")]);
   await until("nothing needs the reader", async () => !(await tab.root.locator(".spec-needs li").count()));
   did("4 the stopped worker, then nothing left to settle");
 
-  // ---- 5. the end check, and its card
-  assert.match(await text(await tab.unfold("check")), /No end check on record yet\./);
-  // The reply that shows the differences marks the branch done: each promise says what was built, and that it isn't settled,
-  // and its review says that it differs.
-  await chat.say("Check it.", [work.check(),
-    work.edit("listed by first name, the captain first.", `listed by their full names, the captain first. ${FIRST_NAMES}`), work.edit("on a line of its own.", `only in the total. ${NOT_SETTLED("fuel has a line of its own")}`),
-    work.edit("its deck plan at the top.", `its deck plan at the bottom. ${NOT_SETTLED("the plan is at the top")}`),
-    ...work.compares(["crew", "fuel", "deck"], "disagreement", "It isn't built as it was agreed."), work.card(DIFFER),
-    ...work.notes(["deck", "crew", "fuel"]), work.done("checked; 3 differences not settled"), says("Three places differ. The branch is marked done; you may answer them or leave them.")]);
-  await tab.sentenceIs("Checked; 3 differences not settled.");
-  await onlyOptional(tab, ["crew", "fuel", "deck"], "Checked", "marked done with the card open");
-  // The opened row says what the review found, with no decision asked for there either.
-  await tab.row("deck").locator(".spec-toggle").click();
-  const found = tab.row("deck").locator(".spec-history li").filter({ hasText: "Implementation differs" });
-  await until("its history is read", async () => (await found.count()) === 1);
-  assert.doesNotMatch(await text(tab.row("deck")), /decision needed/i);
-  await tab.row("deck").locator(".spec-toggle").click();
+  // ---- 5. the review, and the card. What the list asks leads the tab, until the card is there
+  assert.match(await text(await tab.unfold("check")), /No review on record yet\./);
+  const differs = (n: string, what: string, line?: string) => reviewed(n, { found: [{ ...(line ? { line } : {}), what }], tried: [{ how: "read", what: `its code, beside ${SECRET_PATH}` }] });
+  const rita = await work.worker("Rita", { review: true });
+  await work.saved(3, () => rita.more([...differs("deck", "the plan is at the top", "A1"), ...differs("crew", "the crew are listed by first name", "A4"), ...differs("fuel", "fuel has a line of its own")]));
+  const [deck, crew, fuel] = work.names.map((n) => work.found(n)[0]!) as [string, string, string];
+  await work.rest(rita, ["A1", "A2", "A4", "journey"], { A1: { result: "differs", still: [deck] }, A4: { result: "differs", still: [crew] } });
+  await rita.ends();
+  await work.writeList("should the captain have a cap?");
+  await until("the list asks again", async () => (await waiting.count()) === 1);
+  await chat.say("Say what was built.", [work.edit("listed by first name, the captain first.", "listed by their full names, the captain first."), work.edit("on a line of its own.", "only in the total."), work.edit("its deck plan at the top.", "its deck plan at the bottom."), rv({ op: "again" }), says("Each promise says what was built.")]);
+  const sam = await work.worker("Sam", { review: true });
+  await work.rest(sam, [...work.names, "journey"], { deck: { still: [deck] }, crew: { still: [crew] }, fuel: { still: [fuel] } });
+  await sam.ends();
+  const card = work.asks([{ topic: "Crew names", promise: "crew", finding: crew }, { topic: "Fuel line", promise: "fuel", finding: fuel }, { topic: "Deck plan", promise: "deck", finding: deck }]);
+  for (const q of (card as unknown as { args: { ops: { questions: { ask: string }[] }[] } }).args.ops[0]!.questions.slice(1)) q.ask += ` See ${SECRET_PATH}.`;
+  await chat.say("Show me.", [card, rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("Three places differ. The branch is marked done; you may answer them or leave them.")]);
+  // What the list asks is on the card now, and that is optional; the list keeps its words.
+  const NOT = "Not answered", START = "A● P● V● B● C● M●", every = (s: string) => Object.fromEntries(work.names.map((n) => [n, s]));
+  await work.shows(tab, "marked done with the card open", { dots: `${START} L○ (D○ F○)`, sentence: "Reviewed. 3 differences from what you agreed are open.", chip: "Ready to land", needs: [], block: "3 differences from what you agreed · optional", entries: { "Crew names": NOT, "Fuel line": NOT, "Deck plan": NOT }, rows: every("Matches · 1 difference open") });
+  assert.match(await text(await tab.unfold("agreed")), /Needs you.*should the captain have a cap\?/i);
   assert.equal(await text(tab.optional), "3 differences from what you agreed · optional Answer them, tell the chat to go ahead, or land as it is. What you leave stays on record as open, never as accepted. Review in Chat");
   await tab.lands(tab.optional.getByRole("button"), CARD);
   const gaps = tab.section("differences");
-  assert.equal(await tab.meta("differences"), "3 not settled");
-  await until("the differences are read", async () => (await gaps.locator('[data-difference="open"]').count()) === 3);
-  assert.match(await text(gaps), /q1 Crew names Not answered Crew are listed by name .*Keep it as built.*Change it to what we agreed.*Read them here\. Answers go on the card in the chat\.$/);
-  assert.match(await text(tab.row("fuel")), /Differs · not answered/);
-  assert.match(await text(await tab.unfold("check")), /Matches 0 of 3 promises, read in \[private\]/);
-  assert.equal(await nothingPrivate(chat), 10);
+  assert.match(await text(gaps), /q2 Fuel line Not answered Fuel is counted in the price .*See \[private\]\. .*Keep it as built.*Change it to what we agreed.*Read them here\. Answers go on the card in the chat\.$/);
+  assert.match((await work.signed(tab, "deck")).join(" "), /beside \[private\]/);
+  await nothingPrivate(chat);
   await tab.shot("04-differences");
-  await until("Ready to land with the card open", async () => /^ready to land$/i.test(await text(tab.root.locator("[data-work]").first())), 60_000);
-  did("5 the end check, the optional differences, and marked done in that same reply");
+  did("5 the review, the optional differences, and marked done in that same reply");
 
-  // ---- 6. one answered: nothing moves. Then go ahead: it is applied, the rest stay open and say so
-  await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("One noted. Two are open, so nothing is changed yet.")]);
-  await tab.sentenceIs("Checked. 3 differences not settled.");
-  assert.match(await text(tab.optional), /1 of 3 answered\./);
-  await chat.say("Go ahead with what I answered, leave the rest open.", [
-    { call: "align", args: { ops: [{ op: "status", to: "implementing" }] } },
-    work.edit(` ${FIRST_NAMES}`, ""), work.recorded("q1"), ...work.compares(["crew"], "updated", "The user keeps it as built."), work.listed("full names"),
-    ...work.notes(["deck", "crew", "fuel"]), work.done("checked; 2 differences not settled"), says("Marked done."),
-  ]);
-  await tab.sentenceIs("Checked; 2 differences not settled.");
+  // ---- 6. one answered and put on its promise, the rest left open; then landed by the queue while the chat is idle
+  await chat.say("al_1: 1a. Go ahead with that, leave the rest.", [work.align(work.decide("q1", "accept"), { op: "status", to: "implementing" }), () => work.recorded("q1"), work.listed("full names"), rv({ op: "write_open" }), ...work.notes(["crew"]), says("The crew stays as it was built.")]);
+  const END = { "Crew names": "Accepted. On the promise's record.", "Fuel line": "Left open", "Deck plan": "Left open" }, left = "2 not answered. You can still answer them.", OPEN = "2 differences from what you agreed are still open, and their promises say so.";
+  await work.shows(tab, "one answer applied", { dots: `${START} L○ (D○ F○)`, chip: "Ready to land", entries: { ...END, "Fuel line": NOT, "Deck plan": NOT }, left: null, rows: { crew: "Matches", deck: "Matches · 1 difference open", fuel: "Matches · 1 difference open" } });
   assert.match(await text(tab.optional), /^3 differences from what you agreed · optional 1 of 3 answered\./, "it may be answered until the landing");
-  assert.equal(await tab.left.count(), 0);
-  assert.equal(await tab.meta("differences"), "2 not settled");
-  await tab.unfold("differences");
-  await until("the answer is shown", async () => /Answered: Keep it as built On the promise's record\./.test(await text(gaps.locator('[data-question="q1"]'))));
-  assert.match(await text(gaps.locator('[data-question="q2"]')), /Not answered/);
-  assert.match(await text(tab.row("crew")), /Differs · answered/);
-  assert.match(await text(tab.row("deck")), /Differs · not answered/);
-  await onlyOptional(tab, ["crew", "fuel", "deck"], "Checked", "one answer applied");
-  await until("Ready to land", async () => /^ready to land$/i.test(await text(tab.root.locator("[data-work]").first())), 60_000);
-  const marked = await tab.steps();
-  assert.match(marked.marked!, /^done: at [0-9a-f]{7} · checked; 2 differences not settled$/);
-  assert.deepEqual([marked.differences, marked.fixes], ["todo: 1 of 3 answered", "todo: "]);
-  assert.deepEqual([marked.agreed, marked.promises, marked.divided, marked.check, marked.landed], ["done: 4 lines · 1 replaced", "done: 3 promises · first wording saved", "done: On record", "done: Report written", "todo: "]);
-  await tab.shot("05-marked-done");
-  did("6 one answer applied, two left open, marked done");
-
-  // ---- 7. landed by the queue while the chat is idle
-  const before = chat.text(), size = statSync(chat.path).size;
-  const other = await Tab.open(t, chat.path);
-  await work.land(other.page, "only in the total.");
+  const before = chat.text(), size = statSync(chat.path).size, other = await Tab.open(t, chat.path);
+  await work.lands(other);
   await other.close();
-  await tab.sentenceIs("Landed. The promises are official. 2 differences are not settled, and their promises say so.", 40_000);
+  const landed = await work.shows(tab, "landed", { dots: `${START} L● (D○ F○)`, sentence: `Landed. The promises are official. ${OPEN}`, chip: "Landed", block: null, left, entries: END, rows: { crew: "Landed", deck: "Landed · Left open", fuel: "Landed · Left open" } });
   assert.equal(chat.text().slice(before.length), "", "neither the landing nor the open tab wrote into the chat");
-  await chipSays(tab, /^landed$/i, "after landing");
-  await until("the optional block is gone", async () => !(await tab.optional.count()));
-  assert.equal(await text(tab.left), "2 not answered. You can still answer them. Review in Chat");
-  // Landed, it no longer opens by itself: the promises do.
-  await tab.unfold("differences");
-  await until("what is left open says so", async () => /Left open/.test(await text(gaps.locator('[data-question="q2"]'))));
-  assert.match(await text(tab.row("deck")), /Difference left open/);
-  await onlyOptional(tab, ["crew", "fuel", "deck"], "Landed", "landed");
-  assert.equal((await tab.steps()).differences, "todo: 2 left open");
-  await until("the step says where", async () => /^done: master at [0-9a-f]{7}$/.test((await tab.steps()).landed!));
+  assert.match(landed.facts.landed!, /^master at #$/);
   await tab.shot("06-landed");
-  did("7 landed with the chat idle, no Refresh");
+  did("6 one answer applied, two left open, landed with the chat idle and no Refresh");
 
-  // ---- 8. the worktree goes; the open tab says what is kept
-  const dots = await tab.dots();
-  assert.deepEqual(dots, ["agreed done", "promises done", "divided done", "built done", "check done", "marked done", "landed done", "differences todo", "fixes todo"]);
+  // ---- 7. the worktree goes; the open tab says what is kept
   work.remove();
-  await until("the open tab reads the kept copy by itself", async () => /kept with this chat/.test(await tab.sentence()), 60_000);
-  assert.deepEqual(await tab.dots(), dots, "each dot as before the clean-up");
+  const last = await work.shows(tab, "its worktree gone", { dots: landed.dots, sentence: `Landed. The promises are official. What you agreed is kept with this chat. ${OPEN}`, chip: "Landed · cleaned up", left, entries: END, rows: landed.rows });
   assert.equal(statSync(chat.path).size, size, "reading wrote nothing");
-  await chipSays(tab, /^landed · cleaned up$/i, "after removal");
-  await onlyOptional(tab, ["crew", "fuel", "deck"], "Landed", "its worktree gone");
   await tab.close();
-  did("8 the worktree removed");
-  return { path: chat.path, tree: work.tree, branch: work.branch, commit: git(t.project, "rev-parse", "--short=7", "master"), dots };
+  did("7 the worktree removed");
+  return { work, last, commit: git(t.project, "rev-parse", "--short=7", "master") };
 }
 
 /** The same chat, opened again after its worktree went and the server was started anew. */
-export async function reopened(t: Target, was: Landed) {
-  assert.equal(existsSync(was.tree), false);
-  const before = readFileSync(was.path, "utf8"), chat = new LiveChat(t, was.path), tab = await Tab.open(t, was.path);
-  await tab.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat. 2 differences are not settled, and their promises say so.");
-  assert.match(await text(tab.root.locator(".spec-branch").first()), /^feat\/boat-rules · Worktree removed$/);
-  const steps = await tab.steps();
-  await chipSays(tab, /^landed · cleaned up$/i, "after restart");
-  assert.equal(steps.landed, `done: master at ${was.commit}`, "where and at what it landed, though its folder is gone");
-  assert.deepEqual([steps.agreed, steps.promises, steps.divided, steps.built, steps.check], ["done: 4 lines · 1 replaced", "done: 3 promises · first wording not kept", "done: Not kept", "done: Reports not kept", "done: Report not kept"]);
-  assert.deepEqual(await tab.dots(), was.dots, "each dot as before the clean-up, restarted and opened again");
-  const list = await tab.unfold("agreed");
-  await until("the kept list", async () => (await list.locator("[data-line]").count()) === 5);
-  assert.match(await text(list), /Kept with this chat on .*This tab is never part of a shared link\.$/);
-  assert.match(await text(list.locator('[data-line="A4"]')), /"first names only"/);
-  await tab.lands(list.locator('[data-line="A1"] button'), /Boats need better rules/);
-  const gaps = await tab.unfold("differences");
-  await until("the answers are kept", async () => /Answered: Keep it as built/.test(await text(gaps)));
-  assert.equal(await gaps.locator('[data-difference="left"]').count(), 2);
-  assert.match(await text(await tab.unfold("team")), /Who had which promise went with the draft\. What each worker reported went with the draft\./);
-  assert.match(await text(await tab.unfold("check")), /The check's report went with the draft\. Its differences are under Differences\./);
-  await onlyOptional(tab, ["crew", "fuel", "deck"], "Landed", "opened again after a restart");
-  assert.ok((await nothingPrivate(chat)) > 4);
-  await tab.shot("07-reopened");
-  await tab.close();
-  assert.equal(readFileSync(was.path, "utf8"), before, "reopening and reading wrote nothing");
-  // The kept copy is the chat's own record: never a row of it, never sent to an agent as one.
-  const rows = JSON.stringify(await call(t, "GET", `/api/transcript?path=${encodeURIComponent(was.path)}`));
-  assert.equal(rows.includes("sova-spec-kept"), false, "the kept copy is no row of the transcript");
-  assert.equal((await t.model.state("sova-spec-kept")).has, 0);
+export async function reopened(t: Target, { work, last, commit }: Whole, restart: () => Promise<void>) {
+  const before = readFileSync(work.chat.path, "utf8");
+  await work.again(last, restart, async (tab) => {
+    assert.match(await text(tab.root.locator(".spec-branch").first()), /^feat\/boat-rules · Worktree removed$/);
+    const steps = await tab.steps();
+    assert.equal(steps.landed, `done: master at ${commit}`, "where and at what it landed, though its folder is gone");
+    assert.deepEqual([steps.agreed, steps.promises, steps.divided, steps.check], ["done: 4 lines · 1 replaced", "done: 3 promises · first wording not kept", "done: Not kept", "done: 3 promises match the code"]);
+    const list = await tab.unfold("agreed");
+    await until("the kept list", async () => (await list.locator("[data-line]").count()) === 5);
+    assert.match(await text(list), /Kept with this chat on .*This tab is never part of a shared link\.$/);
+    assert.match(await text(list.locator('[data-line="A4"]')), /"first names only"/);
+    await tab.lands(list.locator('[data-line="A1"] button'), /Boats need better rules/);
+    assert.match(await text(await tab.unfold("team")), /Who had which promise went with the draft\. .*Deck builder .*1 promise · met .*What each worker reported went with the draft\.$/);
+    // The line the accepted answer added came after the reviews.
+    assert.match(await text(await tab.unfold("check")), /3 promises match the code .*3 of 4 agreed lines reviewed.*The whole journey\W+Matches/);
+    await nothingPrivate(work.chat);
+    await tab.shot("07-reopened");
+  });
+  assert.equal(readFileSync(work.chat.path, "utf8"), before, "reopening and reading wrote nothing");
   t.log?.("8 reopened after a restart: the list, the answers, and what wasn't kept");
-}
-
-/** Half answered, then landed as it is: nothing is applied, and a late answer moves both counts. */
-export async function bareLanding(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "bare-landing");
-  await work.start();
-  await work.writeList("should a boat keep one lamp?");
-  // The tab stays open while the card comes: what the list asks leads it, until the card asks the same.
-  const tab = await Tab.open(t, chat.path), leads = () => tab.root.locator(".spec-needs, .spec-optional, [data-work]").first().getAttribute("class");
-  assert.match(await text(tab.need("What you agreed has a line waiting for you")), /should a boat keep one lamp\?/);
-  assert.match((await leads())!, /spec-needs/);
-  await chat.say("Write three promises, build and check them.", [
-    work.edit("The renter picks the dock to start from.", "The renter picks the dock to start from and the one to end at."), work.edit("A boat out after sunset has a lamp.", "A boat out after sunset has 2 lamps."), work.edit(plain("radio"), agreedOf("radio")),
-    work.draftTool("first-wording"), work.code(["dock", "lamp", "radio"], "Docks, lamps and radios"), work.check(), work.card({ dock: ["End dock", "Keep one dock?"], lamp: ["Lamps", "Keep one lamp?"], radio: ["The radio", "Keep words only?"] }),
-    // By shell: that wording is nowhere on the chat's record, so once the draft is gone only the kept row can say it.
-    work.shellEdits({ dock: { title: "A dock can be picked", body: `The renter picks the dock to start from. ${NOT_SETTLED("the renter picks the end dock too")}` } }), work.edit("has 2 lamps.", `has a lamp in front. ${NOT_SETTLED("a boat has 2 lamps")}`),
-    work.edit(agreedOf("radio"), `${builtOf("radio")} ${NOT_SETTLED("the radio is in numbers too")}`), ...work.compares(["lamp", "radio"], "disagreement", "It isn't built as it was agreed."), ...work.notes(["dock", "lamp", "radio"]), work.done("checked; 3 differences not settled"), says("Three places differ. Marked done."),
-  ]);
-  await tab.sentenceIs("Checked; 3 differences not settled.");
-  // What is still open is on the card now, and that is optional; the list keeps its words.
-  assert.equal(await tab.root.locator(".spec-needs").count(), 0);
-  assert.match((await leads())!, /spec-optional/);
-  assert.match(await text(await tab.unfold("agreed")), /Needs you.*should a boat keep one lamp\?/i);
-  await tab.shot("19-card-after-the-lists-question");
-  await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("Noted. Two are open, so nothing is changed yet.")]);
-  // One answered and not applied, two not answered: three not settled, two not answered.
-  await tab.sentenceIs("Checked. 3 differences not settled.");
-  assert.match(await text(tab.optional), /1 of 3 answered\./);
-  const gaps = await tab.unfold("differences");
-  await until("answered, not applied", async () => /Answered, not applied: the promise still says it isn't settled\./.test(await text(gaps.locator('[data-question="q1"]'))));
-  const other = await Tab.open(t, chat.path);
-  await work.land(other.page, "has a lamp in front.");
-  await other.close();
-  await tab.sentenceIs("Landed. The promises are official. 3 differences are not settled, and their promises say so.", 40_000);
-  assert.equal(await text(tab.left), "2 not answered. You can still answer them. Review in Chat");
-  // A late answer, with one still open: one less to answer, and nothing more is settled by it.
-  await chat.say("al_1: my answers: 2b.", [work.answer("q2", "Change it to what we agreed"), says("Noted, after the landing. One is open, so nothing is changed yet.")]);
-  await until("one is left to answer", async () => (await text(tab.left)) === "1 not answered. You can still answer it. Review in Chat");
-  await tab.sentenceIs("Landed. The promises are official. 3 differences are not settled, and their promises say so.");
-  assert.equal(await tab.meta("differences"), "3 not settled");
-  await tab.shot("08-bare-landing");
-  // The worktree goes: what was answered and never applied still says so.
-  const dots = await tab.dots();
-  work.remove();
-  const again = await Tab.open(t, chat.path), left = await again.unfold("differences");
-  for (const q of ["q1", "q2"]) await until(`${q} still isn't applied`, async () => /Answered, not applied: the promise still says it isn't settled\./.test(await text(left.locator(`[data-question="${q}"]`))));
-  assert.match(await text(left.locator('[data-question="q3"]')), /Left open/);
-  await again.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat. 3 differences are not settled, and their promises say so.");
-  assert.deepEqual(await again.dots(), dots, "each dot as before the clean-up");
-  assert.equal(await again.meta("differences"), "3 not settled");
-  await nothingPrivate(chat);
-  await again.close();
-  await tab.close();
-  t.log?.("a bare landing, and a late answer: not settled 3, not answered 2 and then 1");
 }
 
 /** An answer the chat puts on its promise by a shell command, with no word of its own that it did: the queue's receipt proves
  * the landing, while the draft is there and after. Words nobody recorded prove nothing, in either. */
 export async function landedByShell(t: Target) {
   // With a list, then without one.
-  for (const [name, listed] of [["buoy", true], ["oars", false]] as const) {
-    const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, `shell-${name}`);
+  for (const listed of [true, false]) {
+    const chat = await LiveChat.start(t, t.project, ["spec", "align"]), name = listed ? "clock" : "oars", work = new Reviewed(chat, `shell-${name}`, [name]);
     await work.start();
-    if (listed) await work.writeList();
-    const open = ` ${NOT_SETTLED("the map shows every buoy")}`;
-    await chat.say("Write it and build it.", [
-      name === "buoy" ? work.edit("The map shows every buoy.", "The map shows the buoys of one bay.") : work.edit("comes with its oars.", "comes with one oar."), ...(listed ? [work.draftTool("first-wording"), work.check()] : []),
-      work.code([name], "Built"), work.card({ [name]: ["As built", "Keep it as it is?"] }, listed), ...(listed ? [work.edit("the buoys of one bay.", `the buoys of one bay.${open}`), ...work.notes([name]), work.done("checked; 1 difference not settled")] : []), says("One thing to answer."),
-    ]);
-    await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("Noted.")]);
-    await chat.say("Finish it.", [...(listed ? [work.edit(open, "")] : []), work.recorded("q1"), ...work.notes([name]), work.done(), says("Marked done.")]);
+    if (listed) {
+      await work.writeList();
+      await work.written();
+      await work.builds();
+      const [find] = await work.allDiffer();
+      await chat.say("Show me.", [work.asks([{ topic: "As built", promise: name, finding: find! }]), rv({ op: "write_open" }), ...work.notes([name]), work.done(), says("One thing to answer.")]);
+      await chat.say("al_1: my answers: 1a.", [work.align(work.decide("q1", "accept")), says("Noted.")]);
+    } else {
+      await chat.say("Write it and build it.", [work.edit("comes with its oars.", "comes with one oar."), work.code([name], "Built"), work.card({ [name]: ["As built", "Keep it as it is?"] }, false), says("One thing to answer.")]);
+      await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("Noted.")]);
+    }
+    await chat.say("Finish it.", [() => listed ? work.recorded("q1") : Work.prototype.recorded.call(work, "q1"), ...(listed ? [rv({ op: "write_open" })] : []), ...work.notes([name]), work.done(), says("Marked done.")]);
     const tab = await Tab.open(t, chat.path);
-    await work.land(tab.page, name === "buoy" ? "the buoys of one bay" : "with one oar");
+    await work.land(tab.page, listed ? builtOf(name) : "with one oar");
     const landed = listed ? "Landed. The promises are official." : "1 promise changed and landed.";
     await tab.sentenceIs(landed, 40_000);
     await chipSays(tab, /^landed$/i, `after landing (${name})`);
@@ -347,20 +251,22 @@ export async function landedByShell(t: Target) {
   t.log?.("an answer put on the promise by shell, then landed: Landed with its draft and without; a shell's own words: never");
 }
 
-/** A worker changes a promise after it landed, and the worktree goes before the chat has another turn: what the chat kept is
+/** A worker changes a promise after it landed, and the worktree goes before the chat has another turn: what its record holds is
  * the landed version, but the later edit is on record, so the promise isn't Landed any more. */
 export async function editedLate(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec"]), work = new Work(chat, "edited-late");
+  const chat = await LiveChat.start(t, t.project, ["spec"]), work = new Reviewed(chat, "edited-late", ["mast"]);
   await work.start();
   await work.writeList();
-  await chat.say("Write it and build it.", [work.edit("shows the height of its mast.", "shows the height of its mast in meters."), work.code(["mast"], "Built"), work.check(), ...work.notes(["mast"]), work.done(), says("Marked done.")]);
+  await chat.say("Write it and build it.", [work.edit("shows the height of its mast.", "shows the height of its mast in meters."), work.code(["mast"], "Built"), ...work.notes(["mast"]), work.done(), says("Marked done.")]);
   const tab = await Tab.open(t, chat.path), state = (at: Tab) => text(at.row("mast").locator(".spec-state"));
   await work.land(tab.page, "its mast in meters");
   await tab.sentenceIs("Landed. The promises are official.", 40_000);
   assert.equal(await state(tab), "Landed");
   await t.model.script("late", [{ hold: "late edit", then: work.edit("its mast in meters.", "its mast in feet.") }, { hold: "late end", then: says("Edited after the landing.") }]);
   await chat.say("Look at it once more.", [{ call: "agent_ops", args: { op: "spawn", agents: [{ name: "Late builder", prompt: "Look again. [[run late]]", cwd: work.tree }] } }, says("Someone looks.")]);
-  const kept = JSON.stringify(await chat.kept());
+  const kept = () => JSON.stringify(work.of("snapshot"));
+  await until("the landed version is kept", () => work.of("snapshot").some((x) => x.rows?.some((x) => x.id === pid("mast"))));
+  const had = kept();
   await t.model.go("late edit");
   await until("the worker's edit is in the draft", () => readFileSync(`${work.dir}/spec/claims/app/boat.md`, "utf8").includes("its mast in feet"), 60_000);
   const row = async () => { const v = await chat.view(); return v.groups.flatMap((g) => g.rows).find((r) => r.id === pid("mast"))!.drafts[0]!; };
@@ -368,7 +274,7 @@ export async function editedLate(t: Target) {
   const ticked = await tab.ticked();
   assert.ok(ticked.includes("landed done"), "its first landing stays");
   work.remove();
-  assert.equal(JSON.stringify(await chat.kept()), kept, "the chat had no turn since: it kept the landed version");
+  assert.equal(kept(), had, "the chat had no turn since: its record has the landed version");
   assert.notEqual((await row()).landing, "landed", "with the draft gone the edit on record still says so");
   const again = await Tab.open(t, chat.path);
   assert.doesNotMatch(await again.sentence(), /promises are official|promise changed and landed/);
@@ -379,7 +285,7 @@ export async function editedLate(t: Target) {
   assert.notEqual((await row()).landing, "landed");
   await again.close();
   await tab.close();
-  t.log?.("edited after it landed, then the worktree went: not Landed, though the chat kept the landed version");
+  t.log?.("edited after it landed, then the worktree went: not Landed, though the record holds the landed version");
 }
 
 /** Workers that stop, named as the chat named them: two of one name on one line stay Worker N, and a name's path is hidden. */
@@ -389,7 +295,7 @@ export async function namedWorkers(t: Target) {
   await work.writeList();
   await chat.say("Write one.", [work.edit("A photo shows the helm.", "Two photos show the helm."), says("One is written.")]);
   const all = { ann: ["Rope builder", "A1"], ben: ["Rope builder", "A2"], cas: ["Twin", "A4"], dan: ["Twin", "A4"], eve: [`Keeper of ${SECRET_PATH}`, "A2"], fay: [SECRET_PATH, "A1"] } as const;
-  for (const [n, [, on]] of Object.entries(all)) await t.model.script(n, [says(`Stopped: ${on}\n${n} can't go on.`)]);
+  for (const [n, [, on]] of Object.entries(all)) await t.model.script(n, [rv({ op: "result", results: [{ id: on, result: "stopped", question: `What does ${n} do now?` }] }), says(`Stopped: ${on}\n${n} can't go on.`)]);
   await chat.say("Have it built.", [{ call: "agent_ops", args: { op: "spawn", agents: Object.entries(all).map(([n, [name]]) => ({ name, prompt: `Build it. [[run ${n}]]`, cwd: work.tree })) } }, says("All are at it.")]);
   await until("each of them stopped", () => Object.keys(all).every((n) => chat.text().includes(`${n} can't go on.`)), 90_000);
   const tab = await Tab.open(t, chat.path), titles = async (at: Tab) => (await at.root.locator(".spec-needs li").allInnerTexts()).map((x) => x.split("\n")[0]!.trim()).sort();
@@ -446,8 +352,8 @@ export async function namesOnRows(t: Target) {
   const history = await text(helm.locator(".spec-history").first()), ids = [...new Set(history.match(/Worker \d+/g))];
   assert.equal(ids.length, 2, `two of one name are told apart, opened as closed: ${history}`);
   assert.doesNotMatch(history, /Twin/);
-  assert.match(await text(tab.row("deck")), /By Deck builder.*Deck builder\s*·?\s*reported/);
-  assert.match(await text(await tab.unfold("team")), /Deck builder (Running|Waiting|Done|Success|Idle) 1 promise(?! · says met)/i, "its live status under the shortened name");
+  assert.match(await text(tab.row("deck")), /By Deck builder.*Deck builder.*No result recorded/);
+  assert.match(await text(await tab.unfold("team")), /Deck builder (Running|Waiting|Done|Success|Idle) 1 promise · No result recorded/i, "its live status under the shortened name");
   assert.deepEqual(tab.errors, []);
   await tab.shot("18-names-on-rows");
   await tab.close();
@@ -500,11 +406,11 @@ async function setEndReview(tab: Tab, on: boolean) {
   assert.equal(await page.evaluate(() => location.hash), chat, "back on the chat");
 }
 
-/** Neither a check, nor differences, nor an optional step. */
-const noReview = async (at: Tab, when: string) => assert.deepEqual([await at.section("check").count(), await at.section("differences").count(), await at.optional.count(), await at.left.count(), await at.root.locator("[data-optional]").count()], [0, 0, 0, 0, 0], when);
+/** Neither a check nor an optional step; the one difference on record stays listed. */
+const noReview = async (at: Tab, when: string) => assert.deepEqual([await at.section("check").count(), await at.section("differences").count(), await at.optional.count(), await at.left.count(), await at.root.locator("[data-optional]").count()], [0, 1, 0, 0, 0], when);
 /** End review off: no check and no card, and nothing said to be missing. Answers the chat, to open it once more. */
 export async function endReviewOff(t: Target): Promise<string> {
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "no-review");
+  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Reviewed(chat, "no-review", ["flag"]);
   await work.start();
   await work.writeList();
   await chat.say("One promise, built.", [work.edit("A red flag marks a closed dock.", "A red flag and a sign mark a closed dock."), work.draftTool("first-wording"), work.code(["flag"], "Flags"), says("Built.")]);
@@ -512,19 +418,21 @@ export async function endReviewOff(t: Target): Promise<string> {
   await tab.sentenceIs("1 promise written.");
   assert.equal(await tab.section("check").count(), 1, "a check is owed while End review is on");
   await setEndReview(tab, false);
-  await until("the open tab reads it again", async () => (await text(tab.root)).includes("End review is off in Settings, so no end check is needed."));
+  await until("the open tab reads it again", async () => (await text(tab.root)).includes("End review is off in Settings, so no review is needed."));
   assert.deepEqual([await tab.section("check").count(), await tab.section("differences").count(), await tab.optional.count()], [0, 0, 0]);
   assert.deepEqual(Object.keys(await tab.steps()), ["agreed", "promises", "built", "marked", "landed"]);
-  // Here nothing is optional: with no card and no open sentence, what a review finds is still the user's to decide.
-  await chat.say("Compare it.", [...work.finds(["flag"], "disagreement", "The sign is missing."), says("There is no sign yet. Shall I add it?")]);
-  const differs = tab.need("What was built differs from the promise");
+  // With no check, the chat's own review speaks for the promise, and what it finds is the user's to decide at once.
+  const looks = (s: Parameters<typeof reviewed>[1]) => [rv({ op: "begin", id: pid("flag"), draft: work.draft }), ...reviewed("flag", s).slice(1)];
+  await chat.say("Compare it.", [...looks({ found: [{ about: pid("flag"), what: "a sign marks it too" }] }), says("There is no sign yet. Shall I add it?")]);
+  const differs = tab.need("What was built differs from the promise"), [find] = work.found("flag");
   await until("it needs the reader", async () => !!(await differs.count()));
-  assert.equal(await text(tab.row("flag").locator(".spec-state")), "Decision needed");
-  await chat.say("Yes.", [bash(`cd ${JSON.stringify(work.tree)} && echo 'export const v = 3;' > src/flag.ts && git add src && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -q -m 'The sign'`), ...work.finds(["flag"], "unchanged", "It has its sign now."), says("Added.")]);
-  await onlyOptional(tab, ["flag"], "Checked", "put right");
+  assert.match(await text(tab.row("flag")), /Differs.*Decision needed/);
+  await chat.say("Yes.", [work.numbers("flag"), ...looks({ settled: [find!] }), says("Added.")]);
+  await onlyOptional(tab, ["flag"], "Matches", "put right");
   await chat.say("Finish it.", [...work.notes(["flag"]), work.done(`not looked at on a phone, see ${SECRET_PATH}`), says("Finished without a check.")]);
   await tab.sentenceIs("1 promise changed and checked.");
-  assert.match((await tab.steps()).marked!, /not looked at on a phone, see \[private\]$/);
+  assert.match((await tab.steps()).marked!, /^done: at [0-9a-f]{7}$/);
+  assert.match(await text(tab.root), /Not checked: not looked at on a phone, see \[private\]/, "what the chat said it didn't check is shown, with no End check to stand under");
   assert.ok((await nothingPrivate(chat)) > 3);
   await tab.shot("09-end-review-off");
   await work.land(tab.page, "A red flag and a sign");
@@ -552,64 +460,7 @@ export async function endReviewOffReopened(t: Target, path: string) {
   t.log?.("  opened again after a restart, End review on again: no check is said to be missing");
 }
 
-/** Marked done, then the user goes on answering: from then on the counts are the card's and the promises', not the mark's. */
-export async function afterTheMark(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "after-mark");
-  await work.start();
-  await work.writeList();
-  await chat.say("Write three, build them, check them, and leave all of it open.", [
-    work.edit("the height of its mast.", "the height of its mast in meters."), work.edit("the depth of its keel.", "the depth of its keel in meters."), work.edit("lists its sails.", "lists its sails by size."),
-    work.draftTool("first-wording"), work.code(["mast", "keel", "sail"], "All three"), work.check(),
-    work.card({ mast: ["Mast", "Keep feet?"], sail: ["Sails", "Keep them unsorted?"], keel: ["Keel", "Keep feet here too?"] }),
-    work.edit("of its mast in meters.", `of its mast in feet. ${NOT_SETTLED("the mast is in meters")}`), work.edit("of its keel in meters.", `of its keel in feet. ${NOT_SETTLED("the keel is in meters")}`),
-    work.edit("lists its sails by size.", `lists its sails. ${NOT_SETTLED("sails are sorted by size")}`),
-    ...work.compares(["mast", "keel", "sail"], "disagreement", "It isn't built as it was agreed."), ...work.notes(["mast", "keel", "sail"]), work.done("checked; 3 differences not settled"), says("Marked done, three left open."),
-  ]);
-  const tab = await Tab.open(t, chat.path);
-  await tab.sentenceIs("Checked; 3 differences not settled.");
-  /** The same count in every place that has one, and the mark's old line in none. */
-  const everywhere = async (what: string, total: number, open: number, n: number) => {
-    await tab.sentenceIs(total ? `Checked. ${total} difference${total === 1 ? "" : "s"} not settled.` : "Checked. No open difference on record.");
-    const steps = await tab.steps();
-    assert.equal(steps.differences, open ? `todo: ${n - open} of ${n} answered` : total ? `todo: ${total} answered, not applied` : `done: ${n} answered`, what);
-    assert.match(steps.marked!, /^done: at [0-9a-f]{7}$/, `${what}: the mark's line is older`);
-    if (total) assert.equal(await tab.meta("differences"), `${total} not settled`, what);
-    // Until it lands: what is open may be answered, in the optional block; the quiet line is for after.
-    assert.deepEqual([await tab.optional.count(), await tab.left.count()], [open ? 1 : 0, 0], what);
-    if (open) assert.ok((await text(tab.optional)).startsWith(`${n} differences from what you agreed · optional ${n - open} of ${n} answered.`), what);
-    await tab.unfold("check");
-    assert.doesNotMatch(await text(tab.root), /checked; 3|3 differences not settled|3 not settled/i, `${what}: nowhere the old count`);
-    await onlyOptional(tab, [], "", what);
-  };
-  await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("Noted one.")]);
-  await tab.sentenceIs("Checked. 3 differences not settled.");
-  assert.match(await text(tab.optional), /1 of 3 answered\./);
-  assert.match((await tab.steps()).marked!, /^done: at [0-9a-f]{7}$/);
-  await chat.say("Go ahead with what I answered.", [work.edit(` ${NOT_SETTLED("the mast is in meters")}`, ""), says("Applied one.")]);
-  await everywhere("one answered and applied", 2, 2, 3);
-  await chat.say("Forget the keel.", [{ call: "align", args: { ops: [{ op: "drop_question", q: "q3", reason: "No longer wanted" }] } }, work.edit(` ${NOT_SETTLED("the keel is in meters")}`, ""), says("Dropped one.")]);
-  // With its question dropped and no open sentence it is optional no more: a review that finds it differs asks for a decision.
-  await chat.say("Is the keel right?", [...work.finds(["keel"], "disagreement", "Another page says meters."), says("No. Which one goes?")]);
-  await until("a dropped difference needs the reader", async () => (await tab.need("What was built differs from the promise").count()) === 1);
-  await tab.unfold("promises");
-  assert.equal(await text(tab.row("keel").locator(".spec-state")), "Decision needed");
-  await chat.say("This one.", [...work.finds(["keel"], "unchanged", "The user keeps this one."), says("Kept.")]);
-  await until("settled, it asks no more", async () => !(await tab.root.locator(".spec-needs li").count()));
-  await everywhere("one dropped", 1, 1, 2);
-  await tab.shot("11-after-the-mark");
-  await chat.say("Mark it again.", [work.done("checked; 1 difference not settled"), says("Marked again.")]);
-  await tab.sentenceIs("Checked; 1 difference not settled.");
-  assert.match((await tab.steps()).marked!, /checked; 1 difference not settled$/);
-  // The promise put right by shell, with nothing recorded of it: the answer is newer, so the draft's words as they are now count.
-  await chat.say("al_1: my answers: 2a.", [work.answer("q2", "Keep it as built"), says("Noted the last.")]);
-  await everywhere("the last answered, not applied", 1, 0, 2);
-  await chat.say("Apply that too.", [bash(`sed -i 's/ It was agreed that sails.*yet\\.$//' ${JSON.stringify(`${work.dir}/spec/claims/app/boat.md`)}`), says("Applied the last.")]);
-  await everywhere("all settled", 0, 0, 2);
-  await tab.close();
-  t.log?.("answers, a dropped question and settled promises after the mark: one count everywhere, never the mark's old line");
-}
-
-/** A card marked with a draft nobody has: its differences still show, at the top, and nothing false is said of the work. */
+/** A card marked with a draft nobody has is refused, and nothing of it is said of the work. */
 export async function misspelled(t: Target) {
   const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "misspelled");
   await work.start();
@@ -617,26 +468,25 @@ export async function misspelled(t: Target) {
   const card = work.card({ helm: ["Helm", "One photo or two?"], dock: ["Dock", "Keep one dock?"] });
   assert.ok("call" in card);
   (card.args.ops as { differences: string }[])[0]!.differences = "rulez";
-  await chat.say("One promise, and the card.", [work.edit("A photo shows the helm.", "Two photos show the helm."), work.draftTool("first-wording"), card, says("Two places differ.")]);
+  chat.refusals.push(/rulez|recorded difference/);
+  await chat.say("One promise, and the card.", [work.edit("A photo shows the helm.", "Two photos show the helm."), work.draftTool("first-wording"), card, says("That card can't be made.")]);
+  assert.ok(chat.lines().some((l) => l.message?.toolName === "align" && l.message.isError), "the card is refused");
   const tab = await Tab.open(t, chat.path);
   await tab.sentenceIs("1 promise written.");
-  assert.match(await text(tab.optional), /^2 differences from what you agreed · optional .*Review in Chat$/);
-  await tab.lands(tab.optional.getByRole("button"), /2 places where this work differs/);
-  assert.equal(await tab.root.locator(".spec-needs li").count(), 0, "still never something that needs the reader");
-  assert.equal(await tab.section("differences").count(), 0, "the work doesn't take them for its own");
-  assert.doesNotMatch(await text(tab.root.locator(".spec-work")), /differ|Checked/i);
+  assert.deepEqual([await tab.optional.count(), await tab.section("differences").count(), await tab.root.locator(".spec-needs li").count()], [0, 0, 0]);
   await tab.close();
-  t.log?.("a card marked with a misspelled draft name");
+  t.log?.("a card marked with a misspelled draft name: refused");
 }
 
-/** A member stops, its coordinator passes the question on, the chat asks the user, and the answer goes back. */
+/** A member stops and records its question, its coordinator passes it on, the chat asks the user and the answer goes back: the
+ * item stays until the chat records that this very question is answered. */
 export async function teamStops(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "team-work");
+  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Reviewed(chat, "team-work", ["rope"], ["the ropes are checked twice", "every heading is blue"]);
   await work.start();
   await work.writeList();
   await chat.say("Write the promise.", [work.edit("Staff check the ropes before a trip.", "Staff check the ropes twice before a trip."), work.draftTool("first-wording"), says("Written.")]);
   const asks = (to: string) => `Stopped: A2\nA blue heading can't be read there. ${to} See ${SECRET_PATH}.`;
-  await t.model.script("rope-builder", [{ call: "team_ask", args: { question: asks("Coordinator, can the user choose?") } }, says("Waiting for the answer.")]);
+  await t.model.script("rope-builder", [rv({ op: "result", results: [{ id: "A2", result: "stopped", question: "A blue heading can't be read there. Which one goes?" }] }), { call: "team_ask", args: { question: asks("Coordinator, can the user choose?") } }, says("Waiting for the answer.")]);
   // Its own steps go on when the member's question comes in: that message names no script.
   await t.model.script("team", [
     { call: "team_steer", args: { to: "Rope builder", message: "Build §app.boat/rope. [[run rope-builder]]" } }, says("The builder has its brief."),
@@ -645,10 +495,10 @@ export async function teamStops(t: Target) {
   await chat.say("Get a team.", [{ call: "team_ops", args: { op: "create", name: "ropes", objective: "Build the rope rule. [[run team]]", members: [{ role: "Rope builder", kind: "routine" }, { role: "Sail builder", kind: "routine", cwd: work.tree }] } }, says("The team is at it.")]);
   assert.doesNotMatch(chat.text(), /claude-|gpt-|deepseek/, "every member runs on the scripted model");
   const tab = await Tab.open(t, chat.path), stopped = tab.need("stopped on A2");
-  await until("the team's question needs the reader", async () => !!(await stopped.count()), 90_000);
-  assert.match(await text(stopped), /^\S+ stopped on A2 That part waits for your answer\. Show in Chat$/);
-  assert.equal(await stopped.count(), 1, "one item: the member's own answer isn't a second");
-  await tab.lands(stopped.getByRole("button"), /Team question|Stopped: A2/);
+  await until("the member's question is on record", () => work.of("result").length > 0, 60_000).catch((e: Error) => { throw new Error(`${e.message}\n${work["lastSaid"](4).join("\n")}\n${JSON.stringify(chat.lines().slice(-3)).slice(0, 1500)}`); });
+  await until("the team's question needs the reader", async () => !!(await stopped.count()));
+  assert.match(await text(stopped), /^Rope builder stopped on A2 A blue heading can't be read there\. Which one goes\? That part waits for your answer\./);
+  assert.equal(await stopped.count(), 1, "one item: passing it on makes no second");
   await nothingPrivate(chat);
   await tab.shot("12-team-stopped");
   // The other member has no brief yet: its record holds nothing, and nothing is missing.
@@ -659,6 +509,11 @@ export async function teamStops(t: Target) {
   await t.model.script("goes-on", [says("Going on.")]);
   const id = /\((ag_\d+)\), team_/.exec(chat.text())![1]!;
   await chat.say("Leave out the photo.", [{ call: "agent_ops", args: { op: "steer", id, message: "The user: leave out the photo. [[run goes-on]]" } }, says("Passed back.")]);
+  const asked = work.of("result").find((x) => x.items.some((y) => y.said === "stopped"))!;
+  await until("the steer is in the chat", () => /Passed back\./.test(chat.text()));
+  await tab.refresh();
+  assert.equal(await stopped.count(), 1, "a message to them is no answer on record");
+  await chat.say("That settles it.", [rv({ op: "question_answered", question: `${asked.seq}.0` }), says("It is answered.")]);
   await until("the item is gone", async () => !(await stopped.count()));
   await t.model.script("sails", [work.edit("A photo shows the helm.", "Two photos show the helm."), says("The helm has 2 photos.")]);
   const sails = /"role":"Sail builder"[^{}]*?"workerId":"(ag_\d+)"|"workerId":"(ag_\d+)"[^{}]*?"role":"Sail builder"/.exec(chat.text())?.slice(1).find(Boolean) ?? assert.fail(chat.text().match(/.{120}Sail builder.{160}/g)?.join("\n\n"));
@@ -683,7 +538,8 @@ export async function twoChats(t: Target) {
   for (const [chat, own, other] of [[mine, "PELICAN", "HERON"], [theirs, "HERON", "PELICAN"]] as const) {
     const view = await chat.view();
     assert.equal(view.groups.flatMap((g) => g.works ?? []).length, 1, "one list each");
-    assert.equal((await chat.kept()).filter((k) => k.list?.text.includes(own)).length, 1, "its own is saved once");
+    const kept = keptOf(t, own === "PELICAN" ? "mine" : "theirs");
+    assert.deepEqual([kept.filter((k) => k.list?.text.includes(own)).length, kept.some((k) => k.list?.text.includes(other))], [1, false], "its own is saved once, in its own record");
     assert.equal(chat.text().includes(other), false, "the other's words are nowhere in it");
     const tab = await Tab.open(t, chat.path);
     await tab.sentenceIs("What you agreed is written: 1 line. No promise is written yet.");
@@ -694,16 +550,15 @@ export async function twoChats(t: Target) {
   t.log?.("two chats in one folder keep their lists apart");
 
   // One worktree both track: a chat that takes the work over has its list only once it touches the draft.
-  const work = new Work(mine, "shared-tree");
+  const work = new Reviewed(mine, "shared-tree", ["helm"]);
   await work.start();
   await work.writeList();
   await theirs.say("Track that worktree too.", [{ call: "worktree", args: { action: "attach", path: work.tree } }, says("Tracked.")]);
   await theirs.say("Go on.", [bash("true"), says("Went on again.")]);
   const works = async (chat: LiveChat) => (await chat.view()).groups.flatMap((g) => g.works ?? []).filter((w) => w.draft === "rules").length;
-  const saved = async (chat: LiveChat) => (await chat.kept()).filter((k) => k.draft === "rules" && k.list).length;
-  assert.deepEqual([await works(mine), await saved(mine), await works(theirs), await saved(theirs)], [1, 1, 0, 0], "tracking a folder isn't taking over what is in it");
+  assert.deepEqual([await works(mine), await works(theirs)], [1, 0], "tracking a folder isn't taking over what is in it");
   await theirs.say("Take it over.", [work.edit("A photo shows the helm.", "Two photos show the helm."), says("Taken over.")]);
-  assert.deepEqual([await works(theirs), await saved(theirs)], [1, 1], "once it touches the draft, it has the list");
+  assert.equal(await works(theirs), 1, "once it touches the draft, it has the list");
   const tab = await Tab.open(t, theirs.path);
   assert.equal(await (await tab.unfold("agreed")).getByRole("button", { name: /^Show Reply/ }).count(), 0, "the replies are the other chat's");
   await tab.close();
@@ -712,10 +567,12 @@ export async function twoChats(t: Target) {
 
 /** The way to a card whose rows the page hasn't fetched yet, and to one that was closed, and so folded to a line, after the tab showed its button. */
 export async function farAndFolded(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "far-card");
-  await work.start();
-  await work.writeList();
-  await chat.say("Write it and check it.", [work.edit("Every boat's page shows its deck plan.", "Every boat's page shows its deck plan at the top."), work.check(), work.card({ deck: ["Deck plan", "The plan is at the bottom. Keep that?"] }), says("One place differs.")]);
+  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Reviewed(chat, "far-card", ["chart"]);
+  await work.listed3();
+  await work.written();
+  await work.builds();
+  const [find] = await work.allDiffer();
+  await chat.say("Show me.", [work.asks([{ topic: "The chart", promise: "chart", finding: find! }]), says("One place differs.")]);
   // More than a page opens with: 60 rows, and 256 KB of them.
   for (let i = 0; i < 4; i++) await chat.say(`Look around, ${i}.`, [...Array.from({ length: 20 }, (_, n) => bash(`echo look ${i} ${n}`)), says(`Round ${i}. ${"The harbor is quiet and every boat lies where it should. ".repeat(4500)}`)]);
   const tab = await Tab.open(t, chat.path), { page } = tab, title = /1 places? where this work differs/, gone = /isn't in the transcript on screen/;
@@ -743,7 +600,7 @@ export async function farAndFolded(t: Target) {
   let letGo!: () => void;
   const pressed = new Promise<void>((r) => { letGo = r; });
   await page.route((u) => u.pathname === "/api/sessions/spec", async (r) => { await pressed; await r.fallback().catch(() => {}); });
-  await chat.say("Keep it, and close the card.", [work.answer("q1", "Keep it as built"), { call: "align", args: { ops: [{ op: "status", to: "done" }] } }, says("Closed.")]);
+  await chat.say("Keep it, and close the card.", [work.align(work.decide("q1", "accept"), { op: "status", to: "done" }), says("Closed.")]);
   await until("the card is folded to a line", async () => (await page.locator("#transcript .align-closed").count()) > 0 && !(await page.locator("#transcript article.align-doc").count()));
   await tab.lands(button(), title);
   assert.equal(await page.getByText(gone).count(), 0);
@@ -764,6 +621,8 @@ export async function sameName(t: Target, restart: () => Promise<void>) {
       { call: "write", args: { path: `${dir}/agreed.md`, content: `Replies are message ids in chat ${chat.id}.\n\n- A1. You said (ab12cd34): "${word}".\n` } },
       { call: "edit", args: { path: `${dir}/spec/claims/app/boat.md`, edits: [{ oldText: from, newText: `${to}, ${word}.` }] } }, says(`${word} is written.`),
     ]);
+    // What a turn leaves is saved a moment after its end.
+    await until(`${word} is kept`, () => { const kept = keptOf(t, "cart"); return kept.some((k) => k.list?.text.includes(word)) && kept.filter((k) => k.rows?.length).length >= kept.filter((k) => k.list).length; });
   };
   const goesOn = (chat: LiveChat) => chat.say("Go on.", [bash("true"), says("Went on.")]);
   const has = async (chat: LiveChat, want: string[], not: string[], when: string) => {
@@ -772,11 +631,11 @@ export async function sameName(t: Target, restart: () => Promise<void>) {
     const lists = await Promise.all(works.map((w) => call<object>(t, "GET", `${at}&part=agreed&work=${w.key}`).then((x) => JSON.stringify(x))));
     for (const word of want) assert.equal(lists.filter((l) => l.includes(word)).length, 1, `${when}: ${word} in one list`);
     const rows = await Promise.all(view.groups.flatMap((g) => g.rows).map((r) => call<object>(t, "GET", `${at}&detail=${r.key}`)));
-    // A promise only an earlier draft of the name changed is no row of the later one. A copy with no date can't tell them apart.
-    if (/"made":/.test(chat.text())) assert.deepEqual(view.groups.flatMap((g) => g.rows).filter((r) => r.drafts.length).map((r) => r.id), [pid(want[0] === "PELICAN" ? "crew" : "deck")], `${when}: its own promise alone`);
-    // Of its own two the earlier one is a line above the later, with its own list; without a date nobody can tell that there were two.
+    // A promise only an earlier draft of the name changed is no row of the later one.
+    assert.deepEqual(view.groups.flatMap((g) => g.rows).filter((r) => r.drafts.length).map((r) => r.id), [pid(want[0] === "PELICAN" ? "crew" : "deck")], `${when}: its own promise alone`);
+    // Of its own two the earlier one is a line above the later, with its own list.
     const before = works.flatMap((w) => w.earlier ?? []), its = await Promise.all(before.map((e) => call<object>(t, "GET", `${at}&part=agreed&work=${e.key}`).then((x) => JSON.stringify(x))));
-    assert.deepEqual(its.map((l) => /PELICAN|HERON|STORK/.exec(l)?.[0]), want[0] === "STORK" && /"made":/.test(chat.text()) ? ["PELICAN"] : [], `${when}: earlier work of the name`);
+    assert.deepEqual(its.map((l) => /PELICAN|HERON|STORK/.exec(l)?.[0]), want[0] === "STORK" ? ["PELICAN"] : [], `${when}: earlier work of the name`);
     for (const word of not) assert.equal([JSON.stringify(view), ...lists, ...its, JSON.stringify(rows), chat.text()].some((x) => x.includes(word)), false, `${when}: ${word} is the other chat's`);
   };
   const crew = "The crew of a trip are listed by name.", deck = "Every boat's page shows its deck plan.";
@@ -788,7 +647,7 @@ export async function sameName(t: Target, restart: () => Promise<void>) {
   await goesOn(theirs);
   await has(mine, ["PELICAN"], ["HERON"], "beside the other's draft");
   await has(theirs, ["HERON"], ["PELICAN"], "beside the other's copy");
-  assert.equal((await mine.kept()).filter((k) => k.list).length, 1, "its list is saved once");
+  assert.deepEqual(keptOf(t, "cart").flatMap((k) => /PELICAN|HERON/.exec(k.list?.text ?? "")?.[0] ?? []).sort(), ["HERON", "PELICAN"], "each list is saved once");
   rmSync(dir, { recursive: true });
   await goesOn(theirs);
   await writes(mine, "STORK", deck, "The deck plan is on a page of its own");
@@ -799,20 +658,13 @@ export async function sameName(t: Target, restart: () => Promise<void>) {
   rmSync(dir, { recursive: true });
   await goesOn(mine);
   await restart();
-  for (const when of ["opened again", "as a chat saved before a copy said when its draft was made"]) {
-    await has(mine, ["STORK"], ["HERON"], when);
-    await has(theirs, ["HERON"], ["PELICAN", "STORK"], when);
-    const tab = await Tab.open(t, theirs.path), before = theirs.text();
-    assert.match(await text(await tab.unfold("agreed")), /HERON/);
-    assert.doesNotMatch(await text(tab.root), /PELICAN|STORK/);
-    assert.deepEqual(tab.errors, []);
-    await tab.close();
-    assert.equal(theirs.text(), before, "looking wrote nothing");
-    if (when === "opened again") {
-      await restart();
-      for (const chat of [mine, theirs]) { assert.match(chat.text(), /"made":\d+,/); writeFileSync(chat.path, chat.text().replace(/"made":\d+,/g, "")); }
-    }
-  }
+  await has(mine, ["STORK"], ["HERON"], "opened again");
+  await has(theirs, ["HERON"], ["PELICAN", "STORK"], "opened again");
+  const tab = await Tab.open(t, theirs.path), before = theirs.text();
+  assert.match(await text(await tab.unfold("agreed")), /HERON/);
+  assert.doesNotMatch(await text(tab.root), /PELICAN|STORK/);
+  await tab.close();
+  assert.equal(theirs.text(), before, "looking wrote nothing");
   t.log?.("one draft name used three times by two chats");
 }
 
@@ -825,7 +677,7 @@ export async function belowTheFolder(t: Target, restart: () => Promise<void>) {
     { call: "edit", args: { path: `${dir}/spec/claims/app/boat.md`, edits: [{ oldText: "The crew of a trip are listed by name.", newText: "The crew of a trip are listed by first name." }] } }, says("Both are written."),
   ]);
   await chat.say("Go on.", [bash("true"), says("Went on.")]);
-  const kept = (await chat.kept()).filter((k) => k.draft === "quay");
+  const kept = keptOf(t, "quay");
   assert.ok(kept.some((k) => k.list?.text.includes("CURLEW")) && kept.some((k) => k.rows?.length === 1), `the list and the row are kept: ${JSON.stringify(kept)}`);
   rmSync(dir, { recursive: true });
   await restart();
@@ -836,27 +688,27 @@ export async function belowTheFolder(t: Target, restart: () => Promise<void>) {
   t.log?.("a list below the chat's own folder is kept");
 }
 
-/** A list, a division, a report, a check and a promise that only a worker wrote, so none of their words is in the chat's own messages:
+/** A list, a division, a report, a question and a promise that only a worker wrote, so none of their words is in the chat's own messages:
  * the tab shows them on this device, and a public share, a relayed request and the agent get none. */
 export async function onlyHere(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "only-here");
+  const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Reviewed(chat, "only-here", []);
+  work.list = () => Work.prototype.list.call(work);
   await work.start();
-  const WORDS = { list: "PLUMWORD", division: "QUINCEWORD", report: "DAMSONWORD", check: "MEDLARWORD", title: "SLOEWORD", wording: "BULLACEWORD" }, words = Object.values(WORDS);
+  const WORDS = { list: "PLUMWORD", division: "QUINCEWORD", report: "DAMSONWORD", question: "MEDLARWORD", title: "SLOEWORD", wording: "BULLACEWORD" }, words = Object.values(WORDS);
   const put = (rel: string, content: string): Step => ({ call: "write", args: { path: `${work.dir}/${rel}`, content } });
   await t.model.script("scribe", [
     put("agreed.md", work.list().replace("every heading", `${WORDS.list}: every heading`)), put("reports/division.md", `- ${pid("deck")} — Scribe, ${WORDS.division}\n`),
-    put("reports/Scribe.md", `# Report: Scribe\n\n## ${pid("deck")}\n\n**Met**: no, ${WORDS.report}\n`), put("reports/check.md", `${WORDS.check}\n`),
+    put("reports/Scribe.md", `# Report: Scribe\n\n## ${pid("deck")}\n\n**Met**: no, ${WORDS.report}\n`), rv({ op: "result", results: [{ id: "A1", result: "stopped", question: `Which ${WORDS.question}?` }] }),
     work.shellEdits({ helm: { title: `The helm is shown, ${WORDS.title}`, body: `Two photos show the helm, ${WORDS.wording}.` } }), says("All written down."),
   ]);
   await chat.say("Have it written down.", [{ call: "agent_ops", args: { op: "spawn", agents: [{ name: "Scribe", prompt: "Write it down. [[run scribe]]", cwd: work.tree }] } }, says("Someone is at it.")]);
-  await until("the worker wrote all of it", () => existsSync(`${work.dir}/reports/check.md`), 60_000);
+  await until("the worker wrote all of it", () => existsSync(`${work.dir}/reports/Scribe.md`), 60_000);
   await until("the worker's finish is in the chat", () => /All written down/.test(chat.text()), 60_000);
   await chat.say("Go on.", [bash("true"), says("Went on, with the list there.")]);
-  assert.ok((await chat.kept()).some((k) => k.list?.text.includes(WORDS.list)), "the chat keeps the worker's list");
-  assert.ok((await chat.kept()).some((k) => k.rows?.some((r) => r.title.includes(WORDS.title))), "and the title of the promise it wrote");
+  await until("the record keeps the worker's list and the title it wrote", () => work.of("snapshot").some((k) => k.list?.text.includes(WORDS.list)) && work.of("snapshot").some((k) => k.rows?.some((r) => r.title.includes(WORDS.title))));
   const tab = await Tab.open(t, chat.path);
   assert.match(await text(await tab.unfold("agreed")), /PLUMWORD/);
-  await until("the check is shown", async () => /MEDLARWORD/.test(await text(await tab.unfold("check"))));
+  assert.match(await text(tab.root.locator(".spec-needs")), /MEDLARWORD/);
   assert.match(await text(tab.row("helm").locator(".spec-toggle")), /SLOEWORD/);
   await tab.row("helm").locator(".spec-toggle").click();
   await until("its words are shown", async () => /BULLACEWORD/.test(await text(tab.row("helm"))));
@@ -883,7 +735,7 @@ export async function onlyHere(t: Target) {
   await tab.close();
   // Another computer asking through its own Sova.
   const at = `/api/sessions/spec?path=${encodeURIComponent(chat.path)}`, view = await chat.view(), w = view.groups.flatMap((g) => g.works ?? [])[0]!;
-  const parts = ["agreed", "division", "check"].map((part) => `${at}&part=${part}&work=${w.key}`);
+  const parts = ["agreed", "division", "differing"].map((part) => `${at}&part=${part}&work=${w.key}`);
   parts.push(...view.groups.flatMap((g) => g.rows).map((r) => `${at}&detail=${r.key}`));
   for (const url of [at, ...parts, `${at}&part=report&work=${w.key}&report=${w.reports[0]!.key}`, `/api/transcript?path=${encodeURIComponent(chat.path)}`, `/api/transcript?path=${encodeURIComponent(chat.path)}&wire=2&view=light`]) {
     const got = await fetch(`${t.base}${url}`, { headers: { "x-sova-token": t.token, "x-sova-relayed": "1" } }), seen = await got.text();

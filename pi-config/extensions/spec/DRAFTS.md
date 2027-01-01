@@ -41,7 +41,7 @@ Nothing is written without `--write`. Quote IDs, because `§` is not a shell wor
 
 ```text
 .sova/spec/drafts/NAME/
-  draft.json    the draft's only machine state: baseline hashes, evidence[], promotions[]
+  draft.json    the draft's only machine state: its work's id, baseline hashes, evidence[], promotions[]
   base/         immutable literal copy of manifest.json + the whole claims tree at `new`
   spec/         the proposal: edit manifest.json and claim files here
   evidence/     tool-owned: objects/<sha256> snapshot bytes and logs
@@ -200,7 +200,15 @@ The machine can't tell which label is correct.
    `nothingToLand` and writes nothing. Exit 0 when everything lands or there is nothing to land, 1 with
    findings, 2 when it can't read the drafts. It needs Git (`not-git`): without Git, promote by hand.
 6. **`refresh NAME [--write]`** moves a draft onto the current spec: `base/` becomes current byte for
-   byte (and `draft.json`'s `base.files` and `base.commit`), and `spec/` is the per-declaration
+   byte (and `draft.json`'s `base.files` and `base.commit`), but for what only this folder has official:
+   a claim this draft's own promotion or landing wrote, and that the folder's spec says otherwise than the
+   default branch's, whatever was merged into it since. That stays the draft's own change: its base is the
+   default branch's text as far as this branch has merged it in, never newer. The answer names it in `kept`,
+   with why in `keptWhy`; once the default branch has it, the next refresh takes it into `base/`. The default
+   branch here is the one the project lands onto: the `merge.target` its main checkout has committed in
+   `.sova/project.json`, else the one `origin`'s HEAD names, else `master`, else `main`. Where none can be
+   told, `base/` is current whole.
+   `spec/` is the per-declaration
    three-way merge promotion computes. A declaration both sides changed is written as one block for the
    chat to rewrite as one text, then delete the marker lines:
    ```
@@ -246,12 +254,19 @@ after the first wording was saved; its diff is from the base) or `removed`. Only
 alone is `same`. With no first wording, or one that can't be read, `message` says so and every state is `unknown`;
 so is one promise the draft deletes from a file the first wording doesn't hold (`why`).
 
-`agreed` gives each line of the list (`state`: `cited`, `unsourced` or `replaced`, a line struck through
+`agreed` comes before `promises`, in both forms of the answer: whoever keeps only the start of a long one still has the list
+and its replies. It gives whether the chat could be read (`chatState`), then each line of the list (`state`: `cited`, `unsourced` or `replaced`, a line struck through
 whole) with each message id it cites and its own `chat`, looked up in that chat (its file in a Sova chat home or
 pi's sessions, as `agree` finds one). A header line `Replies are message ids in chat <id>.` applies to every line
-below it until the next such header; a list taken over from another chat adds its own header before its first new
-line. `agreed.sections` gives each header's section (`chat`, `chatState`, `why`/`message`, `lines`, `unlisted`,
-`unlistedLeftOut`, `early`), each looked up in its own chat for messages, typed times, alignments, uncited replies
+below it until the next such header. It counts only as a whole line at the margin with a real session id, outside a code
+block; words in a quote or a code block are never the list's own header, number or head, but for a quote that copies a
+whole header line. A quote or code block that is never closed is read as if it weren't one. `findings` names each part
+of the list with a quote mark that pairs with none (`agreed-quote-unpaired`: a line's number, or `Left to us`, `Needs you`,
+`Added`), and the numbered lines that stand inside a quote over several rows, closed or not (`agreed-line-quoted`), which are
+then no lines of the list: write that quote on one line, closed. The review's division and the done mark refuse a list with
+such a line. A list taken over from
+another chat adds its own header before its first new line. `agreed.sections` gives each header's section
+(`chat`, `chatState`, `why`/`message`, `lines`, `unlisted`, `unlistedLeftOut`, `early`), each looked up in its own chat for messages, typed times, alignments, uncited replies
 and the timed check, so an unreadable or missing chat doesn't silence the others; top-level fields mirror the one
 section's, and with several sections `lines` holds every line and `unlisted` every readable section's messages (each
 with its `chat`). One header keeps the fields exactly as before.
@@ -417,9 +432,23 @@ A behavior or surface record can name tests in `tests: [name, …]`. Use exact r
 printable line each, at most 500 characters and no surrounding whitespace. A tests-only edit
 on a built promise needs ordinary evidence, not `--doc-only`. Editing only test names or decisions
 never replaces a check. An older check that fingerprinted the whole record only applies while that
-fingerprint still matches; new checks exclude both lists. When a landing writes a check, it adds
+fingerprint still matches; new checks exclude these lists and `openFindings`. When a landing writes a check, it adds
 the record's names and any `--test NAME` entries on `evidence` to the names already kept. Names
 never run a command or record an outcome.
+
+### Differences still open
+
+A record's `openFindings` lists the differences from what was agreed that are still open on it, each `find_` and a
+UUID, sorted, and nothing else. The host that keeps the review writes it (Sova, at set moments); nobody edits it by
+hand. It is part of the record, so a note binds it and it lands with the promise, but it is no change to the promise:
+the hand-out, `first-wording` and `reworded` leave out a record whose list alone moved, that change takes `--doc-only`
+evidence, writes no check and leaves the one there good.
+
+Wherever two sides changed one list, `refresh`, `promote`, `land` and `merge-manifest` merge it by its ids, apart from
+the rest of the record: what either side added stays, and one goes only when a side took it off. A list alone never
+clashes. A draft that already landed is measured from what it landed (`promotions[].openFindings`: id to the list as it
+said it and as it was written), so one it settles afterwards comes off at its next landing. Such a draft isn't official
+until then.
 
 ### Sharing earlier test observations
 
@@ -580,6 +609,11 @@ wrote. So a draft whose claim a later draft of the same tree reworded and promot
 a catch-up merge overwrote with the base branch's text, or a hand edit changed, isn't; a merge that
 changed only other claims of the same file, or other blocks of the same claim, changes nothing. A receipt from before `claims` counts,
 for the ids it names, what its draft says now.
+
+A record's list of open differences is apart from the rest of it. Until the draft landed it, the ids
+the draft added have to be there and those it took off have to be gone. Once it landed it, what
+other work adds or takes off changes nothing: the draft stays official. A change of the draft's own
+list since then counts again.
 
 In `drafts`, each draft carries the rule's verdict, `official` (true or false; false for one it
 can't read), and the ids sort by it: an id the rule calls official counts as current; the others are

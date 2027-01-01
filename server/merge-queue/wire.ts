@@ -12,7 +12,7 @@ import { type IngestDeps, startIngest } from "./ingest";
 import { liveReorderCheck, liveTypedCheck } from "./typed-check";
 import { setLandingNoteSource, setMergeCardNoteSource } from "./card-note";
 import { MergeCards } from "./cards";
-import { MergeFailure, MergeQueues } from "./queue";
+import { marksShown, MergeFailure, MergeQueues } from "./queue";
 import { merger, recordedRoots } from "./routes";
 import { countBetween, realGit, revParse, worktreesOf } from "./guard";
 import { canonical } from "../../pi-config/extensions/worktrees/state.ts";
@@ -1128,6 +1128,7 @@ export async function startMergeQueue(
       if (r && !r.ok) console.warn(`[merge-queue] ${root}: answer to ${ask} not passed on: ${r.error}`);
     },
     notify: (kind, e, extra) => {
+      if (kind === "landed") void tellWorks(base, extra.root, [e]);
       // What it brings is newer than every view taken before it (queue.ts viewSeq): those never overwrite its card.
       mc.noteNotice(e.id, extra.seq);
       // An approved branch was Ready to land at its commit: its summary is written if it has none yet.
@@ -1281,7 +1282,7 @@ export async function startMergeQueue(
       const r = readinessReading(path);
       if (!r.known) return;
       const trees = r.value?.trees ?? [];
-      const key = JSON.stringify(trees.map((t) => [t.path, t.mark?.commit ?? "", t.mark?.unchecked ?? "", t.notReady ?? ""]));
+      const key = marksShown(trees);
       if (markKeys.get(path) === key) return;
       markKeys.delete(path);
       markKeys.set(path, key);
@@ -1416,6 +1417,8 @@ export async function startMergeQueue(
     void served
       .served(root)
       .then((yes) => (yes ? q.get(root) : null))
+      // What landed before a stop, in its work's record (the queue is loaded, so its history is whole).
+      .then(async (pq) => (pq && (await tellWorks(base, root)), pq))
       // A restart this queue asked for: checked against the commit this start runs (restart.ts).
       .then(async (pq) => (pq ? (await import("./restart")).checkRestartAtStart((await import("./restart")).restartQueueOf(pq), await (await import("./restart")).liveRestartDeps()) : null))
       .catch((err) => console.warn(`[merge-queue] ${root}: ${err instanceof Error ? err.message : err}`));
@@ -1436,6 +1439,17 @@ export async function startMergeQueue(
       refused: (session, text) => mc.addLine(session, `refused:${Date.now()}`, text),
     }),
   );
+}
+
+/** What landed goes into its work's own record: these entries, or every landing the queue has on file. */
+async function tellWorks(base: string, root: string, entries?: readonly MergeEntry[]): Promise<void> {
+  const dir = join(base, projectKey(root)), log = (s: string) => console.warn(`[merge-queue] ${root}: ${s}`);
+  try {
+    const { landingsOnFile, tellLanded } = await import("./landed-works"), { recordLanded } = await import("../spec-work/index");
+    await tellLanded(dir, entries ?? landingsOnFile(dir), recordLanded, log);
+  } catch (err) {
+    log(`what landed isn't in the works' records yet: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 type LandingListed = { id: string; root: string; name: string; archived?: unknown };

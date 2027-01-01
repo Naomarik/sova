@@ -39,8 +39,9 @@ function codeAt(lines: readonly string[], from: number): { text: string; end: nu
 }
 
 /** Source lines are wrapped by hand: a line that only continues joins the one above, so re-wrapping is no change.
-    `tables`: draw them, and keep a code block's lines; without it both are paragraphs. */
-function plainBlocks(text: string, { numbered = false, tables = false } = {}): Plain[] {
+    `tables`: draw them, and keep a code block's lines; without it both are paragraphs. `headings`: without it a line
+    that opens with # is words like any other. */
+function plainBlocks(text: string, { numbered = false, tables = false, headings = true } = {}): Plain[] {
   const out: Plain[] = [], lines = text.split("\n");
   let open = false;
   for (let i = 0; i < lines.length; i++) {
@@ -60,7 +61,7 @@ function plainBlocks(text: string, { numbered = false, tables = false } = {}): P
       continue;
     }
     const item = /^(\s*)(?:[-*+]|(\d+[.)]))\s+(.*)$/.exec(line);
-    const heading = /^#{1,6}\s+(.*)$/.exec(words);
+    const heading = headings ? /^#{1,6}\s+(.*)$/.exec(words) : null;
     if (!words) open = false;
     else if (heading) {
       out.push({ kind: "heading", depth: 0, text: heading[1]! });
@@ -175,12 +176,14 @@ function mergedTable(a: PlainTable, b: PlainTable): Table {
 export const prose = (text: string, tables = false): Block[] => plainBlocks(text, { tables }).map(b => whole(b, "same"));
 
 /** A person's or a worker's text shown as it was written: prose, but a list keeps its numbers, a code block
-    keeps its lines, a table is drawn, and what is struck through reads so. */
-export function asWritten(text: string): Block[] {
+    keeps its lines, a table is drawn, and what is struck through reads so. `headings`: false for one agreed line, which
+    has none of its own: a # there is in what it quotes. `unclosed`: false for the agreed list, where a fence that never
+    closes is no code block. */
+export function asWritten(text: string, { headings = true, unclosed = true } = {}): Block[] {
   const out: Block[] = [];
   let plain: string[] = [], kept: string[] | undefined, fence = "";
   const flush = () => {
-    for (const { text: words, table: _, ...block } of plainBlocks(plain.join("\n"), { numbered: true })) out.push({ ...block, runs: styled([{ text: words, mark: "same" }], true) });
+    for (const { text: words, table: _, ...block } of plainBlocks(plain.join("\n"), { numbered: true, headings })) out.push({ ...block, runs: styled([{ text: words, mark: "same" }], true) });
     plain = [];
   };
   const keep = () => {
@@ -200,7 +203,7 @@ export function asWritten(text: string): Block[] {
     if (fence) {
       if (closes(line, fence)) { keep(); fence = ""; }
       else kept!.push(line);
-    } else if (mark) {
+    } else if (mark && (unclosed || lines.some((l, j) => j > i && closes(l, mark)))) {
       flush(); keep();
       fence = mark;
       kept = [];

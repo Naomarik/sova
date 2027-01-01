@@ -10,7 +10,8 @@ import { startHermeticServer, type HermeticServer } from "./testing/hermetic-ser
 import { launchTourBrowser } from "./tours/browser";
 
 const APP = await builtApp(), SHOTS = join(import.meta.dirname, "../.cache/spec-run");
-export function runHarness(): { t: Target; s: HermeticServer } {
+/** `project`: makes the project, and whatever else has to be there before the server first starts; Harbor by itself unless said. */
+export function runHarness(project_: (dirs: { scratch: string; agentDir: string; chatHomes: string; work: string }) => string = ({ work }) => harbor(join(work, "harbor"))): { t: Target; s: HermeticServer } {
   const h = {} as { t: Target; s: HermeticServer };
   let s: HermeticServer, model: ScriptedModel, t: Target;
   before(async () => {
@@ -18,9 +19,10 @@ export function runHarness(): { t: Target; s: HermeticServer } {
     let project = "";
     s = await startHermeticServer({
       env: { SOVA_DIST: APP, SOVA_PROJECT_NO_SYSTEMD: "1", SOVA_SHARE_HOST: "127.0.0.1", SOVA_SHARE_PORT: "0" }, extensions: ["subagents", "worktrees", "spec"],
-      prepare: ({ agentDir, work }) => {
+      prepare: (dirs) => {
+        const { agentDir } = dirs;
         for (const [file, value] of Object.entries(agentFiles(model.port))) writeFileSync(join(agentDir, file), JSON.stringify(value, null, 2));
-        project = harbor(join(work, "harbor"));
+        project = project_(dirs);
       },
     });
     // A chat presents the install's token file, as beside a person's own server; the hermetic one is only told its token.

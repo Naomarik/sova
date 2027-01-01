@@ -144,14 +144,14 @@ export const GENERAL = screen("general", {
       {
         context: "open-chats",
         when: "at-once",
-        note: "the chat's next hand-over, prompt and done mark read it afresh: on, the end check and differences card; off, no check report is required and the chat is not told to run the end check or show a differences card",
+        note: "the chat's next hand-over, prompt and done mark read it afresh: on, the end check and differences card; off, no review is required and the chat is not told to run the end check or show a differences card",
         by: ["server/modes/engine.ts"],
       },
       {
         context: "open-chats",
         when: "at-once",
-        note: "the done mark refuses only while End review is on: the chat's own mode has spec on and a draft holding both an agreed list and its first wording has no non-empty reports/check.md",
-        by: ["server/merge-readiness.ts"],
+        note: "the done mark refuses only while End review is on: the chat's own mode has spec on and a draft holding both an agreed list and its first wording has something with no review that counts",
+        by: ["server/spec-review-needed.ts"],
       },
       {
         context: "open-chats",

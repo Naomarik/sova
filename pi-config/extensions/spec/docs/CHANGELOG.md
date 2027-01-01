@@ -1833,11 +1833,142 @@ hashes are not on master; they are listed only to map old references.
   `§chat.alignment/document`, `§chat.alignment/tool`, `§chat.alignment/slim-tools`, `§app.settings-dialog/end-review`,
   `§site.docs/spec-mode`. Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
 
+### 2027-01-01
+
+**The end check is a review of each changed promise, on record; the fixed sentence is gone** (branch `feat/promise-reviews`; not on master yet).
+
+- Goal: 4 (code and spec agree after building). `AGREED.md` sections 2 to 4: every changed promise, agreed line and the whole
+  journey is reviewed by someone who built none of it, one worker for one group and a review team for more, and never by the
+  chat itself, a one-line change included. The end goes in one order: reviews, simple fixes, rewording to what was built,
+  second reviews, the lists of open differences, notes, mark. One card per piece of work; each question names its recorded
+  difference, and one that is still there after a fix is a reopened question, not a new one. The chat can ask once for a second
+  look at a difference it thinks is none, and never sets one aside itself. Gone: the fixed sentence, the
+  counts typed into the mark, the chat checking a small change itself, the reviewer's four
+  steps (they are in the reviewer's own instructions, `subagents/review-brief.ts`). Each agreed line is written unwrapped.
+  1,493 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
+- The done mark looks for no `reports/check.md` any more (8e0d6073c). In its place it waits for a current review of each
+  changed promise, each agreed line and the journey, in the record Sova keeps of the work, and for each promise's list of
+  open differences to be up to date. A draft with an agreed list and its first wording needs it also when it changes no
+  promise. The mark covers the drafts it names, and one there since takes the branch from Ready to land. What is missing or
+  of the wrong kind is refused by name (5369b4025).
+- `WRITING.md`: `spec_review` is `begin`, compare, `report` with `matches`, `differs` or `unchecked`. Each record's `code` list
+  is complete before the review; labels may change after it. 1,290 words (cap 1,290).
+- The hand-out: a builder records its results and questions with `spec_review`; its report keeps Built, Chose and Not checked.
+  A reviewer gets the list, the titles and its own rules, and no report file.
+- A change of End review reaches every running chat with spec on at its next turn, once.
+- §: `§tools/spec-agreed`, `§tools.spec-agreed/every-spec-chat`, `/check`, `/differences-card`, `/handout`, `/reports`,
+  `/stop-and-ask`, `/division`, `/review-division`, `/review-team`, `/list`, `§tools.spec/mode-reading`,
+  `§app.settings-dialog/end-review`, `§chat.mode-menu/minor-toggle-keeps-prompt`, `§site.docs/spec-mode`. Numbers: none
+  measured; no ranking or reading command changed by these texts.
+
+**A promise's record lists the differences still open on it** (branch `feat/promise-reviews`, 37e153deb; not on master yet).
+
+- Goal: 4 (code and spec agree after building). An optional record field `openFindings` holds the ids of the differences open on
+  a promise or an area's heading. `map`, `toc` and `read` say how many ("2 differences open"; JSON `open`, and `counts.differing`
+  in `map`) and show an `agreed` stamp there as older than the text. No wording of a promise does that any more. `check` refuses
+  a list of another shape. `refresh`, `promote`, `land` and `merge-manifest` merge two sides' lists by their ids, so a list alone
+  never clashes; a change to it alone takes `--doc-only` evidence and writes no check, and a kept check leaves it out, so it
+  stays good. The reader of the old fixed sentence, `core/open-difference.mjs`, is gone (d32ea78f7). `new` writes `work: "wk_<uuid>"` in `draft.json`. `reworded` names every quote mark in
+  the list that pairs with none (`agreed-quote-unpaired`), and a numbered line that a quote over several rows takes in
+  (`agreed-line-quoted`). In `core/agreed.mjs`, `isOpenDraft`, `listFaults` and `takenWords` are new, `checkRequiredDrafts` is
+  gone, and a list has `lone` and `taken` where a line had `loose`. Exit codes are unchanged.
+- A landed draft stays official whatever other work does to its records' lists afterwards (`core/official.mjs`): one whose
+  only open difference was settled later read as not landed, because its record was again what the draft began from.
+- §: `§tools.spec-agreed/open-findings`, `/list`, `/first-wording`, `§tools.spec/record-fields`, `/spec-map`, `/contents-view`,
+  `/single-read`, `/kept-check`, `/draft-refresh`, `/agreed-promotion`. Numbers: the replay suite
+  passes 25 of 25 with no expectation changed; no reading size was measured.
+
+**What the first whole check of it mended** (branch `feat/promise-reviews`, from ecc462d19 on; not on master yet).
+
+- Goal: 4 (code and spec agree after building). In the spec tools: a landed draft stays landed when only the open
+  differences on its records changed since (b5ca11a26). The labels `authority` and `evidence` put no review out of date and
+  end no mark (fba61c490).
+- In `spec_review`: with alignments off, `shown` takes `questions`, each `ask` as the chat put it, and an accepted answer is
+  recorded with that question and "Keep what was built.", never with a reviewer's or the user's words (7f8f923c0). `result`,
+  `nobody` and `intent` sent again add nothing; `again: true` records them anew (0aba791e2, 003f6e518). A difference no promise
+  covers waits for its area's heading, which the answer names (7061fc8fa). What later work settled stands once that has
+  landed, or while its draft is there and carries it (9894d41b9).
+- Work made official by `land --write` itself, with no merge queue, counts as landed by that receipt in its draft, once the
+  default branch's spec says what it wrote (9c3345f7d).
+- On a card of differences, what was answered and released is read from the work's record, also after going back in the
+  chat (7690c9069).
+- A chat with nothing on record of what it was told of End review is told once (ecc462d19).
+- §: `§tools.spec-agreed/review-record`, `/open-findings`, `/check`, `/differences-card`, `/review-team`,
+  `§tools.spec/draft-official`, `§app.settings-dialog/end-review`. Numbers: none measured.
+
+**What the second whole check of it mended** (branch `feat/promise-reviews`, from dd8dfc02c on; not on master yet).
+
+- Goal: 4. In the spec tools: `refresh` keeps as the draft's own change what only this folder has official, by the draft's
+  own landing, while the default branch's committed spec doesn't have it; its answer has it in `kept`, with why in `keptWhy`
+  (b8eb9b663). Before, `land --write` and then `refresh --write` in a branch left nothing to review.
+- The done mark asks for no review only once the work has landed: its record holds a landing of the very version each
+  promise has now, or the default branch's own spec says what the draft says, decisions and named tests included. Official in
+  its own branch, or a receipt alone, is no landing (9021dc955, c26730dd0). The worktree tool asks the same before it merges
+  into a branch that isn't the default one (92c87868f). A landing by the draft tool is put down to the commit at which the
+  default branch came to say all of it (8bb3e6a3b). Landed work that caught up and was refreshed stays landed (ecfaf526b,
+  72c3e6e0a).
+- In `spec_review`: a worker names a question it asked before by its number, and a stop in words on the same promise or line
+  is refused with both ways on (535fc4115). A number that fits two works is refused, naming each (f89d7484f). While one
+  question that nobody can take a promise is open, another is refused (06b0df2b2). A review that names a difference found by
+  mistake is owed again (8ec039cee). A question for the user with words in quotes or backticks stays out of the published
+  decision (4f1782506).
+- A record of reviews goes only when its draft is seen to be gone, never when a project or disk is away (dd8dfc02c).
+- A worker's note of changed promises stays within what one tool result carries; the rest is named with its file (2ca2c33c7).
+- Where a worktree the chat tracks holds an agreed list and a worker starts outside it, the answer says that nothing was
+  handed over and names the folder, and how to start it anew there (004980454, a8959f089).
+- The Spec tab of a second chat on the same work goes by the work's record for a mark another chat gave, and says "by another
+  chat". Before, it said that there was newer work since (2b117e7d0).
+- The texts: `AGREED.md` and `WRITING.md` put the review before `land` (bd823d176). A reviewer judges an agreed line by the
+  user's own words, and only their own reply is an answer (ad50911b9, d122f90a5).
+- §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/stop-and-ask`, `/handout`, `/division`,
+  `§tools.spec/mode-reading`, `§chat.worktrees/tool`. Numbers: none measured; no ranking or reading command changed.
+
+**What the last checks of it mended** (branch `feat/promise-reviews`, from 0475ab3d9 on; not on master yet).
+
+- Goal: 4. In the spec tools: one rule, `landsOn` in `core/layout.mjs`, says which branch a project lands onto: the merge
+  queue's target when the caller knows one, else the `merge.target` the main checkout has committed, else `origin`'s HEAD,
+  `master`, `main`. `refresh`, the done mark, the landing receipts and the worktree tool's merge all ask it (62d13669c,
+  d9800b41a). `refresh` keeps what the folder made official also after other work on the same promise was merged in; its
+  base is the default branch's text as far as the branch has merged it in (67f0dc7c4).
+- The done mark: an agreed line added since the last mark is reviewed at the next one, also where the work landed in between
+  (60a9c77ef). A change made after the landing for one of the work's differences is reviewed too, in code alone as well
+  (4b4761622), whatever its answer becomes once the code was changed (5c854c153). The mark, `status` and End check give one
+  answer (81662049a), with no count where what landed isn't on record (d44c88557). Work the draft tool landed and refreshed
+  in one turn is on its record as landed (911b3a4fa).
+- In `spec_review`: the last reviewer waits only for what the mark waits for, never for a promise that landed and that the
+  draft no longer changes (0475ab3d9); a promise that depends on a landed one can be taken (e7e1f057e). `status` counts the
+  agreed lines and the journey too, in the page's words (1fcfb14d3, d49530a37). A difference accepted after the landing isn't
+  settled by a draft that was thrown away (1414aca80).
+- On a branch's row: "Reviewed when marked: …", since those counts are the mark's (a666d32b8), its own lines once the rows
+  move (665947899), and an open Land confirmation that is never the next branch's (53276d979, 4b3cf3b1c).
+- From the real jobs: what was reviewed before and has to be reviewed again is given to nobody until the chat calls `again`;
+  `plan`, `status` and the refusal of `take` now say so (2306d8013). `AGREED.md` tells a chat that builds alone to record a
+  result for each promise it finished (a0c3fd41b), and the Built step says "1 of 5 promises recorded as met" (c880ba81f).
+- After a landing: a change for a landed work's difference, made in a follow-up whose draft leaves that promise alone, is
+  reviewed there, with the journey (cfa6c82d0). Work marked done again since is shown as of that mark (102522323), and a line
+  with a review made since shows it once the draft is gone (ef5c9f186). A landing, commit and refresh in one turn goes on
+  record only where the folder's spec says the version saved before it (62efc9640). The answer that gives an accepted
+  difference's decision to record names `write_open` as the step after it, in `spec_review` and on a card of differences (64ca61ee6).
+  The decision goes on its promise first, then `write_open`, both before the next done mark (a84839bb7).
+- The Built step says "1 of 1 promise recorded as met" (3785a402b).
+- A reviewer reads the replies its agreed lines cite before it gives any of them a result, and `take` says so (9d6625f4b).
+  `reworded` gives the agreed list, with its replies and whether they could be read, before the promises: on a large draft they
+  came last, where a reviewer that kept the start of the answer never saw them. Only the order changed.
+- A difference from an agreed line stays one where the promise's review has it too: `report` takes it under `still` also where
+  `begin` didn't show it, as long as this work found it, it is open and it has no fix in its present round. Naming it changes
+  nothing of it. Before, it was refused and recorded a second time, and the card asked about one thing twice.
+- Two promises that say opposite things are a difference for every reviewer, also inside one group. The last part says it when no
+  link crosses the groups and when they share no changed code, where a reviewer looked for them elsewhere.
+- §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/review-division`, `/reports`,
+  `§app.subagents-pane/spec-tab-review`, `§chat.worktrees/ready-to-land`. Numbers: none measured; no ranking or reading
+  command changed.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
-26. **The end check, kept-beside files and `spec_review`** (branch `feat/spec-agreed`). Copy every `core/*.mjs`
-    again, including the new `porcelain.mjs` and `open-difference.mjs`, and take `AGREED.md` and `WRITING.md`.
+26. **The end check, kept-beside files and `spec_review`** (branch `feat/spec-agreed`; 31 and 32 replace what it says of
+    `reports/check.md` and the fixed sentence). Copy every `core/*.mjs`
+    again, including the new `porcelain.mjs`, and take `AGREED.md` and `WRITING.md`.
     A host that counts uncommitted files from `git status --porcelain` needs `porcelain.mjs`'s filter to keep
     `agreed.md`, `first-wording/` and `reports/` out of every count; a host that enforces the done mark reads
     `checkRequiredDrafts` from `agreed.mjs` and only checks that `reports/check.md` exists and is non-empty.
@@ -2134,3 +2265,19 @@ The tools are Node standard library only. Nothing is installed.
 27. **Differences after the done mark** (branch `feat/spec-tab-layout`). Take `AGREED.md` with an `align` tool that knows the op
     `fix`. A chat handed the older text keeps it until its next compaction: it goes on waiting for the card's answers before it marks
     done and records no `fix`, which stays valid. Nothing to migrate.
+31. **Reviews in place of the end check's report** (branch `feat/promise-reviews`). Take `AGREED.md` and `WRITING.md` only where
+    `spec_review` takes the ops they name (`plan`, `take`, `begin`, `report`, `again`, `write_open`, …) and `align` takes
+    `finding` and `outcome`: Sova's server keeps the record they write to. Elsewhere keep the older two, or do the
+    comparison without them. A chat handed the older text keeps it until its next compaction. Promises that carry the old
+    fixed sentence need nothing: it is ordinary text until they are next reworded. A done mark of your own stops looking for
+    `reports/check.md`.
+32. **Open differences on a record** (branch `feat/promise-reviews`). Copy every `core/*.mjs` again together: older tools don't know
+    `openFindings` and don't join two sides' lists by their ids. Nothing to migrate, and no new merge driver line. A reader of
+    your own takes `open` for "differs from what was agreed" and stops looking for the old fixed sentence. Delete a copied or
+    linked `core/open-difference.mjs` and `.d.mts`: they are gone (d32ea78f7), and nothing imports them. A host
+    that called `checkRequiredDrafts` asks `isOpenDraft` and looks for `agreed.md` and `first-wording/` itself.
+33. **A refresh keeps what only the folder has official** (branch `feat/promise-reviews`). Copy every `core/*.mjs` again together.
+    `refresh` answers a new list, `kept`, with why in `keptWhy`; no exit code changed and nothing to migrate. A host that holds a done
+    mark for a review must not take `isOpenDraft` for "has landed": a draft made official in its own branch isn't open any more,
+    and nobody reviewed it. Ask the default branch's committed spec. Take `AGREED.md` and `WRITING.md` with it: both put the
+    review before `land`.

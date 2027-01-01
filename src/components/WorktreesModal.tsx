@@ -26,7 +26,8 @@ import { createDiscard, DiscardConfirm, type Discard } from "./DiscardBranch";
 import { dryRunActions, dryRunChip, failureLine, landFirstLine, runsFirst, waitingIdOf, type BranchDryRun } from "../lib/dry-run";
 import { DryRunButton, DryRunLines, DryRunWhat, FixSplit, runDryRunPress, usePress, type FixTarget } from "./DryRun";
 import { landHowWords, orderConfirmLine, orderFactsOf, orderLine } from "../lib/land-order";
-import { worktreeOrder } from "../lib/land-all";
+import { ForKey } from "../lib/for-key";
+import { worktreeOrder, worktreeRowKey } from "../lib/land-all";
 import { createLandAll, LandAllButton, LandAllConfirm } from "./LandAll";
 
 /** A tracked worktree with the queue's facts (SessionWorktreeInfo.queue, filled by the server). */
@@ -51,22 +52,25 @@ export function QueueChip(props: { row: Pick<QueueRow, "label" | "tone" | "live"
   );
 }
 
-/** "Chat: marked done at abc1234", "Not checked: …", "Code: …": each a line, its label muted, so the chat's say-so reads
-    apart from the code's facts ("Checked; 2 differences not settled" has no label). The "Not ready" line is the row's reason, and the quiet note goes last; neither here. */
+/** "Chat: marked done at abc1234", "Reviewed when marked: …", "Not checked: …", "Code: …": each a line, its label muted, so the chat's say-so reads
+    apart from the code's facts (an older mark's "Checked; …" line has no label). The "Not ready" line is the row's reason, and the quiet note goes last; neither here. */
 export function MarkLinesView(props: { mark: MarkLines; class?: string }) {
-  const line = (text: string) => {
-    const label = /^(Chat|Not checked|Code):/.exec(text)?.[0];
+  // Read anew each time: a row can be given another branch's mark, or this one's next (the Merge Queue page's rows have no id).
+  const Line = (line: { text: string }) => {
+    const label = () => /^(Chat|Reviewed when marked|Not checked|Code):/.exec(line.text)?.[0] ?? "";
     return (
       <p class={props.class ?? "list-meta wt-queue-reason"}>
-        {label ? <><span class="text-muted">{label}</span> {text.slice(label.length + 1)}</> : text}
+        <Show when={label()}>{(l) => <span class="text-muted">{l()}</span>}</Show>
+        {line.text.slice(label().length)}
       </p>
     );
   };
   return (
     <>
-      {line(props.mark.chat)}
-      <Show when={props.mark.unchecked}>{(u) => line(u())}</Show>
-      {line(props.mark.code)}
+      <Line text={props.mark.chat} />
+      <Show when={props.mark.reviewed}>{(r) => <Line text={r()} />}</Show>
+      <Show when={props.mark.unchecked}>{(u) => <Line text={u()} />}</Show>
+      <Line text={props.mark.code} />
     </>
   );
 }
@@ -621,7 +625,7 @@ export function WorktreeQueueList(props: { rows: QueueWorktree[]; onChanged?(): 
   const rows = () => worktreeOrder(props.rows);
   return (
     <ul class="list wt-queue-list">
-      <For each={rows()}>{(w) => <WorktreeQueueRow worktree={w} onChanged={props.onChanged} review={props.review} onAnswerInChat={props.onAnswerInChat} onDetailsOpened={props.onDetailsOpened} />}</For>
+      <ForKey each={rows()} by={worktreeRowKey}>{(w) => <WorktreeQueueRow worktree={w()} onChanged={props.onChanged} review={props.review} onAnswerInChat={props.onAnswerInChat} onDetailsOpened={props.onDetailsOpened} />}</ForKey>
     </ul>
   );
 }

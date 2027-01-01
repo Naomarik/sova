@@ -144,7 +144,7 @@
       },
       {
         "rule": "reads-claims",
-        "text": "for (const r of records) if (r.merge === \"apply\") { const p = recOf(a.prop, r.id); if (p === undefined) delete m.claims[r.id]; else if (r.id in m.claims) m.claims[r.id] = p; else added[r.id] = p; }",
+        "text": "for (const r of records) if (r.merge === \"apply\") { const p = r.rec ?? recOf(a.prop, r.id); if (p === undefined) delete m.claims[r.id]; else if (r.id in m.claims) m.claims[r.id] = p; else added[r.id] = p; }",
         "reason": "the records here are the ones layout.mjs assembled (core: recordsOf/loadAt over assemble/readSpecGit; draft tool: readTree over assemble), in either layout; this reads no file"
       },
       {

@@ -16,7 +16,6 @@ process.env.PI_CODING_AGENT_DIR = agentDir; // before chat-manager computes its 
 
 const { workerServed } = await import("../chat-host");
 const { setChatHosts, setServedTools, workerExtensionFactories } = await import("../chat-manager");
-const { specToolExtension } = await import("../spec-tools");
 const { cwdCheckout, sessionVerbsTool } = await import("./tools");
 const { ProjectEngine } = await import("./engine");
 const { FakeHost } = await import("./fake-host");
@@ -68,14 +67,11 @@ test("a worker chat loads project_verbs with its instance note; a hidden chat ne
   assert.deepEqual(factories.map((f) => f.name), ["sova-shell-guard", "sova-deeper-context", "sova-edit-ask", "sova-background-jobs", "sova-project-verbs", "sova-background-job", "sova-spec"]);
   const spec = fakePi();
   factories.find((f) => f.name === "sova-spec")!.factory(spec.pi as never);
-  assert.deepEqual(spec.tools, ["spec", "spec_review"], "a worker or team member has the spec tool registered");
-  const ctxOf = { cwd: agentDir, sessionManager: { getSessionId: () => "w1", getLeafId: () => null, getBranch: () => [], getSessionFile: () => path } };
-  await spec.hooks.get("session_start")!({}, ctxOf);
-  assert.deepEqual(spec.tools, ["spec"], "a worker with spec off does not list spec_review");
+  assert.deepEqual(spec.tools, ["spec"], "a worker started with Spec off was declared no spec_review");
+  setServedTools(workerServed({ kind: "worker" }, path, null, "worker"));
   const on = fakePi();
-  specToolExtension({ minor: "spec" }, false).factory(on.pi as never);
-  await on.hooks.get("session_start")!({}, ctxOf);
-  assert.ok(on.tools.includes("spec_review"), "a worker with spec on lists spec_review");
+  workerExtensionFactories({ kind: "worker" }, path).at(-1)!.factory(on.pi as never);
+  assert.deepEqual(on.tools, ["spec", "spec_review"], "one the server declared it has it, once");
   const { pi, tools, hooks } = fakePi();
   factories.find((f) => f.name === "sova-project-verbs")!.factory(pi as never);
   assert.deepEqual(tools, ["project_verbs"]);

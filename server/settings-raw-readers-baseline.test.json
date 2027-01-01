@@ -61,7 +61,7 @@
     "server/harness/pi/quirks.ts": 1
   },
   "merge-def": {
-    "pi-config/extensions/worktrees/index.ts": 1,
+    "pi-config/extensions/spec/core/layout.mjs": 1,
     "pi-config/extensions/worktrees/setup-rule.ts": 1,
     "server/merge-queue/queue.ts": 13,
     "server/merge-queue/rules.ts": 5,

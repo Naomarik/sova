@@ -1,303 +1,165 @@
 // Run: pnpm test:int server/merge-queue/scenarios-unanswered-difference.integration.test.ts
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { APP, settled, setup, STATE } from "./testing/scenario-kit";
-import { git, REPO_ROOT, until } from "./testing/repo";
-import { clean, DRAFTS, firstWording, specKeptInGit } from "./testing/committed-drafts.test.helper";
+import { type Fixture, git, REPO_ROOT, until } from "./testing/repo";
+import type { QueueHarness } from "./testing/harness";
+import { clean, commitDrafts, DRAFTS, firstWording, specKeptInGit } from "./testing/committed-drafts.test.helper";
 import type { SessionSummary } from "../../shared/protocol";
-import { foldAlignments, openQuestionsOf } from "../../pi-config/extensions/mode/align.ts";
-import { registerAlignTool } from "../../pi-config/extensions/mode/align-tool.ts";
-import { readAlignScan } from "../align-state";
-import { checkedLine, checkedMarkLine } from "../../shared/mark-line";
+import type { LedgerCaller, Standing } from "../../shared/spec-ledger";
+import { landedWorksOf, tellLanded } from "./landed-works";
+import { projectKey } from "./store";
 
 /**
- * The card of differences beside a branch marked done in the reply that shows it, and what lands when the user lands
- * (§tools.spec-agreed/differences-card, /never-lands): nothing answered; half answered, which applies nothing; go ahead
- * with what was answered (the change fixed and checked again, the rest left open); and every answer given. A promise with
- * an open difference says what was built, then the fixed sentence, and lands so; no answer counts as accepted by a landing.
- * Sova's gate, readiness, mark, merge queue and Land never read the card's answers: open questions never hold them.
+ * A difference the review found, from the branch's done mark to the follow-up that settles it (§tools.spec-agreed/check,
+ * /open-findings, /never-lands, §chat.worktrees/ready-to-land): it stays open on the promise's record, holds neither the
+ * mark, readiness, the queue nor Land, lands with the promise, and only the landing of what settled it takes it off.
  *
- * Real: git, the draft tool, the align tool's own execute and fold, the server's mark, its readiness with its try of the
- * drafts, the queue and its run. Stood in: the chat (its conversation file is written here, no model), its reply's
- * classifier (it says the reply asks the user, the harder case), the listing that finds a branch's chat, the
- * worktree tool around the mark's call, the page's Land click, the merge thread and the project's checks (small scripts).
+ * Real: git, the draft tool, the record of the review with its tool's own calls, the server's mark, its readiness with its
+ * try of the drafts, the queue and its run. Stood in: the chat and the reviewer (no model), the listing that finds a
+ * branch's chat, the page's Land click, the merge thread and the project's checks (small scripts).
  */
 
-const AGREED = "The doc feature exports to PDF and to Word.";
-const BUILT = "The doc feature exports to PDF only.";
-const TOP_AGREED = "The top keeps 30 days of history.";
-const TOP_BUILT = "The top keeps 10 days of history.";
-const DOC_SENTENCE = "It was agreed that the doc feature exports to PDF and to Word; this is not settled yet.";
-const TOP_SENTENCE = "It was agreed that the top keeps 30 days of history; this is not settled yet.";
-const TOP_STAMP = { by: "the user", at: "2026-11-01", source: "pi-session:01a0dddd-e385-72b1-a204-000000000009#u7" };
-const REPORT = "report-token-7f3a: Word export was not built";
-const FIXED_APP = APP("line 3 changed to 30 days");
-const WORD_FIXED_APP = APP("line 3 changed, Word too");
+const readiness = await import("../merge-readiness");
+const { fileLandingStore } = await import("../ready-to-land");
+const { recordLanded, standing } = await import("../spec-work/index");
+const { review } = await import("../spec-work/tool");
+const { differs, Hands } = await import("../spec-work/work.test.helper");
+after(() => readiness.resetReadiness());
+
+const AT = "2026-12-23T00:00:00.000Z", DOC = "§b/doc";
+const BUILT = "The doc feature exports to PDF only.", AGREED = "The doc feature exports to PDF and to Word.";
+let chats = 0;
 
 function draftTool(cwd: string, ...args: string[]) {
   const { SPEC_AGREE_SOURCE: _source, SPEC_AGREE_GIVEN: _given, ...env } = process.env;
   const r = spawnSync(process.execPath, [join(REPO_ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs"), ...args, "--root", cwd, "--json"], { cwd, env, encoding: "utf8" });
   assert.equal(r.status, 0, `${args[0]}: ${r.stdout}${r.stderr}`);
-  return JSON.parse(r.stdout);
 }
+const records = (file: string) => JSON.parse(readFileSync(file, "utf8")) as Record<string, { openFindings?: string[] }>;
 
-/** One call of the real align tool on an empty branch, as a chat makes it; → its result, as the conversation keeps it. */
-async function alignResult(ops: unknown[], doc?: unknown): Promise<{ content: unknown; details: unknown }> {
-  type Tool = { prepareArguments?: (a: unknown) => unknown; execute: (id: string, params: unknown, signal: undefined, update: undefined, ctx: { cwd: string }) => Promise<{ content: unknown; details: unknown }> };
-  const tools: Tool[] = [];
-  registerAlignTool({ registerTool: (t: Tool) => tools.push(t), on: () => {} } as never, { docs: () => (doc ? [doc as never] : []), changed: () => {}, remoteTarget: () => undefined, specOn: () => true });
-  const args = doc ? { doc: (doc as { id: string }).id, ops } : { ops };
-  return tools[0]!.execute("call-1", tools[0]!.prepareArguments?.(args) ?? args, undefined, undefined, { cwd: "/" });
+/** One chat with one branch and one draft of the promise, and a reviewer who built none of it. */
+async function work(fx: Fixture, h: QueueHarness, name: string, app: string) {
+  const id = `01a0eeee-e385-72b1-a204-${String(++chats).padStart(12, "0")}`, base = fx.head(), nudges: string[] = [];
+  const b = fx.branch(name, { "src/app.txt": APP(app) }), dir = join(b.checkout, DRAFTS, name);
+  const chatFile = join(STATE, "sessions", `--${name}--`, `2026-12-23T00-00-00-000Z_${id}.jsonl`);
+  mkdirSync(dirname(chatFile), { recursive: true });
+  writeFileSync(chatFile, `${[
+    { type: "session", version: 3, id, timestamp: AT, cwd: fx.project },
+    { type: "custom", customType: "mode", id: "m1", parentId: null, timestamp: AT, data: { version: 1, active: { version: 1, mode: "normal", strict: false, minorModes: ["align", "spec"] } } },
+    { type: "message", id: "u1", parentId: "m1", timestamp: AT, message: { role: "user", content: "export to PDF and Word" } },
+    { type: "custom", customType: "worktrees", id: "w1", parentId: "u1", timestamp: AT, data: { version: 1, trees: [{ path: b.checkout, branch: b.branch, base, baseBranch: fx.target, status: "active", session: id, how: "created", at: 1 }] } },
+  ].map((l) => JSON.stringify(l)).join("\n")}\n`);
+  readiness.configureReadiness({ asksUser: () => ({ turnId: "u1", asks: true }), nudge: async (_p, text) => void nudges.push(text), served: async () => true, processStart: 0, landing: fileLandingStore(() => join(dirname(chatFile), "landing.json")) });
+  const chat: LedgerCaller = { kind: "chat", session: id, chat: id, name: "Chat", roots: [b.checkout] };
+  const row = { id, path: chatFile, cwd: b.checkout, title: "t", createdAt: "", lastActiveAt: AT, model: null, live: null, busy: false, origin: "web", archived: false, align: { openQuestions: 1 } } as unknown as SessionSummary;
+  const workId = () => JSON.parse(readFileSync(join(dir, "draft.json"), "utf8")).work;
+  const w = {
+    b, dir, lead: new Hands(chat, review), nudges,
+    /** The draft, its agreed list and its first wording, as a chat writes them before any code. */
+    drafts(prose: string) {
+      if (!draftedOn(fx)) fx.draft(b.checkout, name, prose);
+      else { draftTool(b.checkout, "new", name, "--write"); w.says(prose); }
+      writeFileSync(join(dir, "agreed.md"), `Replies are message ids in chat ${id}.\n\n- A1. You said (u1): "export to PDF and Word"\n`);
+      firstWording(b.checkout, name);
+    },
+    reviewer: () => new Hands({ kind: "worker", session: `${id}-r`, chat: id, name: "Reviewer", worker: "ag_1", roots: [b.checkout], seat: { id: `seat-${id}`, work: workId(), root: b.checkout, draft: name, duty: "alone" } }, review),
+    says: (prose: string) => writeFileSync(join(dir, "spec/claims/b/doc.md"), `# ${DOC}\n\n${prose}\n`),
+    open: () => records(join(dir, "spec/claims/b/doc.json"))[DOC]!.openFindings,
+    async lists() { return this.lead.call({ op: "write_open" }); },
+    noted(message: string) { draftTool(b.checkout, "evidence", name, "--id", DOC, "--by", "chat", "--verification", "checked by hand", "--note", "--write"); commitDrafts(b.checkout, message); assert.equal(clean(b.checkout), ""); },
+    mark: async () => {
+      const a = await readiness.markBranch(row, { action: "done", path: b.checkout, branch: b.branch, commit: git(b.checkout, ["rev-parse", "HEAD"]) });
+      return a.body.ok ? a.body.text : a.body.error;
+    },
+    async reads() { readiness.readinessOverlay({ ...row }); await readiness.readinessIdle(); const r = readiness.readinessReading(chatFile); return r.known ? r.value?.trees[0] : undefined; },
+    standing: async () => (await standing({ root: b.checkout, draft: name }, { needed: true })) as Standing,
+    async lands() {
+      const e = await h.waitEntry((await h.add({ branch: b.branch, session: id })).id, settled, 20_000);
+      assert.equal(e.state, "landed", `${e.state}: ${e.reason}`);
+      assert.deepEqual([e.requests ?? [], e.decision, e.sentBackFor, nudges, h.threadErrors], [[], undefined, undefined, [], []], "nothing asked, nothing sent back");
+      const queue = join(STATE, "merge-queue", projectKey(fx.project));
+      await tellLanded(queue, [e], recordLanded, assert.fail);
+      return landedWorksOf(queue, e)[0]!.landed;
+    },
+  };
+  return w;
 }
+const draftedOn = (fx: Fixture) => fx.fileAt(fx.head(), ".sova/spec/claims/b/doc.md") !== null;
+const official = (fx: Fixture) => ({ words: fx.fileAt(fx.head(), ".sova/spec/claims/b/doc.md"), open: JSON.parse(fx.fileAt(fx.head(), ".sova/spec/claims/b/doc.json")!)[DOC].openFindings });
 
-for (const [n, mode] of (["nothing-answered", "half-answered", "go-ahead-open", "every-answer"] as const).entries()) {
-  test(`${mode}: marked done with the card open, landed; the promises and decisions are as the rule says`, async () => {
-    const id = `01a0eeee-e385-72b1-a204-${String(n + 1).padStart(12, "0")}`;
-    const chatFile = join(STATE, "sessions", `--unanswered-${n}--`, `2026-12-23T00-00-00-000Z_${id}.jsonl`);
-    const readiness = await import("../merge-readiness");
-    const { fileLandingStore, newestReadingOf } = await import("../ready-to-land");
-    let checkout = "";
-    const nudges: string[] = [];
-    const reading = () => {
-      const r = readiness.readinessReading(chatFile);
-      return r.known ? r.value?.trees.find((t) => t.path === checkout) : undefined;
-    };
-    const owner = async (wt: string) => (wt === checkout ? { session: id } : null);
-    const { fx, h } = await setup({}, {
-      deps: {
-        ownerOf: (_root, _branch, wt) => owner(wt ?? ""),
-        newestReading: (wt, tip) => newestReadingOf(wt, tip, { owner, pathOf: async () => chatFile, reading: readiness.readinessReading, canonical: (p) => p }),
-        treeReading: async (wt) => {
-          const t = wt === checkout ? reading() : undefined;
-          return t ? { ...(t.mark ? { mark: t.mark } : {}), ...(t.notReady ? { notReady: t.notReady } : {}), ...(t.landing ? { landingCommit: t.landing.commit } : {}) } : undefined;
-        },
-      },
-    });
-    await specKeptInGit(fx);
-    writeFileSync(join(fx.project, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_AGREED}\n`);
-    const top = JSON.parse(readFileSync(join(fx.project, ".sova/spec/claims/a/top.json"), "utf8"));
-    writeFileSync(join(fx.project, ".sova/spec/claims/a/top.json"), `${JSON.stringify({ "§a/top": { ...top["§a/top"], agreed: TOP_STAMP } }, null, 2)}\n`);
-    git(fx.project, ["commit", "-q", "-am", "§a/top, as the user agreed it before"]);
-    git(fx.project, ["push", "-q", "origin", fx.target]);
-    const base = fx.head();
-    const at = "2026-12-23T00:00:00.000Z";
-    const asked = [
-      { type: "session", version: 3, id, timestamp: at, cwd: fx.project },
-      { type: "custom", customType: "mode", id: "m1", parentId: null, timestamp: at, data: { version: 1, active: { version: 1, mode: "normal", strict: false, minorModes: ["align", "spec"] } } },
-      { type: "message", id: "u1", parentId: "m1", timestamp: at, message: { role: "user", content: "export to PDF and Word" } },
-    ];
-    mkdirSync(dirname(chatFile), { recursive: true });
-    writeFileSync(chatFile, `${asked.map((l) => JSON.stringify(l)).join("\n")}\n`);
+test("a difference nobody answered is marked, lands with its promise and stays there; the follow-up's own landing takes it off", async () => {
+  const { fx, h } = await setup();
+  await specKeptInGit(fx);
+  const first = await work(fx, h, "doc", "line 3 changed");
+  first.drafts(AGREED);
+  first.says(BUILT);
+  await first.lead.call({ op: "plan" });
+  const reviewer = first.reviewer();
+  await reviewer.call({ op: "take" });
+  const [id] = await reviewer.reviews(DOC, { result: "differs", found: [differs({ line: "A1" })] });
+  await reviewer.all();
+  await first.lists();
+  assert.deepEqual(first.open(), [id]);
+  first.noted("doc: its spec draft");
+  assert.match(await first.mark(), /Reviewed\. 1 difference from what you agreed is open\./);
+  const ready = await until("Ready to land", async () => { const t = await first.reads(); assert.doesNotMatch(`${t?.reason} ${t?.notReady ?? ""}`, /question|answer|difference/i); return t?.landing?.state === "ready" ? t : null; }, 15_000);
+  assert.deepEqual(ready.mark!.reviewed, { matches: 0, differs: 1, unchecked: 0, open: 1 });
+  const landed = await first.lands();
+  assert.deepEqual(landed.open, { [DOC]: [id] });
+  assert.deepEqual(official(fx), { words: `# ${DOC}\n\n${BUILT}\n`, open: [id] }, "its words say what was built, its record that it differs");
+  assert.deepEqual((await first.standing()).landed.map((l) => l.run), [landed.run]);
 
-    // 1. The promise as agreed, the agreed list, the first wording, the check report; then the code, which does less.
-    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
-    checkout = b.checkout;
-    fx.draft(checkout, "doc", AGREED);
-    writeFileSync(join(checkout, DRAFTS, "doc", "agreed.md"), `Replies are message ids in chat ${id}.\n\n- A1. You said (u1): "export to PDF and Word"\n`);
-    draftTool(checkout, "agree", "doc", "--id", "§b/doc", "--by", "the user", "--verification", "typed in this chat", "--source", `pi-session:${id}#u1`, "--write");
-    const claims = join(checkout, DRAFTS, "doc", "spec/claims");
-    const docStamp = JSON.parse(readFileSync(join(claims, "b/doc.json"), "utf8"))["§b/doc"].agreed;
-    firstWording(checkout, "doc");
-    const report = join(checkout, DRAFTS, "doc", "reports", "check.md");
-    mkdirSync(dirname(report), { recursive: true });
-    writeFileSync(report, `${REPORT}\n`);
+  // Later work that changes the same promise: another reviewer finds it settled.
+  const next = await work(fx, h, "doc-word", "line 3 changed, Word too");
+  next.drafts(AGREED);
+  assert.deepEqual(next.open(), [id], "a new draft begins with it");
+  await next.lead.call({ op: "plan" });
+  const second = next.reviewer();
+  await second.call({ op: "take" });
+  await second.reviews(DOC, { settled: [id!] });
+  await second.all();
+  assert.match(await next.mark(), /uncommitted/);
+  await next.lists();
+  assert.equal(next.open(), undefined);
+  next.noted("doc: Word too");
+  assert.match(await next.mark(), /Reviewed: everything matches what you agreed\./);
+  assert.deepEqual(official(fx).open, [id], "nothing but a landing takes it off");
+  assert.deepEqual((await next.lands()).open, { [DOC]: [] });
+  assert.deepEqual(official(fx), { words: `# ${DOC}\n\n${AGREED}\n`, open: undefined });
+  assert.equal((await first.standing()).findings.find((f) => f.id === id)!.state, "settled-before", "the first work keeps how it ended");
+});
 
-    // 2. The difference, an open question on a real alignment.
-    const card = [
-      {
-        op: "create",
-        title: "2 places where this work differs from what you agreed",
-        differences: "doc",
-        summary: "Matches 0 of 2 agreed promises; Word export and 30 days of history were not built.",
-        questions: [
-          {
-            topic: "Word export",
-            spec: "§b/doc",
-            ask: "You agreed on PDF and Word. Only PDF was built. Is PDF enough?",
-            options: [
-              { label: "Accept PDF only", tradeoff: "You export to PDF; Word stays out." },
-              { label: "Add Word", tradeoff: "You get both, after more work." },
-            ],
-            recommendation: { choice: "Add Word", why: "It is what you agreed." },
-          },
-          {
-            topic: "History",
-            spec: "§a/top",
-            ask: "You agreed on 30 days of history. 10 days are kept. Are 10 enough?",
-            options: [
-              { label: "Accept 10 days", tradeoff: "Older history goes." },
-              { label: "Keep 30 days", tradeoff: "You get what you agreed, after more work." },
-            ],
-            recommendation: { choice: "Keep 30 days", why: "It is what you agreed." },
-          },
-        ],
-      },
-    ];
-    let doc: unknown, last = "u1";
-    const lines: Record<string, unknown>[] = [...asked];
-    const add = (line: Record<string, unknown>) => { const id = `l${lines.length}`; lines.push({ id, parentId: last, timestamp: at, ...line }); last = id; };
-    const says = (role: "user" | "assistant", text: string) => add({ type: "message", message: role === "user" ? { role, content: text } : { role, content: [{ type: "text", text }], stopReason: "stop" } });
-    const aligns = async (...ops: unknown[]) => {
-      const result = await alignResult(ops, doc), call = `call-${lines.length}`;
-      doc = (result.details as { doc?: unknown }).doc;
-      assert.ok(doc, JSON.stringify(result.content));
-      add({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", id: call, name: "align", arguments: {} }], stopReason: "toolUse" } });
-      add({ type: "message", message: { role: "toolResult", toolCallId: call, toolName: "align", isError: false, ...result } });
-    };
-    const written = () => writeFileSync(chatFile, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
-    add({ type: "custom", customType: "worktrees", data: { version: 1, trees: [{ path: checkout, branch: b.branch, base, baseBranch: fx.target, status: "active", session: id, how: "created", at: 1 }] } });
-    await aligns(...card);
-    /** What the card has open, and how many of them the chat's row counts, as waiting or as its number. */
-    const openOnCard = async () => {
-      const scan = await readAlignScan(chatFile, statSync(chatFile).size, null);
-      const d = foldAlignments(readFileSync(chatFile, "utf8").trim().split("\n").map((l) => JSON.parse(l))).docs[0]!;
-      return { waits: (scan.summary?.openQuestions ?? 0) + (scan.open?.questions ?? 0), open: openQuestionsOf(d).map((q) => q.topic), fixes: d.questions.map((q) => q.fix?.step) };
-    };
-    /** The drafts, committed with a note on each promise. */
-    const noted = () => {
-      fx.noteDraft(checkout, "doc");
-      for (const promise of ["§b/doc", "§a/top"]) draftTool(checkout, "evidence", "doc", "--id", promise, "--by", "chat", "--verification", "checked by hand", "--note", "--write");
-      git(checkout, ["add", "--", DRAFTS]);
-      git(checkout, ["commit", "-q", "-m", "doc: its spec draft"]);
-      assert.equal(clean(checkout), "");
-    };
-    const promise = (file: string) => readFileSync(join(claims, file), "utf8");
-
-    // 3. In the reply that shows the card: each promise says what was built and that it isn't settled, and the mark.
-    readiness.configureReadiness({
-      asksUser: () => ({ turnId: last, asks: true }),
-      nudge: async (_path, text) => void nudges.push(text),
-      served: async () => true,
-      processStart: 0,
-      landing: fileLandingStore(() => join(dirname(chatFile), "landing.json")),
-    });
-    const DOC_OPEN = `# §b/doc\n\n${BUILT} ${DOC_SENTENCE}\n`, TOP_OPEN = `# §a/top\n\n${TOP_BUILT} ${TOP_SENTENCE}\n`;
-    const read = async () => {
-      const align = (await readAlignScan(chatFile, statSync(chatFile).size, null)).summary;
-      const row: SessionSummary = { id, path: chatFile, cwd: checkout, title: "t", createdAt: "", lastActiveAt: at, model: null, live: null, busy: false, origin: "web", archived: false, ...(align ? { align } : {}) };
-      readiness.readinessOverlay(row);
-      await readiness.readinessIdle();
-      return { row, tree: reading() };
-    };
-    /** Marked done with `left` differences not settled, and Ready to land with the card as it is. */
-    const mark = async (left: number) => {
-      const head = git(checkout, ["rev-parse", "HEAD"]).trim(), unchecked = left ? checkedMarkLine(left) : undefined;
-      const marked = await readiness.markBranch((await read()).row, { action: "done", path: checkout, branch: b.branch, commit: head, ...(unchecked ? { unchecked } : {}) });
-      assert.equal(marked.status, 200, JSON.stringify(marked.body));
-      if (unchecked) assert.ok(marked.body.ok && marked.body.text.includes(`Its row says: "${checkedLine(unchecked)}".`), JSON.stringify(marked.body));
-      const ready = await until("Ready to land", async () => {
-        const t = (await read()).tree;
-        assert.doesNotMatch(`${t?.reason} ${t?.notReady ?? ""}`, /question|answer|align/i, "the open question holds nothing");
-        return t?.landing?.state === "ready" ? t : null;
-      }, 15_000);
-      assert.equal(ready.landing?.commit, head);
-      assert.equal(ready.mark?.unchecked, unchecked);
-      assert.deepEqual(ready.landing?.docs?.problems ?? [], []);
-    };
-    try {
-      fx.editDraft(checkout, "doc", `${BUILT} ${DOC_SENTENCE}`);
-      writeFileSync(join(claims, "a/top.md"), TOP_OPEN);
-      noted();
-      says("assistant", "Two places differ from what you agreed. They are on the card, and you may leave them.");
-      written();
-      await mark(2);
-      assert.deepEqual(await openOnCard(), { waits: 0, open: ["Word export", "History"], fixes: [undefined, undefined] }, "the card is open, and the chat doesn't wait for it");
-
-      // 4. The user's answers, and what the chat does about them.
-      const decides = (q: string, decision: string, reason: string) => aligns({ op: "decide", q, decision, basis: "stated", by: "user", reason });
-      const decision = (id: string, statement: string, reason: string) => draftTool(checkout, "decision", "doc", "--id", id, "--decision", JSON.stringify({ statement, basis: "stated", by: "user", reason, recordedBy: "chat" }), "--write");
-      /** A worker's change, checked again by another: until it is found to match, the promise says it isn't settled. */
-      const changed = async (q: string, app: string, subject: string, file: string, open: string, id: string) => {
-        await aligns({ op: "fix", q, step: "sent", worker: "Builder" });
-        writeFileSync(join(checkout, "src/app.txt"), app);
-        git(checkout, ["commit", "-q", "-m", subject, "src/app.txt"]);
-        await aligns({ op: "fix", q, step: "fixed", worker: "Builder" });
-        written();
-        await until("the fix's commit takes the mark back", async () => !(await read()).tree?.mark, 15_000);
-        assert.equal(promise(file), open, "the promise says it isn't settled until the change is checked again");
-        writeFileSync(report, `${REPORT}\nRechecked by checker after the fix: ${id} met.\n`);
-        await aligns({ op: "fix", q, step: "matches", worker: "Checker" });
-      };
-      const list = `Replies are message ids in chat ${id}.\n\n- A1. You said (u1): "export to PDF and Word"\n`, listed = (more: string) => writeFileSync(join(checkout, DRAFTS, "doc", "agreed.md"), list + more);
-      if (mode === "half-answered") {
-        says("user", "al_1: my answers: 1a.");
-        await decides("q1", "Accept PDF only", "PDF is enough.");
-        says("assistant", "Noted. One is open, so nothing is changed yet.");
-      } else if (mode === "go-ahead-open") {
-        says("user", "al_1: my answers: 1b. Finish with what we decided, leave the rest open.");
-        await decides("q1", "Add Word", "It is what you agreed.");
-        await aligns({ op: "status", to: "implementing" });
-        await changed("q1", WORD_FIXED_APP, "fix: add Word export", "b/doc.md", DOC_OPEN, "§b/doc");
-        fx.editDraft(checkout, "doc", AGREED);
-        decision("§b/doc", "Add Word", "It is what you agreed.");
-        listed(`- A2. You said (u2): "Add Word".\n`);
-      } else if (mode === "every-answer") {
-        says("user", "al_1: my answers: 1a, 2b.");
-        await decides("q1", "Accept PDF only", "PDF is enough.");
-        await decides("q2", "Keep 30 days", "30 days was agreed.");
-        fx.editDraft(checkout, "doc", BUILT);
-        decision("§b/doc", "Accept PDF only", "PDF is enough.");
-        await changed("q2", FIXED_APP, "fix: keep 30 days of history", "a/top.md", TOP_OPEN, "§a/top");
-        writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_AGREED}\n`);
-        decision("§a/top", "Keep 30 days", "30 days was agreed.");
-        listed(`- A2. You accepted (u2, "Accept PDF only"): PDF only.\n- A3. You said (u2): "Keep 30 days".\n`);
-      }
-      const acted = mode === "go-ahead-open" || mode === "every-answer";
-      if (acted) {
-        noted();
-        says("assistant", "Done, and marked done again.");
-      }
-      written();
-      const conversation = readFileSync(chatFile, "utf8");
-      // Marked again with the new count; without it, the first mark stands.
-      if (acted) await mark(mode === "every-answer" ? 0 : 1);
-      else assert.equal((await read()).tree?.mark?.unchecked, checkedMarkLine(2), "an answer nobody acted on leaves the mark and its count");
-
-      // 5. Land.
-      const e = await h.add({ branch: b.branch, session: id });
-      const landed = await h.waitEntry(e.id, settled, 20_000);
-      assert.equal(landed.state, "landed", `${landed.state}: ${landed.reason}`);
-      assert.deepEqual([landed.requests ?? [], landed.decision, landed.sentBackFor], [[], undefined, undefined], "nothing asked, nothing sent back");
-      assert.deepEqual([nudges, h.threadErrors], [[], []]);
-      assert.doesNotMatch(h.notices.map((x) => x.text).join("\n"), /difference|question|unanswered/i);
-
-      const tip = fx.head();
-      const record = (file: string, promise: string) => JSON.parse(fx.fileAt(tip, `.sova/spec/claims/${file}`) ?? "{}")[promise];
-      const topRec = record("a/top.json", "§a/top");
-      const docRec = record("b/doc.json", "§b/doc");
-      assert.deepEqual(topRec?.agreed, TOP_STAMP, "the official stamp stays");
-      assert.deepEqual(docRec?.agreed, docStamp, "the draft stamp stays");
-      const subjects = git(fx.project, ["log", "--format=%s", `${base}..${tip}`]).split("\n");
-      assert.equal(subjects.includes("fix: add Word export"), mode === "go-ahead-open", "an answered change under go-ahead is fixed");
-      assert.equal(subjects.includes("fix: keep 30 days of history"), mode === "every-answer", "an answered change under every-answer is fixed");
-      const expectedApp = mode === "go-ahead-open" ? WORD_FIXED_APP : mode === "every-answer" ? FIXED_APP : APP("line 3 changed");
-      assert.equal(fx.fileAt(tip, "src/app.txt"), expectedApp, "a landing makes no fix by itself");
-      const official = [fx.fileAt(tip, ".sova/spec/claims/b/doc.md"), fx.fileAt(tip, ".sova/spec/claims/a/top.md")];
-      const decided = [docRec, topRec].map((r) => (r?.decisions ?? []).map((d: { statement: string }) => d.statement));
-      if (mode === "go-ahead-open") {
-        assert.deepEqual(official, [`# §b/doc\n\n${AGREED}\n`, TOP_OPEN], "the change says what was agreed again; the one left open isn't settled");
-        assert.deepEqual(decided, [["Add Word"], []], "the one left open is never recorded as a decision");
-        assert.deepEqual(await openOnCard(), { waits: 0, open: ["History"], fixes: ["matches", undefined] });
-      } else if (mode === "every-answer") {
-        assert.deepEqual(official, [`# §b/doc\n\n${BUILT}\n`, `# §a/top\n\n${TOP_AGREED}\n`], "no fixed sentence is left");
-        assert.deepEqual(decided, [["Accept PDF only"], ["Keep 30 days"]], "both answers are on their promises");
-        assert.deepEqual(await openOnCard(), { waits: 0, open: [], fixes: [undefined, "matches"] });
-      } else {
-        assert.deepEqual(official, [DOC_OPEN, TOP_OPEN], "each promise lands saying what was built and that it isn't settled");
-        assert.deepEqual(decided, [[], []], "no answer counts as accepted by a landing");
-        assert.deepEqual(await openOnCard(), { waits: 0, open: mode === "half-answered" ? ["History"] : ["Word export", "History"], fixes: [undefined, undefined] }, "the card stays as it was");
-      }
-      assert.equal(readFileSync(chatFile, "utf8"), conversation, "the card, as the chat left it");
-      const everything = git(fx.project, ["log", "--all", "--format=", "--name-only"]).split("\n");
-      assert.deepEqual(everything.filter((p) => /agreed\.md|first-wording|(^|\/)reports\//.test(p)), []);
-      assert.match(readFileSync(join(checkout, DRAFTS, "doc", "agreed.md"), "utf8"), /export to PDF and Word/);
-      const expectedReport = mode === "go-ahead-open" ? `${REPORT}\nRechecked by checker after the fix: §b/doc met.\n` : mode === "every-answer" ? `${REPORT}\nRechecked by checker after the fix: §a/top met.\n` : `${REPORT}\n`;
-      assert.equal(readFileSync(join(checkout, DRAFTS, "doc", "reports/check.md"), "utf8"), expectedReport);
-    } finally {
-      readiness.resetReadiness();
-    }
-  });
-}
+test("a fix takes the mark back until it was reviewed again, by someone who didn't make it; then nothing is open and it lands so", async () => {
+  const { fx, h } = await setup();
+  await specKeptInGit(fx);
+  const w = await work(fx, h, "doc", "line 3 changed");
+  w.drafts(AGREED);
+  await w.lead.call({ op: "plan" });
+  const reviewer = w.reviewer();
+  await reviewer.call({ op: "take" });
+  const [id] = await reviewer.reviews(DOC, { result: "differs", found: [differs({ line: "A1" })] });
+  await reviewer.all();
+  await w.lists();
+  w.noted("doc: its spec draft");
+  assert.match(await w.mark(), /1 difference from what you agreed is open/);
+  await w.reads();
+  fx.commitIn(w.b.checkout, { "src/app.txt": APP("line 3 changed, Word too") }, "fix: add Word export");
+  assert.equal((await w.reads())?.mark, undefined);
+  assert.match(await w.mark(), /§b\/doc: .*Nothing was marked\.$/);
+  await w.lead.call({ op: "sent", differences: [id!], to: "me" });
+  await w.lead.call({ op: "result", results: [{ id: DOC, result: "met", fixes: id! }] } as never);
+  await w.lead.call({ op: "again" });
+  await reviewer.call({ op: "take" });
+  await reviewer.reviews(DOC, { settled: [id!] });
+  await reviewer.all();
+  assert.match(await w.mark(), /its list of open differences isn't up to date/);
+  await w.lists();
+  w.noted("doc: Word is there");
+  assert.match(await w.mark(), /Reviewed\. Nothing is left open\./);
+  assert.deepEqual((await w.lands()).open, { [DOC]: [] });
+  assert.deepEqual(official(fx), { words: `# ${DOC}\n\n${AGREED}\n`, open: undefined });
+});

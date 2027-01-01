@@ -220,6 +220,7 @@ export function modesExtension(pi: PiExtensionAPI, options: ModesExtensionOption
   pi.on("tool_execution_start", async (event) => engine.toolExecutionStart(event.toolName, event.args));
   pi.on("turn_end", async (event) => engine.turnEnd(event.message));
   pi.on("agent_before_settle", async (event) => engine.beforeSettle(event as never) as never);
+  pi.on("agent_end", async () => engine.agentEnd());
   pi.on("agent_settled", async () => engine.agentSettled());
   pi.on("session_compact", async () => engine.compact());
   pi.on("context", async (event) => {

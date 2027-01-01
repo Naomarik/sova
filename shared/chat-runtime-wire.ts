@@ -333,7 +333,7 @@ export const ASK_POLICY: Record<ChatAskMethod, "nothing" | "wait"> = {
     tool.call / tool.update / tool.result / tool.abort frames under these reserved names, with the
     same effect ids and the same "outcome unknown" and "didn't run" rules, and are never declared to
     a model. */
-export const SERVER_ACTIONS = ["@clientSend", "@clientSendRefused", "@saveChoice", "@powers.send"] as const;
+export const SERVER_ACTIONS = ["@clientSend", "@clientSendRefused", "@saveChoice", "@powers.send", "@align.card"] as const;
 export type ServerActionName = (typeof SERVER_ACTIONS)[number];
 export type ChatAskWire =
   | { t: "ask"; id: string; method: ChatAskMethod; args: unknown }
@@ -403,7 +403,7 @@ export type DesignLiveWire = { t: "design.live"; thinking?: true; since?: number
  * fails with NOT_RUN_NO_SERVER.
  */
 export type WorkerHostWire =
-  | { t: "wk"; id: string; op: "start" | "send" | "abort" | "stop" | "list"; args: unknown }
+  | { t: "wk"; id: string; op: "start" | "review" | "send" | "abort" | "stop" | "list"; args: unknown }
   | { t: "wk.watch"; chatId: string; cursor: WorkerCursor | null }
   | { t: "wk.unwatch"; chatId: string }
   | { t: "wk.result"; id: string; ok: true; result: unknown }

@@ -1,4 +1,4 @@
-// A kept agreed list is the chat's own record and nobody else's: no transcript, list or share answer has a word of it, and
+// What is kept of a draft, in an older chat's own file or in its work's record, is this chat's and nobody else's: no transcript, list or share answer has a word of it, and
 // a relayed request (another computer asking for this chat) gets none of it either (§app.subagents-pane/spec-tab-kept).
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -40,6 +40,16 @@ after(() => stopSessionShareLive());
 const { SPEC_KEPT } = await import('./harness/state-kinds');
 const { readBranch } = await import('./harness/pi/reader');
 const { stateView } = await import('./harness/state-view');
+// The same words in the record of a piece of work of this chat, which the server keeps apart from the chat's file.
+const { store } = await import('./spec-work/works');
+const { keptDraft, worksOf } = await import('./spec-work');
+const by = { role: 'chat' as const, session: SID, chat: SID, name: 'Chat' }, place = { draft: 'views', made: T };
+await store.locked(['wk_private'], () => {
+  store.append('wk_private', { kind: 'snapshot', root: kept.root, list: { hash: 'a'.repeat(64), text: kept.list.text } }, by, place);
+  return store.append('wk_private', { kind: 'result', root: kept.root, items: [{ said: 'stopped', line: 'A1', question: `${SECRET}?` }] }, by, place);
+});
+assert.deepEqual((await worksOf(SID, [])).map(w => w.work), ['wk_private']);
+assert.match(JSON.stringify(await keptDraft('wk_private', kept.root)), new RegExp(SECRET));
 assert.equal(stateView(await readBranch(FILE)).list(SPEC_KEPT)[0]?.data.rows?.length, 1, 'the record these tests look for is there');
 
 test('no route that answers about a chat or its transcript says a word of it, to this page or to a relayed one', async () => {
@@ -88,7 +98,8 @@ test('the tab reads it on this device only, and reading writes nothing', async (
   registerSessionSpecRoutes(own);
   const before = readFileSync(FILE);
   const url = `/api/sessions/spec?path=${encodeURIComponent(FILE)}`;
-  assert.equal((await (await own.request(url)).json() as { read: string }).read, 'ok');
+  const here = await (await own.request(url)).json() as { read: string; needs: { text?: string }[] };
+  assert.deepEqual([here.read, here.needs.map(n => n.text)], ['ok', [`${SECRET}?`]], 'what the record holds is shown here');
   assert.ok(readFileSync(FILE).equals(before));
   const relayed = await (await own.request(url, { headers: { [RELAYED_HEADER]: '1' } })).text();
   assert.ok(!relayed.includes('views') && !relayed.includes(SECRET) && !relayed.includes('plumword'));

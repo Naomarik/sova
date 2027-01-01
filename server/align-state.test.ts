@@ -12,7 +12,7 @@ const sessionsDir = join(agentDir, "sessions", "--tmp-align-test--");
 mkdirSync(sessionsDir, { recursive: true });
 after(() => rmSync(agentDir, { recursive: true, force: true }));
 
-const { applyAlignCall } = await import("../pi-config/extensions/mode/align.ts");
+const { applyAlignCall, foldAlignments } = await import("../pi-config/extensions/mode/align.ts");
 const { entryOf, normalizeEntries, normalizeEntry } = await import("./transcript");
 const { alignmentText, openAlignOf, readAlignScan, sessionAlignOf } = await import("./align-state");
 const { cachedAlignScan, getSessionSummary, listSessions, releaseOldScans } = await import("./sessions-index");
@@ -20,6 +20,8 @@ const { OLD_SCAN_MS } = await import("./old-scans");
 const { canonicalPath } = await import("./paths");
 const { appendToClosedFile } = await import("./harness/pi/state");
 const { SESSION_SENT } = await import("./harness/state-kinds");
+const { differenceCards } = await import("./session-spec-differences");
+const { toHEntry } = await import("./harness/pi/reader");
 
 type AlignDocument = import("../pi-config/extensions/mode/align.ts").AlignDocument;
 type AlignDetails = import("../pi-config/extensions/mode/align.ts").AlignDetails;
@@ -404,7 +406,7 @@ describe("SessionSummary.align", () => {
 
 describe("the web derives what the extension derives", () => {
   test("src/lib/align alignStatusOf and foldAlignRows agree with the extension's alignStatus and fold", async () => {
-    const { alignStatus, foldAlignments } = await import("../pi-config/extensions/mode/align.ts");
+    const { alignStatus } = await import("../pi-config/extensions/mode/align.ts");
     const web = await import("../src/lib/align");
     const all = calls([
       { ops: [{ op: "create", title: "A", summary: "s" }] },
@@ -510,13 +512,13 @@ describe("adversarial review: the record rides the align row (§chat.alignment-r
 
 describe("a card of differences is optional (§chat.alignment/session-mark)", () => {
   const user = (id: string, parentId: string, content: string) => ({ type: "message", id, parentId, message: { role: "user", content } });
-  const D = (topic: string) => ({ ...Q(topic), spec: "§a/b" });
+  const D = (topic: string) => ({ ...Q(topic), spec: "§a/b", finding: `find_${topic.toLowerCase()}`, options: [{ label: Q(topic).recommendation.choice, tradeoff: "It stays.", outcome: "accept" }, { label: "Change it", tradeoff: "It is changed.", outcome: "change" }] });
   const card = { op: "create", title: "2 places where this work differs from what you agreed", summary: "Two differ.", questions: [D("Flag"), D("Count")], differences: "saved-views" };
   const [asked, shown, half, all] = calls([
     { ops: [{ op: "create", title: "Export", summary: "Download a session.", questions: [Q("Format")] }] },
     { ops: [card] },
-    { doc: "al_2", ops: [{ op: "decide", q: "q1", decision: "Keep it" }] },
-    { doc: "al_2", ops: [{ op: "decide", q: "q2", decision: "Keep it" }] },
+    { doc: "al_2", ops: [{ op: "decide", q: "q1", decision: "Keep it", outcome: "accept" }] },
+    { doc: "al_2", ops: [{ op: "decide", q: "q2", decision: "Keep it", outcome: "accept" }] },
   ]) as [AlignDetails, AlignDetails, AlignDetails, AlignDetails];
   const scan = async (name: string, lines: unknown[]) => {
     const path = session(name, lines);
@@ -541,6 +543,23 @@ describe("a card of differences is optional (§chat.alignment/session-mark)", ()
     assert.equal(after.summary, undefined, "al_1 doesn't wait again");
     assert.deepEqual(after.open, { alignments: 1, questions: 1 }, "it stays on the row's number");
     assert.deepEqual(after.differencesCard, { questions: 2, alignOn: true, noReplySince: true });
+  });
+
+  test("an older card of differences without the mark is an ordinary alignment on both sides: the list waits for it, and the Spec tab doesn't call it optional", () => {
+    // Every sign the title rule went by: the title, a promise in each question, and one listed and checked draft.
+    const unmarked = (d: AlignDetails): AlignDetails => {
+      const { differences: _mark, ...doc } = structuredClone(d).doc!;
+      return { ...d, doc } as AlignDetails;
+    };
+    for (const [what, details, counts] of [["with the mark", shown, false], ["without it", unmarked(shown), true]] as const) {
+      const entry = result(details, null);
+      const branch = [toHEntry(entry)!];
+      const asked = sessionAlignOf(foldAlignments([entry]).docs);
+      assert.equal(asked?.openQuestions, counts ? 2 : undefined, `${what}: the list`);
+      assert.equal(openAlignOf(foldAlignments([entry]).docs)?.questions, counts ? 2 : undefined, `${what}: the row's number`);
+      const cards = differenceCards(branch);
+      assert.equal(cards.has("al_1") || cards.has("al_2"), !counts, `${what}: the Spec tab`);
+    }
   });
 
   test("the user writing ends the hold on the guesses, an Overseer's message or a wake-up doesn't; align off says so", async () => {

@@ -59,7 +59,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@eb883d88fe437a66"
       },
-      "toolsAdded": "@3cabe1e3d1405bfc"
+      "toolsAdded": "@a0e8692d448b030c"
      },
      {
       "role": "user",
@@ -100,7 +100,7 @@
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@eb883d88fe437a66"
      },
-     "toolsAdded": "@30c0e19ff4ccc95d"
+     "toolsAdded": "@242381c74c0d61ef"
     }
    }
   ],
@@ -270,8 +270,7 @@
    "read_link",
    "spec",
    "agent_ops",
-   "team_ops",
-   "spec_review"
+   "team_ops"
   ],
   "entries": [
    {
@@ -351,63 +350,6 @@
       "sections": {
        "tools": "@1352f4279038e813"
       },
-      "toolsAdded": [
-       {
-        "name": "spec_review",
-        "description": "@f3acabfa75e56346",
-        "parameters": {
-         "type": "object",
-         "properties": {
-          "id": {
-           "type": "string"
-          },
-          "root": {
-           "type": "string"
-          },
-          "draft": {
-           "type": "string"
-          },
-          "outcome": {
-           "type": "string",
-           "enum": [
-            "begin",
-            "intent",
-            "unchanged",
-            "updated",
-            "stale",
-            "disagreement"
-           ],
-           "description": "unchanged = no wording change needed"
-          },
-          "files": {
-           "type": "array",
-           "items": {
-            "type": "string"
-           },
-           "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
-          },
-          "version": {
-           "type": "string",
-           "description": "From begin (not needed for intent)"
-          },
-          "authored": {
-           "type": "boolean",
-           "description": "intent: true only to attest you made this exact draft change, including via shell"
-          },
-          "reason": {
-           "type": "string",
-           "maxLength": 600,
-           "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
-          }
-         },
-         "required": [
-          "id",
-          "outcome"
-         ],
-         "additionalProperties": false
-        }
-       }
-      ],
       "toolsRemoved": [
        {
         "name": "vis_guide"
@@ -437,7 +379,7 @@
       "content": [
        {
         "type": "text",
-        "text": "@d26cc4d1f2d3ae8c"
+        "text": "@e0f35340a996ce22"
        }
       ]
      }
@@ -455,8 +397,7 @@
    "read_link",
    "spec",
    "agent_ops",
-   "team_ops",
-   "spec_review"
+   "team_ops"
   ],
   "entries": [
    {
@@ -467,60 +408,6 @@
      "sections": {
       "tools": "@1352f4279038e813"
      },
-     "toolsAdded": [
-      {
-       "name": "spec_review",
-       "description": "@f3acabfa75e56346",
-       "parameters": {
-        "type": "object",
-        "properties": {
-         "root": {
-          "type": "string"
-         },
-         "draft": {
-          "type": "string"
-         },
-         "outcome": {
-          "type": "string",
-          "enum": [
-           "begin",
-           "intent",
-           "unchanged",
-           "updated",
-           "stale",
-           "disagreement"
-          ],
-          "description": "unchanged = no wording change needed"
-         },
-         "files": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          },
-          "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
-         },
-         "version": {
-          "type": "string",
-          "description": "From begin (not needed for intent)"
-         },
-         "authored": {
-          "type": "boolean",
-          "description": "intent: true only to attest you made this exact draft change, including via shell"
-         },
-         "reason": {
-          "type": "string",
-          "maxLength": 600,
-          "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
-         }
-        },
-        "required": [
-         "id",
-         "outcome"
-        ],
-        "additionalProperties": false
-       }
-      }
-     ],
      "toolsRemoved": [
       {
        "name": "vis_guide"
@@ -540,7 +427,7 @@
    {
     "type": "custom_message",
     "customType": "mode-note",
-    "content": "@d26cc4d1f2d3ae8c",
+    "content": "@e0f35340a996ce22",
     "display": false,
     "details": {
      "v": 1,
@@ -549,7 +436,8 @@
      ],
      "guides": [
       "spec"
-     ]
+     ],
+     "endReview": true
     }
    }
   ],
@@ -569,8 +457,7 @@
    "read_link",
    "spec",
    "agent_ops",
-   "team_ops",
-   "spec_review"
+   "team_ops"
   ],
   "entries": [
    {
@@ -655,8 +542,7 @@
    "read_link",
    "spec",
    "agent_ops",
-   "team_ops",
-   "spec_review"
+   "team_ops"
   ],
   "entries": [
    {
@@ -689,7 +575,6 @@
    "spec",
    "agent_ops",
    "team_ops",
-   "spec_review",
    "align"
   ],
   "entries": [
@@ -757,7 +642,7 @@
       "toolsAdded": [
        {
         "name": "align",
-        "description": "@8cc899b0f8e73106",
+        "description": "@52250a42415306bc",
         "parameters": {
          "type": "object",
          "required": [
@@ -774,7 +659,7 @@
             "required": [
              "op"
             ],
-            "properties": "@55cb57fc172398df",
+            "properties": "@0bf43e969fc94876",
             "additionalProperties": false
            },
            "minItems": 1
@@ -818,7 +703,6 @@
    "spec",
    "agent_ops",
    "team_ops",
-   "spec_review",
    "align"
   ],
   "entries": [
@@ -834,7 +718,7 @@
      "toolsAdded": [
       {
        "name": "align",
-       "description": "@8cc899b0f8e73106",
+       "description": "@52250a42415306bc",
        "parameters": {
         "type": "object",
         "required": [
@@ -851,7 +735,7 @@
            "required": [
             "op"
            ],
-           "properties": "@915c5beaad21b5ba",
+           "properties": "@8bce3f8d7d2a087f",
            "additionalProperties": false
           },
           "minItems": 1
@@ -880,7 +764,8 @@
      "style": "pm",
      "headStyle": "pm",
      "eagerness": "eager",
-     "headEagerness": "eager"
+     "headEagerness": "eager",
+     "endReview": true
     }
    }
   ],
@@ -903,7 +788,6 @@
    "spec",
    "agent_ops",
    "team_ops",
-   "spec_review",
    "align"
   ],
   "entries": [
@@ -991,7 +875,6 @@
    "spec",
    "agent_ops",
    "team_ops",
-   "spec_review",
    "align"
   ],
   "entries": [
@@ -1023,7 +906,6 @@
    "spec",
    "agent_ops",
    "team_ops",
-   "spec_review",
    "align"
   ],
   "entries": [
@@ -1104,7 +986,6 @@
    "spec",
    "agent_ops",
    "team_ops",
-   "spec_review",
    "align"
   ],
   "entries": [],

@@ -29,6 +29,8 @@ import {
   chatHandle,
   currentLinkOrigin,
   errorOfRefusal,
+  fileSnapshot,
+  onChatEvent,
   onLinksNotified,
   openKindOf,
   recordConfigFailure,
@@ -40,6 +42,7 @@ import {
   servedHiddenWebTools,
   servedWorkerTools,
   setChatRouter,
+  setReviewCaller,
   setWorkerHostSource,
   specialHostOf,
   specialSpecFor,
@@ -92,7 +95,7 @@ import { extensionPasses } from "./extension-pass";
 import { setParentChats } from "./session-senders";
 import { sessionTokens } from "./session-tokens";
 import { subagentSessionRefusal } from "./session-guards";
-import { getSessionSummary, idOf } from "./sessions-index";
+import { getSessionSummary, idOf, listSessionFiles, sessionPathOfId } from "./sessions-index";
 import { isArchived } from "./archived-sessions";
 import { macCpu } from "./agent-cpu-mac";
 import { CPU_NOTES_ENV } from "./agent-cpu-mac/sessions";
@@ -105,6 +108,11 @@ import { agentCpu } from "./agent-cpu";
 import type { AgentCpuHold } from "../shared/agent-cpu";
 import { cpuStillUsed, SlowStartError, START_BUDGET_MS, type SlowStartDetail } from "./chat-runtime/start-budget";
 import { slowStartText, workerStartFailedText } from "./start-notes";
+import { type CallerSources, callerAt, chatFolders, type ReviewWho, workerNamed, workerReviewWho } from "./review-callers";
+import { readSpecHistory } from "./spec-history";
+import { linkReplies, releaseSeat, saveSnapshot, seatFor, setSessions } from "./spec-work/index";
+import { checkChatOf } from "../shared/quiet-chats";
+import { WORKTREES } from "./harness/state-kinds";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** What an archived chat's close says (its tabs are told `closed`, never this). */
@@ -164,27 +172,28 @@ export function chatHostHealth(): { driver: ChatHost["driver"] | "starting"; bun
 const log = (line: string) => console.log(`[chat-host] ${line}`);
 
 /** What a worker chat is served (§app.project-services/callers): a worker's or team member's project_verbs; a hidden chat, nothing.
-    `web`: its session when it gets Search and Read too (server/web/offered.ts workerWeb), a hidden fork included. */
-export function workerServed(worker: { kind: string; flags?: WorkerSpec["flags"]; parent?: WorkerSpec["parent"]; parentSessionId?: string }, path: string, web?: WebOwner | null): ServerToolDecl[] {
+    `web`: its session when it gets Search and Read too (server/web/offered.ts workerWeb), a hidden fork included.
+    `review`: what it is to the review tool, from its own record; null for one no record names. */
+export function workerServed(worker: { kind: string; flags?: WorkerSpec["flags"]; parent?: WorkerSpec["parent"]; parentSessionId?: string }, path: string, web?: WebOwner | null, review: ReviewWho | null = null): ServerToolDecl[] {
   if (worker.kind === "design-coordinator") {
     const parent = worker.parent?.sessionId ?? worker.parentSessionId;
     return parent ? servedCoordinatorTools(path, parent) : [];
   }
   if (worker.kind === "design") return worker.parent ? servedDesignSessionTools(path, { parent: worker.parent }) : [];
   if (worker.kind === "design-describer") return worker.parent ? servedDescriberTools(path, { parent: worker.parent }) : [];
-  if (worker.kind === "worker") return servedWorkerTools(path, worker.flags && worker.parent ? { flags: worker.flags, parent: worker.parent } : undefined, web);
+  if (worker.kind === "worker") return servedWorkerTools(path, worker.flags && worker.parent ? { flags: worker.flags, parent: worker.parent } : undefined, web, review);
   return web ? servedHiddenWebTools(path, web) : [];
 }
 
 /** workerServed, with Search and Read decided from its transcripts (server/web/offered.ts workerWeb). */
-export async function workerServedNow(worker: Parameters<typeof workerServed>[0] & { env?: Record<string, string> }, path: string, sessionId: string): Promise<ServerToolDecl[]> {
-  return workerServed(worker, path, (await workerWeb(worker, path).catch(() => false)) ? { sessionId } : null);
+export async function workerServedNow(worker: Parameters<typeof workerServed>[0] & Partial<Omit<WorkerSpec, "kind">>, path: string, sessionId: string): Promise<ServerToolDecl[]> {
+  return workerServed(worker, path, (await workerWeb(worker, path).catch(() => false)) ? { sessionId } : null, workerReviewWho(worker));
 }
 
 /** A worker chat a new server takes back gets its tools served again: from its record's whole loadout, since the
     mirror names no parent path (a design session's tools need it); the mirror only for a process no record names. */
 export function servedOnTakeBack(record: { spec: WorkerSpec } | undefined, mirrored: Parameters<typeof workerServed>[0], path: string, web?: WebOwner | null): ServerToolDecl[] {
-  return workerServed(record?.spec ?? mirrored, path, web);
+  return workerServed(record?.spec ?? mirrored, path, web, record ? workerReviewWho(record.spec) : null);
 }
 
 /** What a test swaps (a fake driver, links over in-memory streams); the server uses the real ones. */
@@ -329,6 +338,48 @@ export class ChatHostRouter {
         for (const h of this.remotes.values()) if (!h.closed) h.pushEditsAsked();
       },
     });
+    // Who uses the review tool, from the supervisor's and the worker registry's own records (server/review-callers.ts).
+    const callers: CallerSources = {
+      sessionAt: (path) => this.sup.list().find((r) => r.sessionPath === path)?.chatId,
+      isWorker: (path) => this.workerPaths.has(path) || !!this.remotes.get(path)?.mirror.worker,
+      worker: (id) => this.workers.record(id),
+      chat: (path) => {
+        const m = this.remotes.get(path)?.mirror;
+        return m && { sessionId: m.sessionId, cwd: m.cwd, specOn: m.mode.minorModes.includes("spec"), check: !!checkChatOf(m.profile?.profile) };
+      },
+      folders: async (path) => {
+        const { ctx } = await fileSnapshot(path, { sessionId: "" });
+        return chatFolders(ctx.cwd, ctx.state().latest(WORKTREES)?.data);
+      },
+      workerName: (parent, id) => this.handleOf(parent)?.mirror.monitor.workers.find((w) => w.id === id)?.name,
+    };
+    setReviewCaller((path, call, o) => callerAt(path, call, callers, o));
+    setSessions({
+      working: (id) => {
+        const m = this.handleOf(id)?.mirror;
+        return !!m && !m.closed && (m.running || m.starting || m.compacting);
+      },
+      // One nobody has a record of is over: a kept record goes with its chat.
+      ended: (id) => (this.workers.record(id)?.state ?? "ended") === "ended",
+      // Only a chat seen to be gone: a listing that finds nothing at all says nothing about one chat.
+      gone: async (id) => isArchived(id) || ((await sessionPathOfId(id)) === undefined && (await listSessionFiles()).length > 0),
+      workerOf: (chat, who) => workerNamed(chat, who, this.workers.recordsOf(chat), (id) => callers.workerName(chat, id)),
+    });
+    // When a chat with Spec on ends its turn (one with none answers a refusal): what its drafts hold is saved, whatever
+    // changed them, and a mark, or questions put to the user with cards off, is tied to the reply it came in.
+    onChatEvent((e) => {
+      if (e.type !== "settled" || callers.isWorker(e.chatId) || !callers.chat(e.chatId)?.specOn) return;
+      const failed = (what: string) => (err: unknown) => log(`${e.chatId}: ${what} at the turn's end (${err instanceof Error ? err.message : String(err)})`);
+      void callerAt(e.chatId, undefined, callers)
+        .then(async (c) => {
+          if ("refused" in c) return;
+          const { ctx } = await fileSnapshot(e.chatId, { sessionId: "" }), branch = ctx.branch();
+          // What the chat's own record says it changed: a draft whose list names other chats only is kept for it too.
+          await saveSnapshot(c, "turn-end", readSpecHistory(ctx.state()).map(({ root, draft, at }) => ({ root, draft, at }))).catch(failed("its drafts were not saved"));
+          await linkReplies(c.session, branch);
+        })
+        .catch(failed("its reply was not tied to what it marked or asked"));
+    });
     // Every process starts on the generation's copy, the checkout when there is none: a new chat, a
     // reopen, a reload's replacement, a worker. One already running keeps its own.
     const currentCode = deps.gen?.dir ?? REPO;
@@ -421,7 +472,17 @@ export class ChatHostRouter {
       start: (rec) => this.startWorker(rec),
       stop: (rec) => this.stopWorker(rec),
     };
-    this.workers = new WorkerRegistry(procs, deps.workersDir ? { dir: deps.workersDir } : {});
+    this.workers = new WorkerRegistry(procs, {
+      ...(deps.workersDir ? { dir: deps.workersDir } : {}),
+      review: {
+        specOn: (path) => callers.chat(path)?.specOn === true,
+        seat: async (parent, r) => {
+          const chat = await callerAt(parent.path, undefined, callers);
+          return "refused" in chat ? chat : seatFor(chat, r);
+        },
+        release: releaseSeat,
+      },
+    });
     installCoordinatorRegistry({
       workers: (parent) => this.workers.bind(parent),
       status: (chatId) => this.workerStatus(chatId),

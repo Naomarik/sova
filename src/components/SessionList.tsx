@@ -4,7 +4,7 @@
 // with its confirm. Presentational: each page brings its own rows, rules and reads; nothing here knows a project.
 // The rules are in session-list.css, under the `psess` container: wrap the groups in an element of class `psess`.
 
-import { createSignal, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup, Show, type JSX } from "solid-js";
 import { ForKey } from "../lib/for-key";
 import { relativeTime, shortDate } from "../lib/format";
 import { land, refusal } from "../lib/merge-queue-client";
@@ -385,6 +385,9 @@ export function createRowLand(o: {
   onError?: (message: string) => void;
 }) {
   const confirm = createLandConfirm();
+  // An open confirm is for the branch it was opened on: it closes once that is no longer the one Land would take.
+  const lands = createMemo(() => ((b) => b && `${b.land?.worktree}\0${b.branch}`)(o.ready()));
+  createEffect(on(lands, () => confirm.close(false), { defer: true }));
   const [running, setRunning] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const busy = () => running() || !!o.busy?.();

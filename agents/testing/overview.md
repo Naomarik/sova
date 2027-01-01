@@ -131,10 +131,14 @@ environment every runner starts in, and the hermetic dev server.
   the 5,000-home bench, `scripts/bench-chat-homes/`, with budgets on what is read, triggered by the homes code and
   the stores and indexes that read every home), and **Spec tab** (`spec-tab`: Session detail's Spec tab beside a whole
   piece of work, real chats, workers and a landing on a scripted model in Chrome, `session-spec-run-browser` and its
-  `-run-more-`, `-run-optional-`, `-run-optional-more-` (what becomes of the differences after the mark), `-run-cleanup-` (work
-  cleaned up and gone on with), `-run-others-` and `-run-shell-` siblings, and its every state in pictures, `session-spec-work-looks-browser`; triggered by the tab
-  and by what its facts come from: the draft tool's core, subagents, the worktrees extension, the align and spec mode
-  files, the state kinds, readiness, the queue's landing records and a chat's public share. The tab's other browser files, which share the
+  `-run-more-`, `-run-optional-`, `-run-cleanup-` (work cleaned up and gone on with), `-run-others-` and `-run-shell-`
+  siblings; the end check played whole, reviewers and card included, job by job in the `session-spec-review-*-browser`
+  files; and the tab's every state in pictures, `session-spec-work-looks-browser` and `-looks-more-`, half each;
+  triggered by the tab and by what its facts come from: the record of reviews (`server/spec-work/`), whether the done
+  mark needs one, who may review, the review tool's words and the chat's prompt, the lists of open differences, the
+  draft tool's core, subagents, the worktrees extension, the align and spec mode files, the state kinds, readiness, the
+  queue's landing records and a chat's public share. A new file of it goes in the group's list and in the one
+  `server/test-groups.test.ts` holds it to. The tab's other browser files, which share the
   `session-spec-` prefix, stay everyday). Each lists its triggers: the
   areas whose change can break it (chats, workers, teams, the Overseer, batons, Claude Code and their
   extensions, the harness; tour code), any package or toolchain change, the test setup this guide

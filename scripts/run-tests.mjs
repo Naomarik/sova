@@ -160,6 +160,7 @@ const GLOBS = [
   "scripts/*.test.ts",
   "scripts/merge-checks/*.test.ts",
   "server/*.test.ts",
+  "server/spec-work/*.test.ts",
   "server/project-services/*.test.ts",
   "server/merge-queue/*.test.ts",
   "server/mcp/*.test.ts",

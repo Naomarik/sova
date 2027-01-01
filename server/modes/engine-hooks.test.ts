@@ -12,7 +12,11 @@ import { test } from "node:test";
 const { agentDir, scratch, fakePi, inSova } = await import("./tests/engine-host.fixture");
 type Entry = import("./tests/engine-host.fixture").Entry;
 const { CREATE_INSTRUCTIONS } = await import("../../pi-config/extensions/mode/create/guide.ts");
-const { ALIGN_NUDGE_MESSAGE } = await import("../../pi-config/extensions/mode/align.ts");
+const { CARD_RECORD_EVENT } = await import("../../pi-config/extensions/mode/events.ts");
+type CardRecordAsk = import("../../pi-config/extensions/mode/events.ts").CardRecordAsk;
+type CardAnswer = import("../../pi-config/extensions/mode/events.ts").CardAnswer;
+type AlignDocument = import("../../pi-config/extensions/mode/align.ts").AlignDocument;
+const { ALIGN_NUDGE_MESSAGE, answerStanding } = await import("../../pi-config/extensions/mode/align.ts");
 const { MODE_NOTE_TYPE } = await import("../../pi-config/extensions/mode/state.ts");
 const { PROJECT_SNAPSHOT_TYPE } = await import("../../pi-config/extensions/mode/project-format.ts");
 const { SPEC_AGREED_PARAGRAPH, SPEC_AGREED_PARAGRAPH_OFF } = await import("../../pi-config/extensions/mode/prompt.ts");
@@ -347,7 +351,7 @@ test("Agree step: align's go-ahead (an alignment moved to implementing) carries 
   assert.doesNotMatch(alignOnly.later, /--from-align/);
 });
 
-test("a card of differences: the record handed over with its answer is the one the Spec tab looks for on the promise; it comes again only when asked for", async () => {
+test("a card of differences: the record handed over with its answer carries the id the work's record waits for; it comes again only when asked for", async () => {
   const entries: { type: string; message?: unknown }[] = [];
   const p = fakePi(entries as never);
   await p.start();
@@ -357,26 +361,39 @@ test("a card of differences: the record handed over with its answer is the one t
     entries.push({ type: "message", message: { role: "toolResult", toolName: "align", isError: false, content: r.content, details: r.details } });
     return r;
   };
-  const records = (text: string) => text.split("\n").filter((l) => l.startsWith('{"spec":')).map((l) => JSON.parse(l) as { spec: string; decision: { target: string; statement: string } });
-  const question = (topic: string, spec: string) => ({ topic, ask: "Keep it?", spec, recommendation: { choice: "Keep it", why: "Small" } });
+  const records = (text: string) => text.split("\n").filter((l) => l.startsWith('{"spec":')).map((l) => JSON.parse(l) as { spec: string; decision: { id?: string; target: string; statement: string } });
+  const question = (topic: string, spec: string) => ({ topic, ask: "Keep it?", spec, finding: `find_${topic.toLowerCase()}`, options: [{ label: "Keep it", tradeoff: "It stays.", outcome: "accept" }, { label: "Change it", tradeoff: "It is changed.", outcome: "change" }], recommendation: { choice: "Keep it", why: "Small" } });
+  // No Sova server hosts this chat yet: a new card can't be recorded, so it isn't made.
+  await assert.rejects(run({ op: "create", title: "A card", summary: "S.", differences: "boats", questions: [question("Color", "§app.boat/color")] }), /a new card of differences can't be checked.*no Sova server hosts this chat/);
+  const recorded: { rev: number; cards: number }[] = [];
+  const has = (doc: AlignDocument): CardAnswer => ({ work: "wk_1", findings: {}, sent: {}, answers: Object.fromEntries(doc.questions.map((q) => [q.id, q.decision?.id ? { decision: q.decision.id, choice: q.decision.outcome!, text: q.decision.text, at: q.decision.at, released: answerStanding(doc, q) === "released" } : null])) });
+  let record: (doc: AlignDocument) => CardAnswer = has;
+  p.on(CARD_RECORD_EVENT, (ask) => {
+    const { doc, cards, reply } = ask as CardRecordAsk, card = doc as AlignDocument;
+    recorded.push({ rev: card.rev, cards: cards.length });
+    reply(Promise.resolve(record(card)));
+  });
   await run({ op: "create", title: "2 places where this work differs from what you agreed", summary: "S.", differences: "boats", questions: [question("Color", "§app.boat/color"), question("Name", "§app.boat/name")] });
-  assert.deepEqual(records((await run({ op: "decide", q: "q1", decision: "Change it", basis: "stated" })).content[0]!.text), []);
+  assert.deepEqual(records((await run({ op: "decide", q: "q1", decision: "Change it", basis: "stated", outcome: "change" })).content[0]!.text), []);
   const all = await run({ op: "accept", qs: ["q2"] }), given = records(all.content[0]!.text);
   assert.deepEqual(given.map((r) => [r.spec, r.decision.statement]), [["§app.boat/color", "Change it"], ["§app.boat/name", "Keep it"]]);
   assert.match(all.content[0]!.text, /Writing procedure \(once/, "a go-ahead's hand-over");
   assert.deepEqual(records((await run({ op: "status", to: "implementing" })).content[0]!.text), []);
   assert.deepEqual(records((await run({ op: "get" })).content[0]!.text), given, "the same records, asked for");
-
-  // On the promise as `decision --from-align` writes it: the answer as handed over, without its target.
-  const { differencesOf } = await import("../session-spec-differences");
-  const root = join(scratch, "boats"), spec = join(root, ".sova/spec/drafts/boats/spec");
-  mkdirSync(join(spec, "claims/app"), { recursive: true });
-  writeFileSync(join(spec, "manifest.json"), JSON.stringify({ formatVersion: 2, claims: "records live beside each claim file, in claims/**/*.json" }));
-  writeFileSync(join(spec, "claims/app/boat.md"), "# §app/boat — Boats\n\n## §app.boat/color — Color\n\nBlue.\n\n## §app.boat/name — Name\n\nShown.\n");
-  const { target, ...decision } = given[1]!.decision;
-  writeFileSync(join(spec, "claims/app/boat.json"), JSON.stringify({ "§app.boat/color": { kind: "behavior" }, [target]: { kind: "behavior", decisions: [decision] } }));
-  const seen = differencesOf([{ kind: "tool-result", id: "r1", tool: "align", blocks: [], details: all.details }] as never, [{ key: "w", root, draft: "boats", check: "present", readable: true, rows: [] }]);
-  assert.deepEqual(seen.byWork.get("w")!.questions.map((q) => q.on), [undefined, true], "On the promise's record, for the one written down");
+  assert.deepEqual(recorded, [1, 2, 3, 4, 4].map((rev) => ({ rev, cards: 0 })), "each change of the card is recorded once, before it is saved; get asks what is there");
+  // A worker about to start: what it is handed is asked of the record then, whoever it is for.
+  const starts = async () => { let asked: Promise<{ card?: string; coordinatorCard?: string }> | undefined; p.emit("mode:worker-discover", { version: 1, reply: (e: typeof asked) => (asked = e) }); const e = await asked!; return [e.card!, e.coordinatorCard!]; };
+  for (const card of await starts()) assert.match(card, /Change it/);
+  record = (doc) => { const all = has(doc) as Extract<CardAnswer, { answers: unknown }>; return { ...all, answers: { ...all.answers, q1: { decision: "dec_later", choice: "accept", text: "Leave the color", at: "2027-01-01T10:00:00Z", released: false } } }; };
+  for (const card of await starts()) { assert.match(card, /Answered, waiting for the user's go-ahead/); assert.doesNotMatch(card.split("Earlier answers")[0]!, /q1 Color[^\n]*Change it|Leave the color/); }
+  record = () => ({ unrecorded: "the work's record is damaged" });
+  for (const card of [...(await starts()), (p.askWorkerModes() as { card: string }).card]) { assert.match(card, /isn't known which of these answers the user released/); assert.doesNotMatch(card, /Decided with the user|### Decided/); }
+  record = has;
+  assert.ok(given.every((r) => !("outcome" in r.decision)), "what is done with an answer is no part of the decision");
+  // The work's record settles an accept by this id alone, once it stands on the promise.
+  const card = (all.details as { doc: { questions: { decision?: { id?: string } }[] } }).doc;
+  assert.ok(given[1]!.decision.id);
+  assert.deepEqual(given.map((r) => r.decision.id), card.questions.map((q) => q.decision?.id));
 });
 
 test("the agreed list's paragraph (§tools.spec-agreed/every-spec-chat): a chat with spec on has it, from its start or from a mid-chat note; one whose tools run on another machine, a worker, or spec off never", async () => {
@@ -398,6 +415,26 @@ test("the agreed list's paragraph (§tools.spec-agreed/every-spec-chat): a chat 
   assert.equal(await chat({ remote: true }), false);
   assert.equal(await chat({ remote: true, late: true }), false);
   assert.equal(await chat({ worker: true }), false);
+});
+
+test("a worker told of many changed promises: its tool's result, the tool's own output and every note together, stays within what one result carries", async () => {
+  const { AGREED_STATE_ENV, roomBeside, writeAgreedState } = await import("../../pi-config/extensions/mode/agreed-watch.ts");
+  const { startHandout } = await import("../../pi-config/extensions/subagents/agreed-handout.ts");
+  const { LIST, put, tree } = await import("../../pi-config/extensions/subagents/tests/agreed-tree.ts");
+  const ids = Array.from({ length: 22 }, (_, i) => `\u00a7m.x/p-${String.fromCharCode(97 + i)}`), claims = (v: string) => ids.map((id) => `## ${id} \u2014 One\n\n${v}. ${"More words.\n".repeat(400)}`).join("\n");
+  const t = tree({ "feature-x": { list: LIST, claims: { "m/x.md": claims("Old") } } }), file = join(t.root, "state/w.json"), before = process.env[AGREED_STATE_ENV];
+  writeAgreedState(file, startHandout({ roots: [t.root], worker: { name: "builder", writes: true }, brief: "Build it." }).state);
+  put(t.claims("feature-x", "m/x.md"), claims("New"));
+  try {
+    process.env[AGREED_STATE_ENV] = file;
+    const p = fakePi([], { cwd: t.root, worker: true, flags: { minor: "spec" } });
+    await p.start();
+    const got = (await p.fire("tool_result", { toolCallId: "t1", toolName: "read", input: { path: "x" }, content: [{ type: "text", text: "own\n".repeat(4_000) }] })) as { content: { text: string }[] };
+    assert.ok(roomBeside(...got.content.map((c) => c.text)) >= 0 && got.content[0]!.text.startsWith("own"));
+    for (const id of ids) assert.ok(got.content[1]!.text.includes(id), id);
+  } finally {
+    if (before === undefined) delete process.env[AGREED_STATE_ENV]; else process.env[AGREED_STATE_ENV] = before;
+  }
 });
 
 test("a takeover chat's first tool result touching a draft with an agreed list carries the writing procedure and AGREED.md; spec off, a worker and an unlisted draft get none", async () => {
@@ -647,6 +684,219 @@ test("q9: spec_review is a spec-mode tool: absent with spec off, added on spec o
     await off.start("resume");
     assert.ok(!off.activeTools().includes("spec_review"), "reopened with spec off: absent");
   });
+});
+
+// ── End review changed later: a running chat with spec on is told once, at its next turn ─────────────
+
+/** One case: the setting starts on. `spec`: a chat with spec on from the start, else turned on after a first turn. */
+function endReviewCase(name: string, spec: "from the start" | "later" | "off", body: (t: { p: ReturnType<typeof fakePi>; entries: Entry[]; set: (on: boolean) => void; said: (p: ReturnType<typeof fakePi>) => string[]; reopen: () => Promise<ReturnType<typeof fakePi>>; wake: (p: ReturnType<typeof fakePi>) => Promise<void> }) => Promise<void>) {
+  test(`End review changed later: ${name}`, async () => {
+    const file = join(agentDir, "end-review.json");
+    const set = (on: boolean) => writeFileSync(file, JSON.stringify({ version: 1, on }));
+    // What each note that names the change says; a note that brings spec's whole block isn't one.
+    const said = (p: ReturnType<typeof fakePi>) => p.sent.map((m) => m.content).filter((text) => text.includes("End review is now"));
+    try {
+      set(true);
+      const entries: Entry[] = [{ type: "custom", customType: "mode", data: { active: { version: 1, mode: "normal", strict: false, minorModes: spec === "from the start" ? ["spec"] : [] } } }];
+      const open = async () => {
+        const p = fakePi(entries);
+        await p.start("resume");
+        return p;
+      };
+      await inSova(async () => {
+        const p = await open();
+        await p.prompt();
+        if (spec === "later") {
+          await p.mode("spec on");
+          await p.prompt();
+          assert.ok(p.sent.at(-1)!.content.includes(SPEC_AGREED_PARAGRAPH), "its block came with the on paragraph");
+        }
+        // The queue's wake (agent.continue()): no before_agent_start, and pi never settles it.
+        const wake = async (q: ReturnType<typeof fakePi>) => {
+          await q.fire("agent_start");
+          await q.fire("agent_end");
+        };
+        await body({ p, entries, set, said, reopen: open, wake });
+      });
+    } finally {
+      rmSync(file, { force: true });
+    }
+  });
+}
+const saysOff = (text: string | undefined) => assert.ok(text?.includes(SPEC_AGREED_PARAGRAPH_OFF) && !text.includes(SPEC_AGREED_PARAGRAPH), String(text));
+const saysOn = (text: string | undefined) => assert.ok(text?.includes(SPEC_AGREED_PARAGRAPH) && !text.includes(SPEC_AGREED_PARAGRAPH_OFF), String(text));
+
+endReviewCase("turned off, spec turned on later: told once, and the prompt stays as it was", "later", async ({ p, set, said }) => {
+  const section = await p.prompt();
+  assert.equal(said(p).length, 0, "nothing changed, nothing said");
+  set(false);
+  assert.equal(await p.prompt(), section);
+  assert.equal(said(p).length, 1);
+  saysOff(said(p)[0]);
+  assert.match(said(p)[0]!, /^End review is now off\. .*instead of/);
+  assert.equal(await p.prompt(), section);
+  assert.equal(said(p).length, 1, "once");
+});
+
+endReviewCase("turned off and on again over two turns: told each time", "later", async ({ p, set, said }) => {
+  set(false);
+  await p.prompt();
+  set(true);
+  await p.prompt();
+  assert.equal(said(p).length, 2);
+  saysOn(said(p)[1]);
+});
+
+endReviewCase("switched and switched back between two turns: nothing to say", "later", async ({ p, set, said }) => {
+  set(false);
+  set(true);
+  await p.prompt();
+  assert.equal(said(p).length, 0);
+});
+
+endReviewCase("changed while the chat was closed, spec turned on later: told once on reopening", "later", async ({ set, said, reopen }) => {
+  set(false);
+  const again = await reopen();
+  await again.prompt();
+  assert.equal(said(again).length, 1);
+  saysOff(said(again)[0]);
+  const third = await reopen();
+  await third.prompt();
+  assert.equal(said(third).length, 0, "it heard already");
+});
+
+endReviewCase("a turn the queue starts is told, and so is the next one it starts", "later", async ({ p, set, said, wake }) => {
+  set(false);
+  await wake(p);
+  assert.equal(said(p).length, 1);
+  saysOff(said(p)[0]);
+  set(true);
+  await wake(p);
+  assert.equal(said(p).length, 2);
+  saysOn(said(p)[1]);
+});
+
+endReviewCase("a turn a worker's report starts is told", "later", async ({ p, set, said }) => {
+  set(false);
+  await p.fire("before_agent_start", { messageType: "custom", message: { customType: "worker-report" }, systemPrompt: "base" });
+  await p.fire("agent_start");
+  await p.fire("agent_settled");
+  assert.equal(said(p).length, 1);
+  saysOff(said(p)[0]);
+});
+
+endReviewCase("changed while spec was off: said when spec is turned back on, whose note only points at its old block", "later", async ({ p, set, said }) => {
+  await p.mode("spec off");
+  await p.prompt();
+  set(false);
+  await p.prompt();
+  assert.equal(said(p).length, 0, "spec off: nothing about it");
+  await p.mode("spec on");
+  await p.prompt();
+  assert.equal(said(p).length, 1);
+  saysOff(said(p)[0]);
+});
+
+endReviewCase("changed before spec was first turned on: its block has the setting as it is", "off", async ({ p, set, said }) => {
+  set(false);
+  await p.mode("spec on");
+  await p.prompt();
+  saysOff(p.sent.at(-1)!.content);
+  assert.equal(said(p).length, 0);
+});
+
+endReviewCase("a compaction: the rebuilt prompt has it, and no note says it too", "later", async ({ p, set, said }) => {
+  set(false);
+  await p.compact();
+  saysOff(await p.prompt());
+  assert.equal(said(p).length, 0);
+});
+
+endReviewCase("a chat saved before the value was kept is told it once", "later", async ({ entries, said, reopen }) => {
+  for (const e of entries) if (e.customType === MODE_NOTE_TYPE) delete (e.details as { endReview?: boolean }).endReview;
+  const p = await reopen();
+  await p.prompt();
+  await p.prompt();
+  assert.equal(said(p).length, 1);
+  saysOn(said(p)[0]);
+});
+
+endReviewCase("spec on from the start: its prompt follows, and it is told once", "from the start", async ({ p, set, said }) => {
+  saysOn(await p.prompt());
+  assert.equal(said(p).length, 0);
+  set(false);
+  saysOff(await p.prompt());
+  assert.equal(said(p).length, 1);
+  saysOff(said(p)[0]);
+});
+
+endReviewCase("spec on from the start, turned off while the chat was closed: a first turn the queue starts is told", "from the start", async ({ set, said, reopen, wake }) => {
+  set(false);
+  const again = await reopen();
+  await wake(again); // Its first request goes out on the prompt the transcript recorded, so only a note can say it.
+  assert.equal(said(again).length, 1);
+  saysOff(said(again)[0]);
+  const third = await reopen();
+  await wake(third);
+  assert.equal(said(third).length, 0, "it heard already");
+});
+
+endReviewCase("spec on from the start with End review off, turned on while the chat was closed: the same", "from the start", async ({ p, set, said, reopen, wake }) => {
+  set(false);
+  await p.compact(); // The prompt is built anew, with the setting off.
+  saysOff(await p.prompt());
+  set(true);
+  const again = await reopen();
+  await wake(again);
+  assert.equal(said(again).length, 1);
+  saysOn(said(again)[0]);
+});
+
+endReviewCase("spec on from the start with End review off, by a Sova that kept no word of it, turned on while the chat was closed: told once", "from the start", async ({ p, entries, set, said, reopen, wake }) => {
+  set(false);
+  await p.compact();
+  saysOff(await p.prompt());
+  for (const e of entries) if (e.customType === "mode-head") delete (e.data as { endReview?: boolean }).endReview;
+  set(true);
+  const again = await reopen();
+  await wake(again); // The queue's turn: its first request has the old prompt, so the note stands in it.
+  assert.equal(said(again).length, 1);
+  saysOn(said(again)[0]);
+  await wake(again);
+  saysOn(await again.prompt());
+  assert.equal(said(again).length, 1, "once");
+  const third = await reopen();
+  await third.prompt();
+  assert.equal(said(third).length, 0, "it heard already");
+});
+
+endReviewCase("spec on from the start, reopened with nothing changed: nothing said", "from the start", async ({ said, reopen }) => {
+  const again = await reopen();
+  await again.prompt();
+  assert.equal(said(again).length, 0);
+});
+
+endReviewCase("a turn under way keeps the setting it began with", "from the start", async ({ p, set }) => {
+  await p.fire("before_agent_start", { prompt: "go", systemPrompt: "base" });
+  await p.fire("agent_start");
+  set(false);
+  saysOn(p.engine.modeBlock());
+  await p.fire("agent_settled");
+  saysOff(p.engine.modeBlock());
+});
+
+test("End review changed later: a worker never had the paragraph and is told nothing", async () => {
+  const file = join(agentDir, "end-review.json");
+  try {
+    const worker = fakePi([], { worker: true, flags: { minor: "spec" } });
+    await worker.start();
+    await worker.prompt();
+    writeFileSync(file, JSON.stringify({ version: 1, on: false }));
+    await worker.prompt();
+    assert.equal(worker.sent.length, 0);
+  } finally {
+    rmSync(file, { force: true });
+  }
 });
 
 test("al_4 End review off: the spec paragraph and the agreed-list hand-over tell the chat not to run the end check or show a differences card; on is the default", async () => {

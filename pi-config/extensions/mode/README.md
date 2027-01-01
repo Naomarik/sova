@@ -311,14 +311,20 @@ reused, so "q3" means one question for the document's life.
 The card of differences spec mode shows at the end of a piece of work (`../spec/AGREED.md`, section 4) carries
 `differences: {draft}`, set by `create` or an import's file and never added or taken off later; Sova's Spec tab knows
 the card by it. A create or import with that card's title (`DIFFERENCES_TITLE`) and no mark is refused, and so is any
-call that leaves a live question of a marked card without a promise's whole § in `spec` (`checkDifferences`).
-Only such a card takes `fix` `{q, step, worker?}`: how far the change an answer asks for got, kept on the question as
-`fix` (`AlignFix`, the newest step). `sent` (gone back; `worker` may say who has it), `fixed` (`worker`: who fixed it),
-then `matches` or `differs` (`worker`: who checked again). It is refused on an open or dropped question, on an answer
-from before answers had ids, without a needed `worker` or with an unsafe one, for a second check in the same call as the
-fix or before one, and for a second check by the fixer. It belongs to the question's current answer: reopening or
-dropping clears it. A `done` card still takes it. After an answer on such a card, after `fixed`, `matches` and `differs` the
-result says what comes next. It is what the chat says, never proof that the named worker did it.
+call that leaves a live question of a marked card without a promise's whole § in `spec` (`checkDifferences`). A question
+such a call writes also names the recorded difference it asks about (`finding`), one live question each, and every option
+says its `outcome`, at least one `accept` and one `change`; so does each `decide`, never against its own option's. A card
+from before differences were recorded keeps the questions it has.
+Before a change of such a card is saved, `align-tool.ts` puts it into the record of its work (`recordCard`): the engine
+asks on the bus (`CARD_RECORD_EVENT`, `events.ts`), Sova's server answers (`server/spec-work/card.ts`). Its refusal
+changes nothing. When the record can't be reached, a new card, what a question asks about and who a change was given to
+are refused, and the rest is saved with a note; the next call makes up for it. The card keeps the work's id
+(`differences.work`), what was agreed (`agreed`) and who has a change (`fix.worker`, `fix.to`) as the record gives them.
+Only such a card takes `fix` `{q, step, worker?}`, step `sent`: the change an answer asks for went back to be made, and
+who has it (`ag_NN`, `me` or a name). It is refused on an open or dropped question, on an answer from before answers had
+ids, on one that accepts what was built, on one the user hasn't released, and with an unsafe worker. It belongs to the
+question's current answer: reopening or dropping clears it. A `done` card still takes it. That it was made and what the
+new review found are recorded with `spec_review`; what an older card holds of those steps still shows (`AlignFix`).
 Once one question on such a card is answered, `status implementing` is taken with others open, and again later (the user
 goes ahead with what they answered); `done` still needs them all. With spec on, that call or the last answer brings the
 decision records of the answers, each once, and `get` has them again (`differenceRecordsText`, `align-tool.ts`).
@@ -487,8 +493,10 @@ so a reopened session rebuilds the head it started with and replays its notes
 (`restoreHead` in `state.ts`). A compaction loses the cached prefix anyway: the
 next run rebuilds the head from the modes active then, and notes the compaction
 kept in its recent tail are dropped from requests (`context`) once it has. A
-major-mode switch, a Delegate routing change, and align in delegate (whose
-bridge paragraph follows the active align) still change the section. Spec-writer
+major-mode switch, a Delegate routing change, align in delegate (whose
+bridge paragraph follows the active align), and a change of End review where
+spec is in the head (its paragraph there is the one for the setting as it is)
+still change the section; End review's change is told in a note as well. Spec-writer
 routing changes the section when spec is in its head; when spec was introduced
 by a note, a new hidden routing note supersedes the earlier writer instead,
 without resending the whole guide. This refresh also runs at a worker-wake turn
@@ -812,12 +820,15 @@ independent of Delegate:
 by default (Settings → General → Spec). It stores `{ "version": 1, "on": boolean }`; a missing,
 old, unreadable or unknown-version file reads as on, and only a stored `false` turns it off. It covers
 only the end check and its differences card: on, the prompt paragraph, agreed-list hand-over and done
-mark ask for the check report (`reports/check.md`) and card as written (the mark never waits for the card's answers); off, the done gate is skipped,
+mark ask for a review of every changed promise, agreed line and the journey, and the card (the mark never waits for the card's answers); off, no review is required,
 the paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and hand-over tell the chat not to run the end check or
 show a differences card and to compare affected promises through `spec_review`. The agreed list, first
 wording, worker hand-out and worker reports still run, and the off paragraph keeps its agreed-list
 steps including "A small change is one line" (only the end-check line is left out). A change is read
-afresh at the next hand-over, prompt and done mark, without a restart.
+afresh at the next hand-over, prompt and done mark, without a restart. A running chat with spec on is
+told of it once, at its next turn, in a hidden `mode-note` carrying the paragraph that applies now
+(`buildEndReviewNote`; the note's `details.endReview` keeps the value told, so a reopened chat hears only
+what it missed). A turn under way keeps the value it began with.
 
 ## Project minor modes
 

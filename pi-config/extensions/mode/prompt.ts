@@ -274,13 +274,21 @@ export function workerProjectModes(builtIn: number, snapshots: readonly ProjectM
 
 /**
  * A main chat's paragraph after its spec block (§tools.spec-agreed/every-spec-chat), never a worker's: what the user
- * decided is listed and shown before any code, and checked before the work is called done. The whole procedure is
+ * decided is listed and shown before any code, and reviewed by others before the work is called done. The whole procedure is
  * `spec/AGREED.md`, handed over after the writing procedure (spec-guard.ts). modes.test.ts caps both.
  */
-export const SPEC_AGREED_PARAGRAPH = `Before code for a behavior change, or before checking or finishing work that has an agreed list, read \`$core/../AGREED.md\`. List what the user decided in the draft's \`agreed.md\`, each line citing its message, and show it in a message before any code. "You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one, even if they saw it and didn't object; "up to you" accepts nothing. When an agreed line can't be met, stop and ask: never build a workaround and call it met. A small change is one line. With End review on, have the result checked against the list before calling the work done, showing the user each difference; a small change you check yourself. After the check, fix simple differences, recheck, and say what changed back. A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither.`;
+export const SPEC_AGREED_PARAGRAPH = `Before code for a behavior change, or before checking or finishing work that has an agreed list, read \`$core/../AGREED.md\`. List what the user decided in the draft's \`agreed.md\`, each line citing its message, and show it in a message before any code. "You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one, even if they saw it and didn't object; "up to you" accepts nothing. When an agreed line can't be met, stop and ask: never build a workaround and call it met. A small change is one line. With End review on, before calling the work done have it checked by reviewers who built none of it, one for a small change too, never yourself, and show the user each difference. After the check, fix simple differences, have those reviewed again, and say what changed back. A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither.`;
 
 /** The same paragraph when End review is off: no end check and no differences card; the affected promises are compared through `spec_review` as spec mode does today. */
 export const SPEC_AGREED_PARAGRAPH_OFF = `Before code for a behavior change, or before checking or finishing work that has an agreed list, read \`$core/../AGREED.md\`. List what the user decided in the draft's \`agreed.md\`, each line citing its message, and show it in a message before any code. "You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one, even if they saw it and didn't object; "up to you" accepts nothing. When an agreed line can't be met, stop and ask: never build a workaround and call it met. A small change is one line. End review is off: do not run an end check or show a differences card; compare affected promises with the code through \`spec_review\` instead. A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither.`;
+
+/**
+ * The hidden note for an End review changed after the model was told one: the whole paragraph that applies now, in
+ * place of the one its spec instructions carry and of anything a hand-over said about it.
+ */
+export function buildEndReviewNote(on: boolean): string {
+	return `End review is now ${on ? "on" : "off"}. From now on this paragraph applies instead of the "Before code for a behavior change" paragraph of your spec instructions and of anything said earlier about End review being ${on ? "off" : "on"}:\n\n${on ? SPEC_AGREED_PARAGRAPH : SPEC_AGREED_PARAGRAPH_OFF}`;
+}
 
 /** One minor mode's block exactly as the prompt carries it: spec gains the agreed-list paragraph (unless `agreedList` is off) and the writer paragraph while a writer is set, align its style and Visuals. */
 function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, align?: AlignPromptOptions, agreedList = true, endReview = true): string {

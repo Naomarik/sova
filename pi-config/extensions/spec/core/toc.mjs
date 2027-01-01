@@ -1,10 +1,9 @@
 // Contents view: one hop of neighbours around a § id, one line each (what, why, size). Node stdlib only;
 // never reads anything but the parsed graph and never writes. Shared pull helpers for read.mjs live here too.
 import { createHash } from "node:crypto";
-import { decisionRefsOf, embedsOf, embeddedBy, aboutNotes, frameOf, frameSummary, frameLine } from "./fields.mjs";
+import { decisionRefsOf, embedsOf, embeddedBy, aboutNotes, frameOf, frameSummary, frameLine, openOf, openText } from "./fields.mjs";
 import { splitOf } from "./parts.mjs";
 import { marksOf, marksText as marksTextAt } from "./checks.mjs";
-import { hasOpenDifference } from "./open-difference.mjs";
 
 export const DIRS = ["out", "in", "down", "up", "mentions"];
 const ID_RE = /^§[a-z][a-z-]*(?:\.[a-z][a-z-]*)?\/[a-z][a-z-]*$/;
@@ -379,10 +378,10 @@ export const notOwnedOf = (ctx, id) => {
   return { notOwned: rec.notOwned.map((o) => ({ id: o, title: ctx.decls.has(o) ? titleOf(ctx.decls.get(o)) : null })) };
 };
 export const notOwnedText = (list) => `doesn't own: ${list.length ? list.map((x) => (typeof x === "string" ? x : `${x.title ?? "(no passage)"} (${x.id})`)).join("; ") : "nothing declared"}`;
-export function agreedOf(rec, text = "") {
+export function agreedOf(rec) {
   const a = rec?.agreed;
   if (!a || typeof a !== "object" || typeof a.by !== "string" || typeof a.at !== "string") return {};
-  return { agreed: { by: a.by, at: a.at, built: isBuilt(rec), ...(hasOpenDifference(text) ? { older: true } : {}) } };
+  return { agreed: { by: a.by, at: a.at, built: isBuilt(rec), ...(openOf(rec).open ? { older: true } : {}) } };
 }
 export const agreedText = (x) => (x.agreed ? ` · agreed (decision) ${x.agreed.at} by ${x.agreed.by}, ${x.agreed.built ? "built" : "not built"}${x.agreed.older ? " · older than the text" : ""}` : "");
 
@@ -398,7 +397,7 @@ function line(ctx, n, reading) {
   // A note's about field is itself a written reason for the link.
   if ((n.about || n.group === "about") && why.whySource === "none") Object.assign(why, { why: `about ${n.target} (declared on the note)`, whySource: "declared" });
   if (!d || !rec) return { id: n.id, group: n.group, ...(n.via ? { via: n.via } : {}), dangling: true, ...why };
-  return { id: n.id, group: n.group, ...(n.via ? { via: n.via } : {}), title: titleOf(d), kind: rec.kind, level: d.level, ...labelsOf(rec), ...agreedOf(rec, d.text), ...decisionRefsOf(rec), marks: marksOf(ctx, n.id, reading), ...sizeOf(ctx, n.id), ...whatOf(d), ...why };
+  return { id: n.id, group: n.group, ...(n.via ? { via: n.via } : {}), title: titleOf(d), kind: rec.kind, level: d.level, ...labelsOf(rec), ...agreedOf(rec), ...openOf(rec), ...decisionRefsOf(rec), marks: marksOf(ctx, n.id, reading), ...sizeOf(ctx, n.id), ...whatOf(d), ...why };
 }
 
 export function tocStream(ctx, id, dir, parentOf, fresh) {
@@ -434,7 +433,7 @@ export function tocStream(ctx, id, dir, parentOf, fresh) {
     if (uninvestigated) unknowns.push({ code: "requires-uninvestigated", message: `${uninvestigated} of the ${of} H2s of ${id} have no requires key: their dependencies are unknown, not none` });
   }
   const otherDirections = Object.fromEntries(DIRS.filter((d) => d !== dir).map((d) => [d, neighbours(ctx, id, d, parentOf).length]));
-  return { seed: { id, title: titleOf(seed), kind: rec.kind, level: seed.level, ...labelsOf(rec), ...agreedOf(rec, seed.text), ...decisionRefsOf(rec), marks: marksOf(ctx, id, reading), codeFiles: Array.isArray(rec.code) ? rec.code.length : 0, file: seed.file, lines: seed.lines, ...sizeOf(ctx, id), ...whatOf(seed), ...notOwnedOf(ctx, id),
+  return { seed: { id, title: titleOf(seed), kind: rec.kind, level: seed.level, ...labelsOf(rec), ...agreedOf(rec), ...openOf(rec), ...decisionRefsOf(rec), marks: marksOf(ctx, id, reading), codeFiles: Array.isArray(rec.code) ? rec.code.length : 0, file: seed.file, lines: seed.lines, ...sizeOf(ctx, id), ...whatOf(seed), ...notOwnedOf(ctx, id),
     ...(dir === "out" ? { requires: rec.requires === undefined ? null : rec.requires.length } : {}), ...(childRequires ? { childRequires } : {}) }, list, unknowns, otherDirections };
 }
 
@@ -444,7 +443,7 @@ const lab = (e) => (e.labels ? ` · ${[e.labels.authority ?? "-", e.labels.evide
 
 export function renderToc(out) {
   const L = [], s = out.seed, D = out.dir.toUpperCase();
-  L.push(`${s.id} — ${s.title}  ${s.kind}${lab(s)} · ${sizeText(s)}${s.codeFiles ? ` · code ${s.codeFiles} file(s), read names them` : ""}${agreedText(s)}`, `  what: ${s.what}`, ...(s.notOwned ? [`  ${notOwnedText(s.notOwned)}`] : []));
+  L.push(`${s.id} — ${s.title}  ${s.kind}${lab(s)} · ${sizeText(s)}${s.codeFiles ? ` · code ${s.codeFiles} file(s), read names them` : ""}${agreedText(s)}${openText(s)}`, `  what: ${s.what}`, ...(s.notOwned ? [`  ${notOwnedText(s.notOwned)}`] : []));
   if (out.dir === "out" && !out.counts.groups.requires && !out.counts.groups.embeds)
     L.push(`${D}: requires: ${s.requires === null && s.kind === "behavior" ? "dependencies uninvestigated (no requires key)" : "none declared"}`);
   if (s.childRequires) {
@@ -456,7 +455,7 @@ export function renderToc(out) {
   for (const e of out.lines) {
     if (e.group !== group) { group = e.group; L.push(`${D}: ${HEADS[group]}${group.endsWith("-through-parent") ? " " + e.via : ""} (${out.counts.groups[group]})`); }
     if (e.dangling) L.push(`  ${e.id} — unknown: no record or span`);
-    else L.push(`  ${e.id} — ${e.title}  ${e.kind}${lab(e)} · ${sizeText(e)}${e.via && (e.group === "about" || e.group === "about-it") ? ` · about its H1 ${e.via}` : ""}${agreedText(e)}`, `    what: ${e.what}`);
+    else L.push(`  ${e.id} — ${e.title}  ${e.kind}${lab(e)} · ${sizeText(e)}${e.via && (e.group === "about" || e.group === "about-it") ? ` · about its H1 ${e.via}` : ""}${agreedText(e)}${openText(e)}`, `    what: ${e.what}`);
     if (e.why !== undefined) L.push(e.whySource === "comment" ? `    why (comment): ${e.why}` : `    why:  ${e.why}`);
   }
   if (!out.counts.entries && out.dir !== "out") L.push(`${D}: none`);

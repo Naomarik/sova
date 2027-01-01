@@ -35,5 +35,18 @@
       "server/playbook-host.ts",
       "server/playbook-runs/moved-folder.test.ts"
     ]
+  },
+  {
+    "id": "spec-kept-copies",
+    "what": "Before a piece of spec work had a record of its own, a chat kept a copy of its agreed list and of the promises its draft changed in its own history (sova-spec-kept); a chat with such a copy goes on showing its work from it once the draft is gone. Its registered kind in server/harness/state-kinds.ts goes with it.",
+    "since": "0.25.0",
+    "clearedIn": "1.0.0",
+    "paths": [
+      "migrations/spec-kept-copies",
+      "server/session-spec.ts",
+      "server/harness/state-kinds.ts",
+      "server/spec-kept.test.ts",
+      "server/spec-kept-copies.test.helper.ts"
+    ]
   }
 ]

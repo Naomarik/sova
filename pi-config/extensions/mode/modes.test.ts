@@ -503,7 +503,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	assert.match(spec, /`new <name> --write` copies the whole current spec \(or starts one\)/, "a draft is a full copy");
 	assert.match(spec, /Documenting what the code already does is its own baseline draft, never mixed into a feature draft/, "baseline apart from the feature");
 	assert.match(spec, /agreement approves intent, not current truth/);
-	assert.match(spec, /After implementing, verify each changed promise\. Relabel each record as it will read once current: explicit `authority`: `accepted` for new or rewritten prose \(the task's go-ahead adopts it\), `migrated` only for text still as ported, never `candidate`;/);
+	assert.match(spec, /After implementing, verify each changed promise\. Relabel each record \(also after review\) as it will read once current: explicit `authority`: `accepted` for new or rewritten prose \(the task's go-ahead adopts it\), `migrated` only for text still as ported, never `candidate`;/);
 	assert.doesNotMatch(spec, /or `migrated`/, "migrated is provenance, not an alternative to accepted");
 	assert.match(spec, /Then record what you verified, per changed promise: `evidence <name> --id '<§id>' --by <who> --verification <text> --note --write`\./, "the chat records a note per promise, never evidence and promotion");
 	assert.match(spec, /A go-ahead to build or merge covers committing them with the code, never asked separately; told not to commit, say what is ready; never commit unrelated changes\./, "the go-ahead covers committing the docs with the code");
@@ -512,9 +512,9 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	assert.match(spec, /A branch isn't done or ready to land until each promise it changed has your note; say in your reply what you didn't verify\./);
 	assert.match(spec, /A draft its branch landed without lands with that branch's next Land\./, "left behind at a landing, it lands with the branch's next one");
 	assert.match(spec, /`cause: manifest-not-found` means no spec: start a draft\./, "a generic refusal is not permission to bootstrap a malformed spec");
-	assert.match(spec, /run `land --commit HEAD --by <who> --verification <text> --write` once before your last commit and commit the spec files it names\. A refusal is resolved, never forced\./, "where nothing lands branches, one land before the last commit");
+	assert.match(spec, /run `land --commit HEAD --by <who> --verification <text> --write` once after any review, before your last commit, and commit the spec files it names\. A refusal is resolved, never forced\./, "where nothing lands branches, one land before the last commit");
 	assert.match(spec, /You may commit drafts on your branch \(pull requests show them\); Land sets them aside as local files; the default branch gets only official spec\. Edit them there, uncommitted; merging it in is safe\./, "drafts are files of their branch until Land sets them aside; only the official spec lands");
-	assert.match(spec, /Where nothing lands branches \(no Git, or work on the default branch\), drafts stay uncommitted \(the main checkout's Git ignores them, even after a branch switch\); run `land --commit HEAD/, "on the default branch drafts stay uncommitted");
+	assert.match(spec, /Where nothing lands branches \(no Git, or work on the default branch\), drafts stay uncommitted \(the main checkout's Git ignores them, even after a switch\); run `land --commit HEAD/, "on the default branch drafts stay uncommitted");
 	assert.match(spec, /Write `"requires": \[\]` only after investigating; otherwise omit the key/);
 	// Mandatory: every behavior change is spec'd, and only a declared no-behavior change is exempt.
 	assert.match(short, /Every behavior change is spec'd\. Before your first edit that changes behavior, read `\$core\/\.\.\/WRITING\.md`, the writing procedure \(it also arrives once, with your first `\[spec census\]` note or an alignment's go-ahead\)\./, "the short part sends the agent to the procedure before it changes behavior");
@@ -523,7 +523,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	assert.match(spec, /Behavior no claim covers gets a new claim in a feature draft before coding\. Write its sentence before the first code edit; `new` alone isn't enough\. When the user decided it in this chat, run `agree` on it then, before that edit, not at the end\./, "the claim, and its agreement, come before the code");
 	assert.ok(spec.indexOf("Before coding:") < spec.indexOf("before coding.") && spec.indexOf("before coding.") < spec.indexOf("Documentation changes only through drafts"), "the new claim is a before-coding step");
 	// Only what the task changed is claimed; neighbours are linked, never spec'd.
-	assert.match(spec, /Claim only files the task changed \(each record's `code`\); unchanged dependencies are not spec'd; `requires` names only existing claims\./);
+	assert.match(spec, /Claim only files the task changed \(each record's `code`, complete before the review\); unchanged dependencies are not spec'd; `requires` names only existing claims\./);
 	// The finish gate: the census note's one unread line (no census by hand); the boundary is not an exemption.
 	assert.match(spec, /Before finishing:\n- Before landing, [^\n]+\n- Read each § the census note's `Unread § your change landed in` line \(once, after your last edit\) marks read first; its `census --changed --related` command lists the rest\. Every changed file in the boundary is claimed; any outside it whose change a user sees is spec'd\./, "the unread line replaces the census run by hand before finishing");
 	assert.ok(spec.includes(`\`${UNREAD_PREFIX.replace(/: $/, "")}\``), "the guide names the hook's line in its own words");
@@ -561,7 +561,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	const words = short.split(/\s+/).length;
 	assert.ok(words <= 320, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
 	const procedureWords = writing.split(/\s+/).length;
-	assert.match(writing, /With spec on, use `spec_review` \(only then\): `begin` per §id before comparing; report `unchanged`, `updated`, `stale` or `disagreement`/);
+	assert.match(writing, /With spec on, use `spec_review`: `begin` per §id and `draft`, compare, then `report`: `matches`, `differs` or `unchecked`\./);
 	assert.match(writing, /Update only approved changes or card differences\. Stale\? Ask before rewriting\. Falls short of agreed behavior\? Surface it for decision, never silently weaken the promise\./);
 	assert.ok(procedureWords <= 1290, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
 	// A decision rewrites the promise it changes where it lives (§tools.spec/rewrite-in-place); with the kept check
@@ -853,14 +853,14 @@ test("the agreed list's paragraph: once, right after the spec block, in the prom
 		assert.match(text, /^Before code for a behavior change, or before checking or finishing work that has an agreed list, read `\$core\/\.\.\/AGREED\.md`/, `${what}: the read instruction covers checking or finishing work with a list`);
 	assert.match(SPEC_AGREED_PARAGRAPH, /A small change is one line\./);
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /A small change is one line\./, "the off paragraph keeps the agreed-list steps including the small-change line");
-	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH_OFF, /With End review on|have the result checked against the list/);
+	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH_OFF, /With End review on|have it checked by reviewers/);
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /End review is off: do not run an end check or show a differences card; compare affected promises with the code through `spec_review` instead\./);
 	for (const [what, text] of [["on", SPEC_AGREED_PARAGRAPH], ["off", SPEC_AGREED_PARAGRAPH_OFF]] as const) {
 		assert.match(text, /never build a workaround and call it met\./, `${what}: both the workaround and calling it met are ruled out`);
 		assert.match(text, /A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither\./, `${what}: a draft begun without a list gets no list or check`);
 	}
-	assert.match(SPEC_AGREED_PARAGRAPH, /before calling the work done, showing the user each difference/);
-	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, recheck, and say what changed back\./);
+	assert.match(SPEC_AGREED_PARAGRAPH, /before calling the work done have it checked by reviewers who built none of it, one for a small change too, never yourself, and show the user each difference\./);
+	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, have those reviewed again, and say what changed back\./);
 	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card/);
 	const count = (text: string | undefined) => (text ?? "").split(SPEC_AGREED_PARAGRAPH).length - 1;
 	const spec = buildMinorPrompt("spec");

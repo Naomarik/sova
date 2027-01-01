@@ -34,10 +34,11 @@ import { settleLandedDrafts } from "./safety-net.ts";
 import { setAsideDrafts } from "./set-aside.ts";
 import { type LandedBranch, type LandingDetails, landingFile, type LandOrder, newestUserMessage, ordinal, recordGoAhead, type ReorderDetails, SET_MAX, typedGoAhead, userOrder } from "./landing.ts";
 import { StringEnum as OptionalEnum } from "../subagents/string-enum.ts";
-import { cleanUnchecked, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
+import { cleanUnchecked, inSova, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
 import { servedFile, servedKey, servedRoot } from "./served.ts";
 import { isSetupChange, setupChangeOf } from "./setup-rule.ts";
-import { carryAgreedDrafts, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
+import { carryAgreedDrafts, draftNames, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
+import { declaredTarget, landsOn } from "../spec/core/layout.mjs";
 import { countUncommitted } from "../spec/core/porcelain.mjs";
 import {
 	activeTrees,
@@ -94,7 +95,7 @@ export interface WorktreesOptions {
 	    queue lands into is refused and `land` records the go-ahead; unserved: both are plain merges. A boolean
 	    answers for every repo; a string is the queue's target branch (served). */
 	mergeQueue?: boolean | ((mainRoot: string) => boolean | string);
-	/** How `done` / `undone` reach Sova's server (default mark.ts `postMark`, over SOVA_URL with this chat's key). */
+	/** How `done`, `undone` and the question before a merge into another branch reach Sova's server (default mark.ts `postMark`, over SOVA_URL with this chat's key). */
 	mark?: (req: MarkRequest) => Promise<MarkAnswer>;
 }
 
@@ -233,7 +234,13 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	async function plainMerge(t: { path: string; branch: string }, tracked: TrackedWorktree | undefined, target: string, withoutDocs: boolean) {
 		// Into the main branch only the official spec arrives: the branch's drafts are set aside on it (kept in its folder
 		// as local files), and what is left of drafts in its history never reaches the target (git.ts mergeWorktree).
-		const targetDrafts = target === (await mainBranch(git, t.path).catch(() => undefined));
+		const lands = landsOn(t.path)?.name, targetDrafts = target === lands || target === (await mainBranch(git, t.path).catch(() => undefined));
+		// Into another branch than the one the project lands onto they would be official there before anybody reviewed them
+		// (§tools.spec-agreed/check).
+		if (!withoutDocs && target !== lands && (options.mark || inSova()) && draftNames(t.path).length) {
+			const may = await markOf({ action: "official", path: t.path, branch: t.branch, commit: (await git(["rev-parse", "HEAD"], t.path)).stdout.trim() });
+			if (!may.ok) throw new Error(`Nothing was merged: ${may.error}`);
+		}
 		const docs = withoutDocs ? undefined : await docsOf(git, { path: t.path, branch: t.branch, target, targetDrafts });
 		if (docs?.state === "refused") throw new Error(docs.text);
 		// The drafts the docs step didn't set aside (without its specs, or nothing of theirs to make official).
@@ -403,7 +410,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 		promptSnippet: "Create, attach, detach, merge, land and list this session's git worktrees",
 		promptGuidelines: WORKTREE_GUIDELINES,
 		parameters: worktreeParameters(),
-		async execute(_id, params, signal, _update, ctx) {
+		async execute(id, params, signal, _update, ctx) {
 			signal?.throwIfAborted();
 			if (remote) throw new Error("Worktrees are local only; this session runs its tools on a remote target.");
 			sessionId = ctx.sessionManager.getSessionId() || sessionId;
@@ -455,10 +462,10 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 							if (files) throw new Error(`${f.branch} has ${files} uncommitted file${files === 1 ? "" : "s"}: the mark is for a commit. Commit or remove them, then call worktree done again. Nothing was marked.`);
 						}
 						const unchecked = marking ? cleanUnchecked(params.unchecked) : undefined;
-						const req: MarkRequest = { action: params.action, path: f.path, branch: f.branch, commit: f.head, ...(unchecked ? { unchecked } : {}) };
+						const req: MarkRequest = { action: params.action, path: f.path, branch: f.branch, commit: f.head, ...(unchecked ? { unchecked } : {}), call: id };
 						const answer = await markOf(req);
 						if (!answer.ok) throw new Error(answer.error);
-						return done(answer.text, { mark: { action: req.action, branch: f.branch, commit: f.head, state: answer.state, ...(unchecked ? { unchecked } : {}) }, trees: set?.trees ?? [] });
+						return done(answer.text, { mark: { action: req.action, path: f.path, branch: f.branch, commit: f.head, state: answer.state, ...(unchecked ? { unchecked } : {}), ...(answer.covers ? { covers: answer.covers } : {}) }, trees: set?.trees ?? [] });
 					}
 					case "land": {
 						const newest = newestUserMessage(ctx.sessionManager.getBranch());
@@ -580,15 +587,5 @@ async function landsThroughQueue(git: Git, cwd: string, target: string): Promise
 	const main = /^branch refs\/heads\/(.+)$/m.exec(first)?.[1];
 	if (main === target) return true;
 	const mainPath = /^worktree (.+)$/m.exec(first)?.[1] ?? cwd;
-	for (const rev of ["HEAD", `refs/heads/${target}`]) {
-		const shown = await git(["show", `${rev}:.sova/project.json`], mainPath);
-		if (shown.code !== 0) continue;
-		try {
-			const declared = (JSON.parse(shown.stdout) as { merge?: { target?: unknown } } | null)?.merge?.target;
-			if (declared === target) return true;
-		} catch {
-			// not JSON: nothing declared
-		}
-	}
-	return false;
+	return ["HEAD", `refs/heads/${target}`].some((rev) => declaredTarget(mainPath, rev) === target);
 }

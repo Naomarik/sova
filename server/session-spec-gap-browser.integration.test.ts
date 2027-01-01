@@ -4,6 +4,7 @@
 // answer waits until the buttons were pressed, so the moment is always there. Chrome or Chromium must be installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { ReviewCall } from "../shared/spec-ledger";
 import { runHarness } from "./session-spec-run-harness.test.helper";
 import { LiveChat, pid, says, Tab, until, Work } from "./session-spec-run.test.helper";
 
@@ -15,9 +16,16 @@ test("each button lands in the moment after a turn ends, before the turn's rows 
   await work.start();
   await work.writeList();
   await work.promises();
-  const review = (args: Record<string, unknown>) => ({ call: "spec_review", args: { id: pid("crew"), draft: "rules", root: work.tree, ...args } });
-  await chat.say("Compare the crew.", [review({ outcome: "begin" }), says("Comparing.")]);
-  const version = /version (\S+?)\.?["\\]/.exec(JSON.stringify(chat.lines().filter((l) => l.message?.toolName === "spec_review").at(-1)))![1]!;
+  const review = (args: ReviewCall) => ({ call: "spec_review", args: { draft: "rules", root: work.tree, ...args } });
+  /** What the tool's last answer gave: a version to report with, or a difference's id. */
+  const gave = (what: RegExp) => what.exec(JSON.stringify(chat.lines().filter((l) => l.message?.toolName === "spec_review").at(-1)))![1]!, VERSION = /version ([\w-]+)/;
+  const found = (kind: "stale" | "differs", built: string): ReviewCall => ({ op: "report", version: gave(VERSION), result: "differs", tried: [{ how: "read", what: "its words" }], found: [{ kind, agreed: "Shown in full.", built, why: "It was written first." }] });
+  // A card of differences asks about recorded ones alone.
+  await chat.say("Compare the deck.", [review({ op: "begin", id: pid("deck") }), says("Comparing.")]);
+  await chat.say("And?", [review(found("differs", "The plan is at the bottom.")), says("One place differs.")]);
+  const finding = gave(/(find_[\w-]+)/);
+  const op = (work.card({ deck: ["Deck plan", "The plan is at the bottom. Keep that?"] }) as unknown as { args: { ops: { questions: { options: object[] }[] }[] } }).args.ops[0]!;
+  await chat.say("Compare the crew.", [review({ op: "begin", id: pid("crew") }), says("Comparing.")]);
 
   const tab = await Tab.open(h.t, chat.path), { page } = tab;
   let letGo!: () => void;
@@ -34,12 +42,12 @@ test("each button lands in the moment after a turn ends, before the turn's rows 
   });
   const missed = async () => (await page.evaluate(() => (window as never as { said: string[] }).said)).filter((x) => NO_ROW.test(x));
 
-  await chat.say("Check it.", [review({ outcome: "stale", version, reason: "It says less than the list does." }),
-    work.card({ fuel: ["Fuel words", "Is fuel shown on its own?"] }, false), work.check(), work.card({ deck: ["Deck plan", "The plan is at the bottom. Keep that?"] }), says("One place differs.")]);
+  await chat.say("Check it.", [review(found("stale", "It says less than the list does.")),
+    work.card({ fuel: ["Fuel words", "Is fuel shown on its own?"] }, false), { call: "align", args: { ops: [{ ...op, questions: op.questions.map((q) => ({ ...q, finding, options: q.options.map((x, i) => ({ ...x, outcome: i ? "change" : "accept" })) })) }] } }, says("One place differs.")]);
   const places = [
     ["the card of differences", tab.optional.getByRole("button"), /1 places? where this work differs/],
     ["a question's card", tab.need("Fuel is counted in the price").getByRole("button"), /How the boats should look/],
-    ["a review", tab.need("The promise's words were already out of date.").getByRole("button"), /spec.?review|crew/i],
+    ["a review", tab.need("The promise's words are out of date.").getByRole("button"), /spec.?review|crew/i],
   ] as const;
   const press = async (when: string) => {
     for (const [what, button, on] of places) {

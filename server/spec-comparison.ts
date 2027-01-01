@@ -4,7 +4,8 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { assemble, canonRecord, claimFileOf, claimsRootOf, dirKindsOf, layoutOf, recordFileOf, recordsIn, ROOT_FILE, type SpecRecord } from "../pi-config/extensions/spec/core/layout.mjs";
+import { assemble, canonRecord, claimFileOf, claimsRootOf, dirKindsOf, layoutOf, recordFileOf, recordsIn, ROOT_FILE, type SpecRecord, withOpenIds } from "../pi-config/extensions/spec/core/layout.mjs";
+import { storedDraftJson } from "./spec-drafts-state";
 import { declarationSpans } from "../pi-config/extensions/spec/core/sova-spec.mjs";
 
 export type PromiseChange = "added" | "removed" | "rewritten" | "details" | "reverted" | "unknown";
@@ -17,6 +18,8 @@ export interface PromiseComparison {
   change: PromiseChange;
   status: "pending" | "conflict" | "current" | "unavailable";
   pin?: string;
+  /** The differences its record lists now. Absent: none. */
+  lists?: string[];
 }
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const object = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
@@ -70,7 +73,7 @@ function cutOnce(body: string, memo?: SpecMemo): Map<string, string> {
   return cut;
 }
 
-interface Side { text?: string; record?: string; files: string[] }
+interface Side { text?: string; record?: string; /** The record without its open differences: two sides' lists always merge. */ rest?: string; files: string[]; lists?: string[] }
 function side(root: string, prefix: string, id: string, hashes?: Record<string, unknown>, memo?: SpecMemo): Side {
   const read = (rel: string) => once(memo, () => {
     const body = specFile(root, prefix + rel);
@@ -109,7 +112,8 @@ function side(root: string, prefix: string, id: string, hashes?: Record<string, 
   const record: SpecRecord | undefined = recordsIn(records)[id];
   if (record !== undefined && !object(record)) throw Error("Invalid record");
   const files = Array.isArray(record?.code) ? record.code.filter((s): s is string => typeof s === "string") : [];
-  return { text, record: canonRecord(record) ?? undefined, files };
+  const lists = Array.isArray(record?.openFindings) ? record.openFindings.filter((s): s is string => typeof s === "string") : [];
+  return { text, record: canonRecord(record) ?? undefined, rest: canonRecord(record && withOpenIds(record, [])) ?? undefined, files, ...(lists.length ? { lists } : {}) };
 }
 
 function baseline(root: string, draft: string, id: string, memo?: SpecMemo): Side | undefined {
@@ -118,6 +122,23 @@ function baseline(root: string, draft: string, id: string, memo?: SpecMemo): Sid
     if (!object(d?.base?.files) || (!d.base.files[ROOT_FILE] && d.base.specExisted !== false)) return;
     return side(root, `drafts/${draft}/base/`, id, d.base.files, memo);
   } catch { return; }
+}
+
+/** The draft's record as its own landing wrote it: one with no label is given "accepted", and the receipt says so. That is
+ * the landing's doing, so it never sets the two apart. */
+function asLanded(root: string, draft: string, id: string, proposed: Side, memo?: SpecMemo): Side {
+  if (!proposed.record) return proposed;
+  const record = JSON.parse(proposed.record) as SpecRecord;
+  if (record.authority !== undefined) return proposed;
+  let receipts: unknown;
+  try {
+    const d = once(memo, () => JSON.parse(specFile(root, `drafts/${draft}/draft.json`) ?? "null"), "draft", root, draft);
+    receipts = storedDraftJson(join(root, ".sova/spec/drafts", draft), d)?.promotions;
+  } catch { /* one that can't be read says nothing of a landing */ }
+  const gave = (p: unknown) => object(p) && object(p.landing) && Array.isArray(p.landing.authority) && p.landing.authority.includes(id);
+  if (!Array.isArray(receipts) || !receipts.some(gave)) return proposed;
+  const labelled = { ...record, authority: "accepted" };
+  return { ...proposed, record: canonRecord(labelled) ?? undefined, rest: canonRecord(withOpenIds(labelled, [])) ?? undefined };
 }
 
 export function compareVersion(root: string, draft: string | undefined, id: string, editedFile?: string, memo?: SpecMemo): PromiseComparison | undefined {
@@ -140,24 +161,30 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
   const title = (after ?? before ?? "").split("\n", 1)[0]!.split(id)[1]?.replace(/^\s*[—–-]?\s*/, "") ?? "";
   const revision = sha(JSON.stringify([id, after, proposed.record]));
   const files = proposed.record ? proposed.files : base?.files ?? [];
-  if (!base) return { title, revision, files, after, change: "unknown", status: "unavailable" };
+  const lists = proposed.lists ? { lists: proposed.lists } : {};
+  if (!base) return { title, revision, files, after, change: "unknown", status: "unavailable", ...lists };
   const change = before === after ? (base.record === proposed.record ? "reverted" : "details") : !before ? "added" : !after ? "removed" : "rewritten";
-  const pin = sha(JSON.stringify([id, before, base.record, revision]));
+  const pin = versionPin(id, base, proposed);
   let status: PromiseComparison["status"] = "current";
   if (draft && change !== "reverted") {
     try {
       const current = side(root, "", id, undefined, memo);
+      const landed = current.record === proposed.record ? proposed : asLanded(root, draft, id, proposed, memo);
       // Only changed units can clash; a neighbour, or a new record under unchanged
       // wording, doesn't establish a conflict with a wording-only edit.
-      for (const key of ["text", "record"] as const) {
-        if (base[key] === proposed[key] || current[key] === proposed[key]) continue;
-        status = current[key] === base[key] ? "pending" : "conflict";
+      for (const [key, said] of [["text", "text"], ["record", "rest"]] as const) {
+        if (base[key] === proposed[key] || current[key] === landed[key]) continue;
+        status = [current[said], landed[said]].includes(base[said]) || current[said] === landed[said] ? "pending" : "conflict";
         if (status === "conflict") break;
       }
     } catch { status = "unavailable"; }
   }
-  return { title, revision, files, before, after, change, status, pin };
+  return { title, revision, files, before, after, change, status, pin, ...lists };
 }
+
+/** A promise's version with what it began from, each its words and its whole record, as a landing names it. The open list
+ * isn't part of it: other work opens and settles what is on that. */
+export const versionPin = (id: string, before: Pick<Side, "text" | "rest">, after: Pick<Side, "text" | "rest">) => sha(JSON.stringify([id, before.text, before.rest, sha(JSON.stringify([id, after.text, after.rest]))]));
 
 /** A promise's words and baseline words alone, without its record: what a landing still proves once its draft is gone. */
 export const wordsPin = (id: string, before: string | undefined, after: string | undefined) => sha(JSON.stringify(["words", id, before ?? null, after ?? null]));

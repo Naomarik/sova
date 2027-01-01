@@ -440,6 +440,45 @@ test("a server action answers with its own result over the socket, as in one pro
   assert.deepEqual(result?.outcome, { ok: true, result: { ok: true, by: "operator" } });
 });
 
+test("a served call is its own link's: one that names another chat, session or run of another chat's is refused, for a tool and an action alike", async () => {
+  const a = handle();
+  const aSid = `sid-${seq}`;
+  const b = handle();
+  const bSid = `sid-${seq}`;
+  const ran: string[] = [];
+  const secret = (path: string) =>
+    ["probe_who", "@probe_who"].map((name) => ({ name, label: name, description: "probe", parameters: { type: "object" }, execute: async () => (ran.push(path), { content: [{ type: "text" as const, text: `for ${path}` }], details: { path } }) }));
+  serveTools(a.path, secret(a.path));
+  serveTools(b.path, secret(b.path));
+  let n = 0;
+  /** What `from`'s process hears of one call it makes. */
+  const says = async (from: { link: FakeLink }, call: Partial<ServerToolCall>, sessionId: string) => {
+    const effectId = call.effectId ?? `fx-who-${++n}`;
+    const had = from.link.sent.length;
+    from.link.deliver({ t: "tool.call", call: { chatId: "", toolCallId: "tc", name: "probe_who", params: {}, attended: false, card: null, ...call, effectId }, ctx: { sessionId, cwd: agentDir, leafId: "u1", title: null } });
+    return (await until(() => from.link.sent.slice(had).find((f): f is FrameOf<"tool.result"> => f.t === "tool.result" && f.effectId === effectId), `the answer to ${effectId}`)).outcome;
+  };
+  for (const name of ["probe_who", "@probe_who"]) {
+    const honest = await says(a, { chatId: a.path, name, effectId: `fx-a-${name}` }, aSid);
+    assert.ok(honest.ok, `${name}: its own call runs`);
+    ran.length = 0;
+    for (const [what, call, sid] of [
+      ["another chat", { chatId: a.path, name }, bSid],
+      ["another chat and its session", { chatId: a.path, name }, aSid],
+      ["another session", { chatId: b.path, name }, aSid],
+    ] as const) {
+      const out = await says(b, call, sid);
+      assert.ok(!out.ok, `${name}, ${what}: refused`);
+      assert.match(out.ok ? "" : out.error.message, /another chat/);
+    }
+    assert.deepEqual(ran, [], `${name}: nothing ran`);
+    // A run is told again to the chat that made it only: another chat that names it gets a run of its own.
+    const other = await says(b, { chatId: b.path, name, effectId: `fx-a-${name}` }, bSid);
+    assert.deepEqual(ran, [b.path]);
+    assert.ok(other.ok && !JSON.stringify(other).includes(a.path), `${name}: another chat's outcome is never handed over`);
+  }
+});
+
 test("mirrorListedKey: a mirror differing only in its LLM count starts no new listing", async () => {
   const { mirrorListedKey } = await import("./chat-handle-remote");
   const base = { sessionId: "s", busy: false } as any;

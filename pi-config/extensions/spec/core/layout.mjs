@@ -34,12 +34,22 @@ const toPosix = (p) => String(p).split("\\").join("/");
 const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : obj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
 export const canonRecord = (v) => (v === undefined ? null : JSON.stringify(sortKeys(v)));
 
-// Only a kept check excludes decision history and test names. Draft integrity, promotion and receipts bind the whole record.
+// Only a kept check excludes decision history, test names and the open differences. Draft integrity, promotion and
+// receipts bind the whole record.
 export function canonBehavior(rec) {
-  if (rec?.decisions === undefined && rec?.tests === undefined) return canonRecord(rec);
-  const { decisions, tests, ...behavior } = rec;
+  if (rec?.decisions === undefined && rec?.tests === undefined && rec?.openFindings === undefined) return canonRecord(rec);
+  const { decisions, tests, openFindings, ...behavior } = rec;
   return canonRecord(behavior);
 }
+/** The differences open on a record (`openFindings`), none when it has no list. */
+export const openIdsOf = (rec) => (Array.isArray(rec?.openFindings) ? rec.openFindings : []);
+/** The record with exactly these open: sorted, each once, and no list at all when there are none. */
+export function withOpenIds(rec, ids) {
+  const { openFindings, ...rest } = rec;
+  return ids.length ? { ...rest, openFindings: [...new Set(ids)].sort() } : rest;
+}
+/** Two sides' lists since `base`: what either added stays, and one goes only when a side took it off. */
+export const mergeOpenIds = (base, ours, theirs) => [...new Set([...ours, ...theirs])].filter((x) => !base.includes(x) || (ours.includes(x) && theirs.includes(x))).sort();
 /** The records a parsed record file or manifest holds: the § keys themselves, or those under a format 1
     manifest's `claims`. Callers outside this module read records through it, never off `claims` directly. */
 export const recordsIn = (j) => (obj(j) && obj(j.claims) ? j.claims : obj(j) ? j : {});
@@ -323,6 +333,24 @@ export function readSpecGit(root, commit, { prefix = "", specRel = DEFAULT_SPEC,
   const a = assemble(p.m, recordTexts, claimFiles, { fix: mixedFix({ root }), specRel });
   return { state: "present", rootText, ...a, claimFiles: mds.map((f) => f.slice(specRel.length + 1)),
     ...(withProse ? { claimBodies: new Map(mds.map((f) => [f, text(f)])) } : {}), problems: [...problems, ...a.problems] };
+}
+
+/** The `merge.target` the project's file names as committed at `rev`. → string | null (none, or unreadable) */
+export function declaredTarget(root, rev) {
+  const r = git(root, ["show", `${rev}:.sova/project.json`]);
+  try { const t = r.status === 0 ? JSON.parse(r.out.toString("utf8"))?.merge?.target : null; return typeof t === "string" ? t : null; } catch { return null; }
+}
+// The branch this project's work lands onto, the one rule: the merge queue's target when the caller knows one, else the
+// `merge.target` the main checkout has committed in .sova/project.json, else the branch origin's HEAD names, else master,
+// else main; the first that is there, here or as last fetched. → {name, commit} | null (none can be told)
+export function landsOn(root, queueTarget) {
+  const out = (...args) => { const r = git(root, args); return r.status === 0 ? r.out.toString("utf8").trim() : ""; };
+  for (const ask of [() => queueTarget, () => declaredTarget(root, "main-worktree/HEAD"), () => out("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, ""), () => "master", () => "main"]) {
+    const name = ask();
+    if (typeof name !== "string" || !/^[\w./-]+$/.test(name) || name.includes("..")) continue;
+    for (const ref of ["heads", "remotes/origin"]) { const commit = out("rev-parse", "--verify", "--quiet", `refs/${ref}/${name}^{commit}`); if (commit) return { name, commit }; }
+  }
+  return null;
 }
 
 // Records only, for callers that need nothing else: the spec in a directory (or at a revision) as

@@ -1,7 +1,7 @@
 // The Spec tab's words, a row's state, the order, the counts and the paging (§app.subagents-pane/spec-tab; its copy is
 // §design.copy-deck/spec-tab). The server sends facts only. Pure: no Solid, no DOM.
 import type { SessionWorktreeInfo } from "../../shared/protocol";
-import type { SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecChange, SpecDifference, SpecDraft, SpecDraftStatus, SpecNeed, SpecOutcome, SpecRead, SpecWork } from "../../shared/session-spec";
+import { type SessionSpecDetail, type SessionSpecGroup, type SessionSpecRow, SPEC_LEAST_FAR, type SpecActivity, type SpecChange, type SpecDifferenceState, type SpecDraft, type SpecDraftStatus, type SpecNeed, type SpecOpen, type SpecOutcome, type SpecRead, type SpecReviewState, type SpecWork } from "../../shared/session-spec";
 import { type QueueRow, queueRow } from "./merge-queue";
 import { titleText, withoutHeading } from "./spec-prose";
 
@@ -11,14 +11,11 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n ===
 export const readLabel: Record<SpecRead, string> = {
   read: "Read", partial: "Partial", match: "Match", failed: "Failed", missing: "Missing result", unreadable: "Unreadable", "no-spec": "No spec",
 };
-const outcomeLabel: Record<SpecOutcome, string> = {
-  unchanged: "No wording change needed", updated: "Reviewed update", stale: "Stale wording, decision needed", disagreement: "Implementation differs, decision needed",
+/** A review from before the record, by its own outcome. */
+const olderLabel: Record<SpecOutcome, string> = {
+  unchanged: "No wording change needed", updated: "Reviewed update", stale: "Words out of date", disagreement: "What was built differs",
 };
-/** A review that found the promise and what was built apart. */
-const foundApart = (o: SpecOutcome | undefined) => o === "stale" || o === "disagreement";
-/** Whether that leaves something only the user can settle. What the server says is an optional difference doesn't: the
-    row's own difference line says what differs. */
-const asksDecision = ({ outcome, optional }: Pick<SpecDraftStatus, "outcome" | "optional">) => foundApart(outcome) && !optional;
+export const verdictLabel = { matches: "Matches", differs: "Differs", unchecked: "Couldn't check" } as const;
 
 export interface ChangeChip { key: SpecChange | "review"; label: string; tone?: "success" | "info" }
 /** New, Changed and Removed each look different; the rest are quiet. */
@@ -32,83 +29,101 @@ export function changeChip(d: SpecDraftStatus): ChangeChip | undefined {
   return key && { key, ...CHANGES[key] };
 }
 
-/* ---- A row's state ---- */
+/* ---- A row's state: two facts, and neither stands for the other ---- */
 
-export type StateKey = "decision" | "never" | "words" | "code" | "unreadable" | "unavailable" | "unknown" | "checked" | "landed" | "none";
-export interface RowState { key: StateKey; label: string; tone: "warn" | "ok" | "muted" | "plain"; note?: string }
+export type StateKey = SpecReviewState | "unavailable" | "landed" | "none";
+export interface RowState { key: StateKey; label: string; tone: "ok" | "muted" | "plain"; note?: string }
 const STATES: Record<StateKey, Pick<RowState, "label" | "tone">> = {
-  decision: { label: "Decision needed", tone: "warn" },
-  never: { label: "Needs checking", tone: "plain" },
-  unknown: { label: "Needs checking", tone: "plain" },
+  unavailable: { label: "Draft unavailable", tone: "plain" },
+  landed: { label: "Landed", tone: "ok" },
+  "review-unreadable": { label: "Couldn't read its review", tone: "plain" },
+  "code-unreadable": { label: "Couldn't read its code", tone: "plain" },
   words: { label: "Words changed since its check", tone: "plain" },
   code: { label: "Code changed since its check", tone: "plain" },
-  unreadable: { label: "Couldn't read its code", tone: "plain" },
-  unavailable: { label: "Draft unavailable", tone: "plain" },
-  checked: { label: "Checked", tone: "ok" },
-  landed: { label: "Landed", tone: "ok" },
+  matches: { label: "Matches", tone: "ok" },
+  differs: { label: "Differs", tone: "plain" },
+  unchecked: { label: "Couldn't check", tone: "plain" },
+  never: { label: "Needs checking", tone: "plain" },
   // Put back as it was: nothing to check, and nothing to call finished.
   none: { label: "", tone: "muted" },
 };
 
-/** How the check stands, landing aside: what an opened row still says of a landed draft. */
-function checkKey(d: SpecDraftStatus): StateKey {
-  if (d.check === "current") return asksDecision(d) ? "decision" : d.status === "unavailable" ? "unknown" : "checked";
-  if (d.check === "unreadable" && d.status === "unavailable") return d.draft ? "unavailable" : "unknown";
-  return d.check;
-}
+const reviewOf = (d: SpecDraftStatus): SpecReviewState => d.review ?? "never";
+/** How its review stands, landing aside: what an opened row still says of a landed draft. */
+const reviewLabel = (d: SpecDraftStatus): string => (d.review === "differs" && d.settled ? "Differs · settled since" : STATES[reviewOf(d)].label);
+/** The first fact: whether the version there now was reviewed, and what the review said. */
 export function stateKey(d: SpecDraftStatus): StateKey {
-  const check = checkKey(d);
-  if (check === "decision") return check;
   if (d.landing === "landed") return "landed";
   if (d.draft && d.status === "unavailable") return "unavailable";
-  return d.change === "reverted" && check === "never" ? "none" : check;
+  return d.change === "reverted" && reviewOf(d) === "never" ? "none" : reviewOf(d);
 }
 const stateNote = (d: SpecDraftStatus): string | undefined =>
   d.updating ? "Updating" : d.landing === "landed" ? undefined : d.status === "conflict" ? "Draft conflict" : d.draft && d.status === "current" ? "Already current" : undefined;
 export const draftState = (d: SpecDraftStatus): RowState => {
   const key = stateKey(d);
-  return { key, ...STATES[key], note: stateNote(d) };
+  return { key, ...STATES[key], ...(key === "differs" && { label: reviewLabel(d) }), note: stateNote(d) };
 };
-/** How far a difference has got, the least far first. A change under way comes before one settled as it was built.
-    `said`: the chat says it was checked again, and the check's report is known to be older than the fix. */
-const DIFFER = ["open", "unapplied", "differs", "sent", "fixed", "said", "answered", "matches"] as const;
-export type DifferKey = (typeof DIFFER)[number];
-/** The card's own record of a change wins over what the promise still says: it keeps that until the change matches. */
-export function differKey({ state, fix, unsettled }: SpecDifference): DifferKey {
-  if (state === "open") return "open";
-  if (fix) return fix.step === "matches" && fix.report === "before" ? "said" : fix.step;
-  return unsettled ? "unapplied" : "answered";
+
+/** How far a difference got, in words, where no answer or reason goes with it. */
+export function farWords(state: SpecDifferenceState, { round, worker, unlanded }: { round?: number; worker?: string; unlanded?: true } = {}): string {
+  if (unlanded) return `${state === "settled-accepted" ? "Accepted" : farWords(state)}, not landed yet`;
+  switch (state) {
+    case "dropped": return "Dropped";
+    case "found": return "Found, not put to you yet";
+    case "asked": return "Not answered";
+    case "left": return "Left open";
+    case "still": return `Reviewed again: it still differs · round ${round ?? 2}`;
+    case "waiting": return "Answered, waiting for your go-ahead";
+    case "to-change": return "To be changed";
+    case "changing": return worker ? `Being changed · ${worker}` : "Being changed";
+    case "changed": return "Changed, not reviewed again yet";
+    case "accepted": return "Accepted, not on the promise yet";
+    case "elsewhere": return "Open, details not on this computer";
+    case "settled-accepted": return "Accepted. On the promise's record.";
+    case "settled-changed": return "Changed and reviewed again";
+    case "settled-before": return "Fixed before you were asked";
+    case "settled-mistake": return "Found by mistake";
+    case "not-known": return "It isn't known whether this was applied.";
+  }
 }
-/** How a row differs from what was agreed, by draft: from the questions of that draft's card of differences. */
-export type RowDiffers = ReadonlyMap<string, DifferKey>;
-/** Decision needed, nobody can take it, a conflict, a difference not answered, one answered, whatever needs checking,
-    Checked, Landed. */
-function urgency(d: SpecDraftStatus, differs?: RowDiffers): number {
-  const key = stateKey(d), landed = key === "landed", difference = differs?.get(d.draft ?? "");
-  if (key === "decision") return 0;
-  if (d.nobody && !landed) return 1;
+/** The second fact: a decision that is needed, else how far the differences open on it have got. Nothing while none is. */
+export function openWords(open: SpecOpen | undefined): { asks: boolean; label: string } | undefined {
+  if (!open) return;
+  if (open.asks) return { asks: true, label: "Decision needed" };
+  const far = farWords(open.far, open);
+  if (open.n > 1) return { asks: false, label: `${open.n} differences open, the least far: ${far}` };
+  // One with no answer yet is said as what it is to a reader of rows: open.
+  return { asks: false, label: open.far === "found" || open.far === "asked" ? "1 difference open" : far };
+}
+/** Decision needed, nobody can take it, a conflict, a difference open by how far it has got, couldn't check, whatever
+    needs checking, Differs with nothing open, Matches, Landed, no state. */
+function urgency(d: SpecDraftStatus): number {
+  const key = stateKey(d), landed = key === "landed";
+  if (d.open?.asks) return 0;
+  if (d.nobody) return 1;
   if (d.status === "conflict" && !landed) return 2;
-  if (difference) return difference === "open" ? 3 : 4;
-  return landed ? 7 : key === "checked" ? 6 : key === "none" ? 8 : 5;
+  if (d.open) return 3 + (SPEC_LEAST_FAR as readonly SpecDifferenceState[]).indexOf(d.open.far) / 100;
+  const rank: Partial<Record<StateKey, number>> = { unchecked: 4, differs: 6, matches: 7, landed: 8, none: 9 };
+  return rank[key] ?? 5;
 }
 /** The draft the closed row speaks for: the one that needs most. */
-export const leadDraft = (row: Pick<SessionSpecRow, "drafts">, differs?: RowDiffers): SpecDraftStatus | undefined =>
-  row.drafts.reduce<SpecDraftStatus | undefined>((best, d) => (!best || urgency(d, differs) < urgency(best, differs) ? d : best), undefined);
+export const leadDraft = (row: Pick<SessionSpecRow, "drafts">): SpecDraftStatus | undefined =>
+  row.drafts.reduce<SpecDraftStatus | undefined>((best, d) => (!best || urgency(d) < urgency(best) ? d : best), undefined);
 
 export const workersOf = (row: Pick<SessionSpecRow, "drafts">): string[] => [...new Set(row.drafts.flatMap(d => d.workers ?? []))];
 export const byLine = (workers: readonly string[]) => (workers.length ? `By ${workers.join(", ")}` : "");
 export const rowTitle = (row: { title?: string }) => row.title || "Title unavailable";
 
 /** The state in words, for "Also in" and for a reader that hears the row. */
-export function rowWords(row: SessionSpecRow, differs?: RowDiffers): string {
-  const lead = leadDraft(row, differs);
+export function rowWords(row: SessionSpecRow): string {
+  const lead = leadDraft(row);
   if (!lead) return row.read ? readLabel[row.read] : "";
   const state = draftState(lead);
-  return [state.label, state.note].filter(Boolean).join(", ") || changeChip(lead)?.label || "";
+  return [state.label, openWords(lead.open)?.label, state.note].filter(Boolean).join(", ") || changeChip(lead)?.label || "";
 }
-export function rowName(row: SessionSpecRow, differs?: RowDiffers, facts: readonly string[] = []): string {
+export function rowName(row: SessionSpecRow, facts: readonly string[] = []): string {
   const chips = [...new Set(row.drafts.map(d => changeChip(d)?.label))];
-  return [titleText(rowTitle(row)), row.id, ...chips, rowWords(row, differs), byLine(workersOf(row)), ...facts].filter((w, i, all) => w && all.indexOf(w) === i).join(", ");
+  return [titleText(rowTitle(row)), row.id, ...chips, rowWords(row), byLine(workersOf(row)), ...facts].filter((w, i, all) => w && all.indexOf(w) === i).join(", ");
 }
 
 /* ---- A block of work ---- */
@@ -116,13 +131,14 @@ export function rowName(row: SessionSpecRow, differs?: RowDiffers, facts: readon
 const COUNTED: readonly (SpecChange | undefined)[] = ["added", "rewritten", "removed", "details", "unknown"];
 export const isChanged = (row: SessionSpecRow) => row.drafts.some(d => COUNTED.includes(d.change));
 
+const asks = (row: SessionSpecRow) => row.drafts.some(d => d.open?.asks);
 const tally = (list: readonly SessionSpecRow[], ...keys: StateKey[]) => list.filter(r => keys.includes(stateKey(leadDraft(r)!))).length;
 /** Some promises its draft changes may not be among the rows: "all" is never said of them. */
 export const rowsMissing = (works: readonly SpecWork[] | undefined): boolean => !!works?.some(w => w.promisesUnread || w.promisesNotKept);
 /** `whole`: everything in the block could be read, its landing history included. */
 function standing(rows: readonly SessionSpecRow[]) {
   const work = rows.filter(r => r.drafts.length), changed = work.filter(isChanged);
-  const unread = tally(work, "unreadable", "unavailable");
+  const unread = tally(work, "review-unreadable", "code-unreadable", "unavailable");
   return { work, changed, unread, whole: !unread && !work.some(r => r.drafts.some(d => d.landing === "unreadable")), landed: tally(changed, "landed") };
 }
 /** Every changed promise here has landed, and nothing here was left unread. */
@@ -133,25 +149,26 @@ export function allLanded(rows: readonly SessionSpecRow[]): boolean {
 /** Where the block's promises stand, from counts alone. "All" is never said while something in it wasn't read. */
 export function blockSentence(rows: readonly SessionSpecRow[], works?: readonly SpecWork[], landingUnread?: boolean): string {
   const { work, changed, unread, landed, ...read } = standing(rows), whole = read.whole && !landingUnread && !rowsMissing(works);
-  const n = changed.length, checked = tally(changed, "checked"), others = n - landed;
-  const out: string[] = [];
+  const n = changed.length, checked = tally(changed, "matches"), others = n - landed;
+  // Nobody can say that none was checked where what was recorded of a review can't be read.
+  const unknown = !checked && !!tally(work, "review-unreadable"), out: string[] = [];
   if (!n) {
-    const reviewed = tally(work, "checked", "landed");
+    const reviewed = tally(work, "matches", "landed");
     // Only put back, never reviewed: there is no check to be out of date.
-    const unreviewed = work.every(r => r.drafts.every(d => d.check === "never"));
-    out.push(reviewed ? `No wording changed. ${count(reviewed, "promise")} checked.` : unreviewed ? "No wording changed." : "No wording changed, and no check is current.");
+    const unreviewed = work.every(r => r.drafts.every(d => reviewOf(d) === "never"));
+    out.push(reviewed ? `No wording changed. ${count(reviewed, "promise")} checked.` : unreviewed || unknown ? "No wording changed." : "No wording changed, and no check is current.");
   } else if (n === 1) {
-    out.push(landed ? "1 promise changed and landed." : checked ? "1 promise changed and checked." : "1 promise changed, not checked yet.");
+    out.push(landed ? "1 promise changed and landed." : checked ? "1 promise changed and checked." : unknown ? "1 promise changed." : "1 promise changed, not checked yet.");
   } else if (!landed) {
-    out.push(`${n} promises changed, ${!checked ? "none checked yet" : checked === n && whole ? "all checked" : `${checked} checked`}.`);
+    out.push(unknown ? `${n} promises changed.` : `${n} promises changed, ${!checked ? "none checked yet" : checked === n && whole ? "all checked" : `${checked} checked`}.`);
   } else if (!others) {
     out.push(whole ? `All ${n} promises landed.` : `${n} of ${n} promises landed.`);
   } else {
     out.push(`${landed} of ${n} promises landed.`);
-    if (others === 1) out.push(checked ? "The other is checked." : "The other isn't checked yet.");
+    if (unknown) { /* said below: couldn't be read */ } else if (others === 1) out.push(checked ? "The other is checked." : "The other isn't checked yet.");
     else out.push(!checked ? `None of the other ${others} are checked.` : checked === others && whole ? `The other ${others} are checked.` : `${checked} of the other ${others} ${checked === 1 ? "is" : "are"} checked.`);
   }
-  const decide = tally(work, "decision");
+  const decide = work.filter(asks).length;
   if (decide) out.push(`${decide} ${decide === 1 ? "needs" : "need"} a decision.`);
   if (unread) out.push(`${unread} couldn't be read.`);
   return out.join(" ");
@@ -195,7 +212,7 @@ export interface SpecBlock {
   rest: SessionSpecRow[];
 }
 /** `list`: the list of rows it stands in, when it was worked on. */
-export interface ReadRow { group: SessionSpecGroup; row: SessionSpecRow; differs?: RowDiffers; list?: string }
+export interface ReadRow { group: SessionSpecGroup; row: SessionSpecRow; list?: string }
 export interface SpecPage {
   projects: { key: string; name: string; blocks: string[] }[];
   blocks: Map<string, SpecBlock>;
@@ -207,20 +224,6 @@ export interface SpecPage {
   /** The same promise in another worktree of the same project. */
   elsewhere(key: string): ReadRow[];
 }
-/** Each row's difference, by draft: the one that got least far. A dropped one is none, nor one a later question took over. */
-function differences(group: SessionSpecGroup): Map<string, Map<string, DifferKey>> {
-  const out = new Map<string, Map<string, DifferKey>>();
-  for (const work of group.works ?? []) {
-    if (work.differences?.phase === "dropped") continue;
-    for (const q of work.differences?.questions ?? []) {
-      if (!q.row || q.state === "dropped" || q.fix?.over) continue;
-      const mine = out.get(q.row) ?? new Map<string, DifferKey>(), key = differKey(q), other = mine.get(work.draft);
-      if (!other || DIFFER.indexOf(key) < DIFFER.indexOf(other)) mine.set(work.draft, key);
-      out.set(q.row, mine);
-    }
-  }
-  return out;
-}
 export function specPage(groups: readonly SessionSpecGroup[]): SpecPage {
   const projects = new Map<string, SpecPage["projects"][number]>();
   const blocks = new Map<string, SpecBlock>();
@@ -229,16 +232,15 @@ export function specPage(groups: readonly SessionSpecGroup[]): SpecPage {
   const reads: string[] = [], matches: string[] = [];
   for (const group of groups) {
     const work: SessionSpecRow[] = [];
-    const differs = differences(group);
     for (const row of group.rows) {
-      rows.set(row.key, { group, row, differs: differs.get(row.key) });
+      rows.set(row.key, { group, row });
       if (row.drafts.length) work.push(row);
       else (row.read === "match" ? matches : reads).push(row.key);
     }
-    const listed = (group.works ?? []).filter(w => w.agreed.state !== "none"), unlisted = (group.works ?? []).filter(w => w.agreed.state === "none" && w.differences);
+    const listed = (group.works ?? []).filter(w => w.agreed.state !== "none"), unlisted = (group.works ?? []).filter(w => w.agreed.state === "none" && w.differing);
     if (!work.length && !listed.length && !unlisted.length) continue;
     // Array sort keeps recorded order within one rank.
-    const rank = (r: SessionSpecRow) => urgency(leadDraft(r, differs.get(r.key))!, differs.get(r.key));
+    const rank = (r: SessionSpecRow) => urgency(leadDraft(r)!);
     work.sort((a, b) => rank(a) - rank(b));
     // One listed draft speaks for the whole block. Several each hold their own rows, a shared one in the first.
     const held = new Set<string>();
@@ -268,44 +270,58 @@ export type FilterKey = "all" | "decision" | "differs" | "reworded" | "added" | 
 export interface SpecFilter { key: FilterKey; label: string; count: number }
 const FILTERS: readonly [FilterKey, string][] = [["all", "All"], ["decision", "Decision needed"], ["differs", "Differs"], ["reworded", "Reworded"], ["added", "New"], ["rewritten", "Changed"], ["removed", "Removed"]];
 export const firstMoved = (d: SpecDraftStatus) => d.first === "reworded" || d.first === "added" || d.first === "removed";
-const passes = (row: SessionSpecRow, filter: FilterKey, differs?: RowDiffers) => {
+const passes = (row: SessionSpecRow, filter: FilterKey) => {
   switch (filter) {
     case "all": return true;
-    case "decision": return stateKey(leadDraft(row)!) === "decision";
-    case "differs": return !!differs?.size;
+    case "decision": return asks(row);
+    case "differs": return row.drafts.some(d => d.open || d.review === "differs");
     case "reworded": return row.drafts.some(firstMoved);
     default: return row.drafts.some(d => d.change === filter);
   }
 };
 
 /** One block's rows as chosen: a filter that isn't offered any more reads as All. */
-export function pageRows(rows: readonly SessionSpecRow[], chosen: FilterKey, limit: number, differs: (key: string) => RowDiffers | undefined = () => undefined) {
+export function pageRows(rows: readonly SessionSpecRow[], chosen: FilterKey, limit: number) {
   const filters: SpecFilter[] = rows.length > SPEC_ROWS
-    ? FILTERS.map(([key, label]) => ({ key, label, count: rows.filter(r => passes(r, key, differs(r.key))).length })).filter(f => f.count) : [];
+    ? FILTERS.map(([key, label]) => ({ key, label, count: rows.filter(r => passes(r, key)).length })).filter(f => f.count) : [];
   const filter: FilterKey = filters.some(f => f.key === chosen) ? chosen : "all";
-  const matching = rows.filter(r => passes(r, filter, differs(r.key)));
+  const matching = rows.filter(r => passes(r, filter));
   const shown = matching.slice(0, limit);
   return { filters, filter, shown, next: Math.min(SPEC_ROWS, matching.length - shown.length) };
 }
 
 /* ---- Needs you ---- */
 
+export const agreedLine = (line: string): string => `${line} of your agreed list`, JOURNEY_WORDS = "The whole journey";
+/** What a difference is from, as the records name it. */
+const fromWords = (from: string): string => (from === "promise" ? "the promise" : agreedLine(from));
 export function needTitle(n: SpecNeed): string {
-  const promise = n.title || n.id || "";
+  // One no promise covers, in an area with no heading yet, goes by what it differs from.
+  const promise = n.title || n.id || (n.from ? (n.from[0] === "journey" ? JOURNEY_WORDS : agreedLine(n.from[0]!)) : "");
   if (n.kind === "stopped") return `${n.name ?? n.worker ?? "Worker"} stopped on ${n.line ?? promise}`;
   if (n.kind === "waiting") return "What you agreed has a line waiting for you";
   return n.kind === "nobody" ? `Nobody can take ${promise}` : promise;
 }
 /** These two have no recorded place in the chat: they are answered at its end. */
 export const needsAnswer = (n: SpecNeed): boolean => n.kind === "waiting" || n.kind === "nobody";
-export const needLine = (n: SpecNeed): string => ({
-  stale: "The promise's words were already out of date.",
-  disagreement: "What was built differs from the promise.",
-  question: "A question in the chat is waiting for your answer",
-  stopped: "That part waits for your answer.",
-  waiting: n.text ?? "",
-  nobody: n.text ?? "",
-})[n.kind];
+const STALE = "The promise's words are out of date.";
+/** A line for each thing that what was built differs from. One that is the item's own title isn't named again. */
+const built = ({ id, from }: SpecNeed): string[] => from ? from.map(x =>
+  x === "journey" ? `${id ? JOURNEY_WORDS : "It"} differs from what you agreed.` : `What was built differs from ${id ? fromWords(x) : "it"}.`) : ["What was built differs from the promise."];
+/** Why it needs you, a line for each reason. */
+export function needLine(n: SpecNeed): string {
+  switch (n.kind) {
+    case "stale": case "disagreement":
+      return [n.kind === "stale" && STALE, ...(n.kind === "disagreement" || n.both ? built(n) : []), n.dropped && "The chat dropped the question about it."].filter(Boolean).join("\n");
+    case "question": return "A question in the chat is waiting for your answer";
+    case "stopped": return [n.text, "That part waits for your answer."].filter(Boolean).join("\n");
+    case "waiting": case "nobody": return n.text ?? "";
+  }
+}
+/** Who reported it, where there is no place in the chat to go to. A review on the work's record has a name alone, or nobody
+    known; what a worker stopped on says in its title who that is. */
+export const needReporter = (n: SpecNeed): string | undefined =>
+  n.jump ? undefined : n.worker ? n.name ?? n.worker : n.kind === "stale" || n.kind === "disagreement" ? n.name : undefined;
 export const needPlace = (n: SpecNeed): string => (n.kind === "question" ? [n.card, n.question].filter(Boolean).join(" · ") : "");
 
 /* ---- An opened row ---- */
@@ -314,18 +330,19 @@ export const needPlace = (n: SpecNeed): string => (n.kind === "question" ? [n.ca
     row's head says already; several each say all of theirs. */
 export function draftFacts(d: SpecDraftStatus, only = false): string[] {
   const head = only ? draftState(d) : undefined;
-  const check = checkKey(d);
-  const draft = d.draft && { pending: "Draft · pending", conflict: "Draft conflict", current: "Already current", unavailable: "Draft unavailable" }[d.status];
-  const checked = d.change === "reverted" && check === "never" ? "" : STATES[check].label;
-  const landing = d.draft && { landed: "Landed", unknown: "No landing on record", unreadable: "Landing history not read" }[d.landing];
+  // What has landed in this version is pending no more.
+  const draft = d.draft && !(d.status === "pending" && d.landing === "landed") && { pending: "Draft · pending", conflict: "Draft conflict", current: "Already current", unavailable: "Draft unavailable" }[d.status];
+  // Nothing can be held against a draft that isn't there: that it needs checking would ask for what nobody can do.
+  const checked = d.status === "unavailable" || (d.change === "reverted" && reviewOf(d) === "never") ? "" : reviewLabel(d);
+  const landing = d.draft && { landed: d.landedWords ? "Landed, as far as its words show" : "Landed", unknown: "No landing on record", unreadable: "Landing history not read" }[d.landing];
   return [checked, draft, landing].filter((w): w is string => !!w && w !== head?.label && w !== head?.note);
 }
 
-export interface HistoryLine { event: SpecActivity; label: string; mark: "check" | "warn" | "none"; reason?: string; wording?: string; missing?: true }
+export interface HistoryLine { event: SpecActivity; label: string; mark: "check" | "none"; reason?: string; wording?: string; missing?: true }
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 function eventLabel(e: SpecActivity): string {
   switch (e.kind) {
-    case "review": return e.outcome ? (e.optional ? outcomeLabel[e.outcome].replace(", decision needed", "") : outcomeLabel[e.outcome]) : "Review";
+    case "review": return [e.verdict ? verdictLabel[e.verdict] : e.older ? olderLabel[e.older] : "Review", e.counts === false && "doesn't count for the done mark"].filter(Boolean).join(" · ");
     case "change": return CHANGES[e.change ?? "unknown"].label;
     case "intent": return "Reason";
     case "updating": return "Updating";
@@ -334,12 +351,12 @@ function eventLabel(e: SpecActivity): string {
     default: return readLabel[e.kind];
   }
 }
-/** What happened, in recorded order, each text once: not what the wording and Why above already show, nor a passage an
-    earlier line gave. Only a review that still stands and settled it has a tick; one that asks for a decision always has the
-    warning, and one that found only an optional difference neither. */
+/** What happened, in recorded order, each text once: not what the wording, Why and Signed Off above already show, nor a passage
+    an earlier line gave. Only the newest review of a version that is still there, which found that it matches, has a tick.
+    Nothing says whether a review asked for a decision. */
 export function history(detail: Extract<SessionSpecDetail, { read: "ok" }>, row: Pick<SessionSpecRow, "id" | "title">): HistoryLine[] {
   const plain = (text: string) => squash(withoutHeading(text, row.id, [row.title]));
-  const seen = detail.drafts.flatMap((d: SpecDraft) => [d.before, d.after, d.reason]).flatMap(t => (t ? [plain(t)] : []));
+  const seen = detail.drafts.flatMap((d: SpecDraft) => [d.before, d.after, d.reason]).concat((detail.reviews ?? []).map(r => r.why)).flatMap(t => (t ? [plain(t)] : []));
   const fresh = (text: string | undefined) => {
     if (!text) return;
     const body = plain(text);
@@ -353,8 +370,8 @@ export function history(detail: Extract<SessionSpecDetail, { read: "ok" }>, row:
     const reason = fresh(event.reason), wording = fresh(event.wording);
     // A stated reason is its own words: with those already above, the line would say nothing.
     if (event.kind === "intent" && !reason) return [];
-    const stands = newest.get(event.draft) === event && detail.drafts.some(d => d.draft === event.draft && d.check === "current");
-    const mark = event.kind !== "review" ? "none" : asksDecision(event) ? "warn" : stands && !foundApart(event.outcome) ? "check" : "none";
+    const stands = newest.get(event.draft) === event && detail.drafts.some(d => d.draft === event.draft && d.review === "matches");
+    const mark = event.kind === "review" && stands && event.counts !== false ? "check" : "none";
     return [{ event, label: eventLabel(event), mark, reason, wording, ...((event.kind === "read" || event.kind === "partial") && !event.wording && { missing: true as const }) }];
   });
 }

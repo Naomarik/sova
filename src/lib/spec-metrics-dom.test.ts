@@ -5,9 +5,12 @@
 // its own; a bucket listing exactly the rows it counted; each session's figures apart; rule updates reading as pending
 // or not read, never as a figure, until its own read answers; and "2 of 4", never a percentage.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import type { SpecActivity, SpecActivityActor, SpecActivityRow } from "../../shared/spec-activity";
 import type { SpecAdoption, SpecMetric, SpecMetricBucket, SpecView } from "../../shared/spec-view";
+
+// The year the period is of: a date of another year prints it.
+mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-14T12:00:00.000Z") });
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");

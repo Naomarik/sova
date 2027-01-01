@@ -116,7 +116,7 @@ import { onLabelled, projectLabels, unionPairs, withLabels } from "./session-lab
 import { onDecisionSettingsWritten, terminalSession } from "./decide-settings";
 import { noteLiveChanged, noteRowsBuilt, noteSessionFile, onSessionEvents } from "./session-events";
 import { MergeFollowUps } from "./merge-followup";
-import { checkReadinessInputs, configureReadiness } from "./merge-readiness";
+import { checkReadinessInputs, configureReadiness, settleMarks } from "./merge-readiness";
 import { addOwnPid, readLiveRecords } from "./live";
 import { claimRecordedChats, scrubChatProcessEnv } from "./chat-runtime/supervisor";
 import { startResourceMonitor, stopResourceMonitor } from "./resource-monitor";
@@ -560,6 +560,15 @@ configureReadiness({
   askReady: (t, commit, missing) => void (missing ? readyAsks().askMissing(t, commit, missing) : readyAsks().ask(t, commit)),
   quietNote: (session, text, of) => void readyAsks().tell(session, of, text),
 });
+// A done mark a stop cut off is finished or undone (§chat.worktrees/ready-to-land).
+void settleMarks().catch((err) => console.warn(`[readiness] marks cut off by a stop: ${err instanceof Error ? err.message : String(err)}`));
+// What a stop between two records of work kept one of them from being told.
+void import("./spec-work/index").then((m) => m.catchUp()).catch((err) => console.warn(`[spec-work] ${err instanceof Error ? err.message : String(err)}`));
+// Records of work nobody can come back to go, once what landed meanwhile is on them.
+setTimeout(() => {
+  // A projects or organizations list that didn't read whole leaves out folders chats can be in.
+  if (orgIndexReadsWhole() && registryReadsWhole()) void import("./spec-work/index").then((m) => m.forget()).catch(() => {});
+}, 10 * 60_000).unref();
 
 // Register the Claude Code provider now rather than when the user first opens a session, so its
 // models are in GET /api/models for the picker straight away (§app.claude-code-provider/always-on).

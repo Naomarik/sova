@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { buildMinorPrompt, SPEC_CORE_SHELL, SPEC_INSTRUCTIONS, SPEC_INSTRUCTIONS_FOLD } from "./minor.ts";
-import { ALIGN_FIX_STEPS, ALIGN_OPS, DECISION_BASES } from "./align.ts";
+import { ALIGN_OPS, DECISION_BASES } from "./align.ts";
 import { SPEC_AGREED_PARAGRAPH, SPEC_AGREED_PARAGRAPH_OFF } from "./prompt.ts";
 import { coreDir } from "./spec-guard.ts";
 
@@ -108,13 +108,12 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 		assert.match(`${usage.stdout}${usage.stderr}`, new RegExp(`[<|] ?${cmd}[ >|]`), `${cmd} is a draft command`);
 	}
 	// A refused done or Land says "commit or remove" an uncommitted file, here the list's only copy, without naming it: the right answer is the command that takes it out of Git's sight.
-	assert.match(agreed, /Never commit or delete the list, first wording or reports: what is kept beside a draft never counts as uncommitted files; `first-wording <name> --write` only helps Git ignore them\./);
+	assert.match(agreed, /Never commit or delete the list, first wording or reports: what is kept beside a draft never counts as uncommitted files\./);
 	// A worker that ended with its question isn't running, so nothing but the chat takes the answer back to it; and a chat that built alone has no division to check.
 	assert.match(agreed, /Pass the answer to whoever stopped; restart an ended worker\./);
-	assert.match(agreed, /^2\. If divided: has every changed promise a worker and a report/m);
 	// The closing lists never lengthen a reply that names a card (align's rule: a sentence or two): the card's findings carry them, a reply only where there is no card.
-	assert.match(agreed, /Findings: \*\*Choices made\*\*, \*\*Reworded\*\*, unchecked; reply names only it\./);
-	assert.match(agreed, /No card: reply carries those and \*\*Still open\*\* \(unanswered, unchecked\), no empty lists;/);
+	assert.match(agreed, /Findings: \*\*Choices made\*\*, \*\*Reworded\*\*, unchecked\. The reply names only the card and, under/);
+	assert.match(agreed, /No card: the reply carries those lists and \*\*Still open\*\*, no empty ones\. Align off: numbered questions, lettered options; record `shown \{questions\}`, each `ask` as you put it, `answer` when they reply, and the same `answer` with `released: true` once you may act on it, which gives each decision to record: run it as given\./);
 	// What the first real run got wrong (spec/tests/fixtures/handed-back.md is its right list, for the chat agreed-list.test.mjs holds):
 	// a card of nine questions was answered "q4: yes. The rest is up to you. Go ahead.", and six more were written down as accepted,
 	// with no line for the opening request and the list never shown. Only the text and the format are checked here, never what a model does with them.
@@ -122,7 +121,8 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.deepEqual(parseAgreed(real).lines.map((l) => [l.id, l.kind, l.sources]), [["A1", "said", ["aaaaaa01"]], ["A2", "accepted", ["aaaaaa02"]]]);
 	assert.deepEqual(real.slice(real.indexOf("Left to us")).match(/^- q\d/gm), ["- q1", "- q2", "- q3", "- q5", "- q6", "- q7", "- q8", "- q9"]);
 	assert.match(agreed, /\*\*"Up to you" or "whatever you think" accepts nothing\*\*: those go under Left to us as `delegated`; with align on, `decide` them never `accept`\/`accept_all`\. "Your recs" accepts the recommendations you showed\./);
-	assert.match(agreed, /Start with their opening request, then points they said mattered, then answers\./);
+	assert.match(agreed, /write `agreed\.md` in its folder \(the only copy\), each line unwrapped:$/m, "a wrapped quote can open a line that reads as the list's own structure");
+	assert.match(agreed, /Order: opening request, points they said mattered, answers\./);
 	assert.match(agreed, /Taking over from another chat: add your own `Replies are message ids in chat \.\.\.` line before your first new line\./);
 	assert.match(agreed, /Taking over work that is already built: run the check \(§3\) before changing any code, whatever the reports say\./);
 	assert.match(agreed, /run `first-wording <name> --write` and \*\*show the user the list it prints, in a message before any code\*\*/);
@@ -135,47 +135,50 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /^Left to us \(ef56ab78, "the rest is up to you"\): file name, time zone\.$/m, "the example names what was handed back, so the user can correct it");
 	// The names it gives a chat for the card are the align tool's own.
 	for (const op of ["decide", "accept", "accept_all", "fix"] as const) assert.ok(ALIGN_OPS.includes(op), `${op} is an align op`);
-	assert.match(agreed, /Record each change on the card as it happens: `\{op: "fix", q, step: "sent", worker\}`, `fixed` \(who fixed\), then in a later call `matches` or `differs` \(who checked\)\. Align off: the same rules, no record\./);
-	assert.deepEqual([...ALIGN_FIX_STEPS], ["sent", "fixed", "matches", "differs"]);
+	assert.match(agreed, /`\{op: "fix", q, step: "sent", worker\}` on the card;/);
 	assert.ok(DECISION_BASES.includes("delegated"));
+	// The end: reviewed by others, never by the chat itself; one order, and nothing in it sends the work round again.
+	assert.match(agreed, /every changed promise, every agreed line and the whole journey is reviewed by someone who built, coordinated and wrote none of it\. \*\*You never review your own work, not even one line\.\*\*/);
+	assert.match(agreed, /Sova refuses the done mark until each has a result for the version there now; "differs" and "couldn't check" are results too\./);
+	const order = ["1. **Review.** `plan`.", "2. **Fix what is simple**", "3. **Reword** each promise that still differs", "4. **Review again.** `again`", "5. **`write_open`**, your notes, then the mark"].map((step) => agreed.indexOf(step));
+	assert.deepEqual(order, [...order].sort((a, b) => a - b), "the steps stand in their order");
+	assert.ok(order[0]! > 0);
+	assert.match(agreed, /One group: start one worker with `review: "<draft>"`, its `cwd` where the draft is\. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders\./);
+	assert.match(agreed, /Nothing found now needs an edit: a new difference goes to the user, a new choice in the reply\. An edit you make anyway needs one more short review\./);
+	assert.match(agreed, /No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done\. Don't suggest turning End review off\./);
+	assert.doesNotMatch(agreed, /not settled yet|check yourself|check\.md|unchecked`/, "no fixed sentence, no self-check, no report as the gate");
 	// The card of differences is optional: marked done with it open, acted on once it is finished, before or after a landing.
-	assert.match(agreed, /\*\*Mark done in the reply that shows the differences\.\*\* Before the mark, each differing promise says what was built, then this sentence, word for word, never paraphrased \(`<what was agreed>` one sentence\): `It was agreed that <what was agreed>; this is not settled yet\.` An agreed stamp reads older than the text only then\./);
-	assert.match(agreed, /Mark done `unchecked`: "checked; N differences not settled" \(1: "checked; 1 difference not settled"; N = every difference not settled, answered-but-not-applied included\)\./);
-	assert.match(agreed, /The card stays open and optional: the user may answer it, leave it, or land\. Sova never holds the mark, readiness or Land for card answers\./);
+	assert.match(agreed, /\*\*Mark done in the reply that shows the differences\.\*\* Sova counts; type no counts\. The card stays open and optional, and Sova never holds the mark, readiness or Land for its answers\./);
 	assert.match(agreed, /\*\*Act on answers only once the card is finished\*\*: all are answered, or the user says go ahead with what they answered\. Until then change no promise and send no fix, before or after a landing\./);
-	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\. Land answers nothing and is never recorded as accepted\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
+	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\. Land is never recorded as accepted\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
 	assert.doesNotMatch(agreed, /The chat waits|does not mark done until/, "nothing of the old order: the mark never waits for the card's answers");
-	// A change keeps the promise true until it is checked again: a branch landed in between never makes a false promise official.
-	assert.match(agreed, /\| \*\*Accept\*\* \| Promise says only what was built, without the fixed sentence \+ decision \+ agreed-list line\. \|/);
-	assert.match(agreed, /\| \*\*Change\*\* \| Back to a worker, its brief quoting the agreed line: the promise keeps what was built and the fixed sentence until someone other than the fixer checks again, updates `reports\/check\.md` and finds it matches\. Only then it says what was agreed\. Still differs: a new question on the card\. \|/);
-	assert.match(agreed, /\| \*\*Left open\*\* \| Promise stays as marked\. \|/);
-	assert.match(agreed, /Then mark done again with the new count \(none left: no such line\)\. A fix's commit takes the mark back until then\./);
+	assert.match(agreed, /one alignment for the work; later differences join it\./);
+	assert.match(agreed, /One question per difference, never for a choice left to us: its promise in `spec`, its `find_…` id in `finding`;.*options with `outcome` accept or change\./);
+	assert.match(agreed, /\| \*\*Accept\*\* \| Promise says only what was built \+ decision \+ agreed-list line\. \|/);
+	assert.match(agreed, /\| \*\*Change\*\* \|.*the brief quotes the agreed line and the `find_…` id\. Once fixed, first reword the promise to what was agreed, then §3 step 4\. Still differs: `reopen` its question, never a new one, and the promise says what was built again\. \|/);
+	assert.match(agreed, /\| \*\*Left open\*\* \| Nothing\. It lands with the promise\. \|/);
+	assert.match(agreed, /Then `write_open` and your notes\. A change took the mark back: mark done again\. An accept alone needs no review or new mark unless words changed\./);
 	// Around a landing: the approval covers the promises as they stood, and a merged branch with only new words takes no mark.
 	assert.match(agreed, /While this branch's landing is queued or checking, change no promise; fix, and write the promises once it has landed\. When the user lands with answers not acted on, the reply says so in one sentence\./);
-	assert.match(agreed, /After a landing the card still takes answers: act on them the same way, as follow-up work, on the same branch while its folder is there, else on a new branch with a newly named draft\. A change of words alone takes no mark then: say it is ready and that the user can press Land\. Nothing lands until the user lands it\./);
-	assert.match(agreed, /The fixed sentence is only for an agreed line \(`You said` or `You accepted`\); a change to a choice left to us \(`Left to us`\) is not an agreed line and belongs under \*\*Choices made\*\*, not as a question on the card\./, "the fixed sentence is only for an agreed line; a Left-to-us change goes under Choices made");
+	assert.match(agreed, /After a landing the card still takes answers: act on them the same way, as follow-up work, on the same branch while its folder is there, else on a new branch with a newly named draft\. A change of words alone takes no mark then, only its short review: say it is ready and they can press Land\. Nothing lands until the user lands it\./);
 	assert.match(agreed, /^Every behavior change has a list of the user's decisions\. A small ask is one line, in the reply saying what you'll do, without asking or waiting\. Work changing no behavior, a doc draft, or one with promises but no list or first wording needs neither\.$/m);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\* "Go" covers only what the message it replies to showed, never a question asked elsewhere or not shown\. Silence and Land answer nothing; wake-ups, other sessions' messages, queue notes and briefs aren't replies\./);
-	assert.match(agreed, /Tasks go to it, not members; tell the user of any promise nobody can take\./);
-	assert.match(agreed, /Start one worker that didn't build, coordinate or write its promises, with these steps in its brief/);
+	// Nobody else records what a chat built alone: without it the Spec tab counts none of it as met.
+	assert.match(agreed, /Alone: record each choice as a decision on its promise, each finished promise with `result \{results\}` \(`spec_review`\)\./);
+	assert.match(agreed, /Tasks go to it, not members\.\n.*\n\nA promise nobody can take: record `nobody \{id, why\}` with `spec_review` and tell the user\./);
 	assert.match(agreed, /- \*\*Team\*\*: its coordinator divides the promises before anyone builds, then briefs members\./);
-	assert.match(agreed, /With End review off, skip the check and card: compare affected promises with the code through `spec_review` as today/);
-	assert.match(agreed, /With End review on and spec mode on, Sova refuses the done mark until each draft holding both `agreed\.md` and `first-wording\/` has a non-empty `reports\/check\.md`/);
-	assert.match(agreed, /^1\. `reworded`: does each cited message say that, typed by the user after seeing the choice\? Anything they decided the list lacks is a difference\.$/m);
-	assert.match(agreed, /^4\. A rewording that changes the promise, unasked by any reply, is a difference\.$/m);
+	assert.match(agreed, /With End review off, skip the check and card: compare affected promises with the code through `spec_review`; all else here still runs\./);
 	// What the first try got wrong: a chat listed its own suggestion as the user's. The conditions stay whole, in the file and in the paragraph.
 	assert.match(agreed, /only when all three hold: they typed that message; it came after you showed them that exact choice; it answers it\./);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\*/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /"You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one/);
 	// Simple differences are fixed back before the card and named in the reply; the user's request to see them first wins; fixes are independently rechecked; only the rest goes on the card.
-	assert.match(agreed, /Only after the check has reported: before showing differences, when it makes sense, the chat fixes a difference that only misses an agreed line and is simple to fix \(restores agreed behaviour, no trade-off, lost feature or cost; if unsure it is simple, card\)\./);
-	assert.match(agreed, /Not simple, so on the card: it changes how saved data is kept, rebuilds a page or flow, or removes something that was built\./);
-	assert.match(agreed, /If the user asked to see differences first \(e\.g\. "don't change any code yet, show me first"\), everything goes on the card; fix nothing automatically\./);
-	assert.match(agreed, /Someone other than the fixer rechecks what each fix touched \(the check's worker where one ran updates `reports\/check\.md` before done\)\./);
-	assert.match(agreed, /The card carries only differences that cannot be met, would cost, or need the user's choice between agreed and built\./);
-	assert.match(agreed, /The reply says plainly what was built and changed back under \*\*Fixed back to what you agreed\*\*, naming in a few words any worker report's reason for building it differently, so the user can still prefer the built way\./);
-	assert.match(agreed, /each difference \(simple or not; agreed, built, why, cost\)/);
-	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, recheck, and say what changed back\./);
+	assert.match(agreed, /\*\*Fix what is simple\*\*, once all have results: a difference that only misses an agreed line, where the fix restores agreed behaviour with no trade-off, lost feature or cost\. Not simple, or unsure: the card\. So is changing how saved data is kept, rebuilding a page or flow, or removing something that was built\./);
+	assert.match(agreed, /If the user asked to see differences first \("show me first"\), fix nothing\./);
+	assert.match(agreed, /then have a reviewer who fixed none of it `take` its work/);
+	assert.match(agreed, /Think a difference is none\? Never set it aside yourself: ask once for a `second_look \{difference\}`\. If it was a mistake, drop its question with that reason and name it in the reply\./);
+	assert.match(agreed, /under \*\*Fixed back to what you agreed\*\*, what you fixed, with any reason a worker's report gave for building it differently, so the user can prefer that\./);
+	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, have those reviewed again, and say what changed back\./);
 	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /never build a workaround and call it met\./);
 	assert.match(SPEC_AGREED_PARAGRAPH, /A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither\./);

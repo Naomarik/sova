@@ -26,7 +26,9 @@ import { appendChange } from "./chat-homes/changes";
 import { chatHome, hasHome, homeIdOfPath, homeOfSessionFile, homesRoot, listHomeIds } from "./chat-homes/root";
 import { logAutoResume } from "./overseer-store";
 import { stateRoot } from "./state-root";
+import { type SeatSource, SPEC_OFF, stampFor } from "./review-callers";
 import { movedOf } from "./transport/moved";
+import type { ReviewSeat } from "../shared/spec-ledger";
 
 /** Frames kept per worker for its watchers (a re-watch from a cursor replays from here). */
 export const WORKER_RING_MAX = 2000;
@@ -155,6 +157,8 @@ export class WorkerRegistry {
       /** Whether a parent session is archived: a report never opens it (§app.chat-processes/workers). */
       archived?: (sessionId: string) => boolean;
       logResume?: (args: { path: string; parent: string; workerId: string }, why?: string) => void;
+      /** What a new worker's stamp is made from (WorkerSpec.served): its chat's Spec, and its seat in a review. */
+      review?: SeatSource & { release(seat: ReviewSeat): Promise<void> };
     } = {},
   ) {
     this.dir = o.dir ?? workersDir;
@@ -164,6 +168,7 @@ export class WorkerRegistry {
     this.openParent = o.openParent ?? ((path) => acquireChatHandle(path));
     this.archived = o.archived ?? isArchived;
     this.logResume = o.logResume ?? logAutoResume;
+    this.review = o.review;
     for (const rec of this.readAll()) this.track(rec);
     if (this.homes) membersFromRegistry();
     // Clean Up and compression ask the registry, not the disk, whether a helper is still in use.
@@ -174,6 +179,7 @@ export class WorkerRegistry {
         return [...this.live.values()].map((l) => l.rec);
       });
   }
+  private readonly review: (SeatSource & { release(seat: ReviewSeat): Promise<void> }) | undefined;
   private readonly autoResume: () => boolean;
   private readonly openParent: (path: string) => Promise<unknown>;
   private readonly archived: (sessionId: string) => boolean;
@@ -337,6 +343,11 @@ export class WorkerRegistry {
     this.wakeFor(chatId);
     return this.live.get(chatId)?.rec;
   }
+  /** The records of one chat's workers, oldest first. */
+  recordsOf(parentSessionId: string): WorkerRecord[] {
+    this.wakeFor(parentSessionId);
+    return [...this.live.values()].map((l) => l.rec).filter((r) => r.parent.sessionId === parentSessionId);
+  }
   /** Whether `chatId` is a worker chat's (its process is the registry's, never an ordinary chat). */
   has(chatId: string): boolean {
     this.wakeFor(chatId);
@@ -384,7 +395,11 @@ export class WorkerRegistry {
   private async startNew(asked: WorkerStart): Promise<WorkerRef> {
     // A helper of a check chat's helper has the check's limits too, by its parent's own record.
     const check = this.live.get(asked.spec.parent.sessionId)?.rec.spec.check;
-    const req = check ? { ...asked, spec: checkHelperSpec(asked.spec, removals(check.remove)) } : asked;
+    // The server's own stamp, on a start, a resume and a successor alike: before anything of the new worker exists.
+    const { review: _review, succeeds: _succeeds, served: _served, ...plain } = asked.spec;
+    const stamp = this.review && asked.spec.kind === "worker" ? await stampFor({ ...asked, spec: check ? { ...asked.spec, check } : asked.spec }, this.recordsOf(asked.spec.parent.sessionId), this.review) : undefined;
+    const own = stamp ? { ...plain, served: stamp.served } : plain;
+    const req = { ...asked, spec: check ? checkHelperSpec(own, removals(check.remove)) : own };
     // A team member created with its role and no task (§app.teams/briefing): its record and session
     // file exist, but nothing runs until its first instruction — a new chat's shape, not a worker's.
     const waitsForBrief = req.task === null && req.waitingForBrief === true;
@@ -414,6 +429,8 @@ export class WorkerRegistry {
       this.end(l, "died", { detail });
       throw err instanceof Error ? err : new Error(detail);
     }
+    // The one it takes over from keeps what it recorded; the rest of its work is free again.
+    if (stamp?.replaces) await this.review!.release(stamp.replaces).catch((err) => log(`${rec.chatId}: the review work of ${asked.spec.succeeds} was not taken back (${err instanceof Error ? err.message : String(err)})`));
     await this.finishStart(l);
     return this.ref(l);
   }
@@ -922,10 +939,19 @@ export class WorkerRegistry {
     return this.start(p.path === parent.path ? req : { ...req, spec: { ...req.spec, parent: { ...p, path: parent.path } } });
   }
 
+  /** Why this chat gets no seat for a review, or null: what a start of it would be refused for, asked before one. */
+  private async reviewRefusal(parent: Parent, review: NonNullable<WorkerSpec["review"]>): Promise<string | null> {
+    if (!this.review) return null;
+    if (!this.review.specOn(parent.path)) return SPEC_OFF;
+    const got = await this.review.seat(parent, review);
+    return "refused" in got ? got.refused : null;
+  }
+
   /** The worker host of a parent chat in this process. */
   bind(parent: Parent): WorkerHost {
     return {
       start: (req) => this.startFor(parent, req),
+      review: (review) => this.reviewRefusal(parent, review),
       send: async (chatId, input) => this.send(this.mine(parent, chatId), input),
       abort: async (chatId) => this.abort(this.mine(parent, chatId)),
       stop: async (chatId, reason) => this.stop(this.mine(parent, chatId), reason),
@@ -962,6 +988,8 @@ export class WorkerRegistry {
       switch (f.op) {
         case "start":
           return this.startFor(who, a as unknown as WorkerStart);
+        case "review":
+          return this.reviewRefusal(who, a.review as NonNullable<WorkerSpec["review"]>);
         case "send":
           return this.send(this.mine(who, String(a.chatId)), a.input as Parameters<WorkerRegistry["send"]>[1]);
         case "abort":

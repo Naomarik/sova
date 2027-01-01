@@ -35,8 +35,10 @@ export interface SpecPromise {
       every promise's own text eagerly (about 6 MB on Sova's own spec); absent from an older host. */
   text?: string;
   labels: { authority?: string; evidence?: string };
-  /** `older`: the promise text contains the fixed open-difference sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word (even hard-wrapped at single line breaks), so the stamp is older than the text. */
+  /** `older`: its record lists a difference as open, so what was built isn't what was agreed. */
   agreed?: { by: string; at: string; older?: true };
+  /** How many differences its record lists as open (`openFindings`). Absent: none. */
+  open?: number;
   check: {
     /** "not-read": the promise's own check file wasn't read, so whether a check is kept is unknown: never "unchecked". */
     mark: "checked" | "unchecked" | "not-read";
@@ -261,6 +263,8 @@ export type SpecView = {
   events: SpecCount[];
   metrics: SpecMetric[];
   promises: SpecPromise[];
+  /** Headings whose record lists open differences: something agreed that no promise covers. In no count. Absent: none. */
+  headings?: { id: string; title: string; text: string; open: number }[];
   decisions: SpecDecision[];
   tests: SpecTest[];
   checks: SpecChecks;

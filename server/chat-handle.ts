@@ -93,6 +93,10 @@ import { describerTools } from "./design/describe";
 import { sessionOfferTools } from "./session-offers-tool";
 import { offerNoteFor } from "./session-offers";
 import { sessionCardTools } from "./transcript-cards-tool";
+import type { Caller, ReviewWho } from "./review-callers";
+import { putCard, reviewTool } from "./spec-work/index";
+import type { AlignDocument } from "../pi-config/extensions/mode/align.ts";
+import type { OtherCard } from "../pi-config/extensions/mode/events.ts";
 import { agentTidOf } from "./transport/agent-scope";
 import { transportSetupTool } from "./transport/agent-tool";
 import { cardNoteFor } from "./transcript-cards";
@@ -696,8 +700,9 @@ const runs = new AsyncLocalStorage<ServerToolRun>();
 /** The server-hosted tool run this code runs inside (across its awaits), or undefined. */
 export const serverToolCall = (): ServerToolRun | undefined => runs.getStore();
 
-/** Runs by effect id: in flight, then the last few hundred outcomes, so a call delivered again is
-    answered with its first run's outcome and never runs twice. */
+/** Runs by chat and effect id: in flight, then the last few hundred outcomes, so a call delivered again is
+    answered with its first run's outcome and never runs twice. Never by the effect id alone: a chat's process
+    writes it, and another chat's outcome is not its to hear. */
 const effects = new Map<string, Promise<ServerToolOutcome<ToolResult>>>();
 const EFFECTS_KEPT = 256;
 
@@ -718,10 +723,11 @@ export const deliverServerToolCall = (call: ServerToolCall, local: ServerToolLoc
 
 const port: ServerToolPort = {
   call(call, local) {
-    let outcome = effects.get(call.effectId);
+    const key = `${call.chatId}\n${call.effectId}`;
+    let outcome = effects.get(key);
     if (!outcome) {
       outcome = runServerTool(call, local);
-      effects.set(call.effectId, outcome);
+      effects.set(key, outcome);
       while (effects.size > EFFECTS_KEPT) effects.delete(effects.keys().next().value!);
     }
     return outcome;
@@ -749,15 +755,16 @@ async function readPiCached(path: string): Promise<Awaited<ReturnType<typeof rea
 
 /**
  * A chat process's call, read from its session file up to the leaf it named: the ToolCtx, and the
- * whole file. `add`: an entry the call appended since (a call-back), which becomes the leaf.
+ * whole file. `id`: the session the file is. `add`: an entry the call appended since (a call-back), which becomes the leaf.
  */
-export async function fileSnapshot(path: string, w: Partial<ServerToolCtxWire> & { sessionId: string }): Promise<{ ctx: HookCtx; entries: () => HEntry[]; add(entry: HEntry): void }> {
+export async function fileSnapshot(path: string, w: Partial<ServerToolCtxWire> & { sessionId: string }): Promise<{ id: string | null; ctx: HookCtx; entries: () => HEntry[]; add(entry: HEntry): void }> {
   const file = await readPiCached(path);
   const branch = [...(strictBranchTo(file, w.leafId ?? null) ?? branchOf(file.entries))];
   const all = [...file.entries];
   let leaf = w.leafId ?? null;
   let state = stateView(branch);
   return {
+    id: file.header?.id ?? null,
     ctx: {
       sessionId: w.sessionId,
       cwd: w.cwd ?? file.header?.cwd ?? "",
@@ -800,16 +807,46 @@ export function servedToolsFor(chatId: ChatId, sessionId: string, known: () => s
   return specs.map(declOfTool);
 }
 
+/** Who a call on a chat's link comes from (server/chat-host.ts wires it: the supervisor's and the registry's records). */
+let reviewCaller: (path: string, call: string | undefined, o?: { anySpec?: boolean }) => Promise<Caller> = async () => ({ refused: "This Sova has no record of its chats. Nothing was saved." });
+export const setReviewCaller = (fn: typeof reviewCaller): void => void (reviewCaller = fn);
+/** The review tool of one chat or worker: the caller is the one this chat's link is, asked at each call. */
+const servedReview = (chatId: ChatId, who: ReviewWho): ToolSpec => {
+  const tool = reviewTool((call) => reviewCaller(chatId, call.toolCallId), who);
+  return {
+    ...tool,
+    async execute(id, params, signal, ...rest) {
+      const out = await tool.execute(id, params, signal, ...rest);
+      await trialActWait("after", tool.name, id, signal);
+      return out;
+    },
+  };
+};
+
+/** `@align.card`: a card of differences into its work's record, for the chat whose link it came on, Spec on or off (the
+    card is align's). */
+const cardAction = (chatId: ChatId): ToolSpec => ({
+  name: "@align.card",
+  label: "@align.card",
+  description: "A server action (never declared to a model).",
+  parameters: { type: "object" },
+  async execute(_id, params: { doc: AlignDocument; cards?: OtherCard[]; drops?: string[] }) {
+    const caller = await reviewCaller(chatId, undefined, { anySpec: true });
+    return { content: [], details: "refused" in caller ? caller : await putCard(caller, params) };
+  },
+});
+
 /** The launch flags of each worker chat this server serves tools to: its own confinement, for its instance note. */
 const servedWorkerFlags = new Map<ChatId, Record<string, string | true>>();
 
 /** The server-hosted tools of a worker or team member (WorkerKind "worker", never a hidden chat), hosted
     here: `project_verbs`, under an ordinary session's rules (§app.project-services/callers), and
     `background_job` under the worker's own confinement, read from its launch flags (§app.background-jobs/request);
-    Search and Read when `web` names its session (server/web/offered.ts workerWeb). */
-export function servedWorkerTools(chatId: ChatId, spec?: Pick<WorkerSpec, "flags" | "parent">, web?: WebOwner | null): ServerToolDecl[] {
+    Search and Read when `web` names its session (server/web/offered.ts workerWeb); the review tool as `review`
+    (server/review-callers.ts workerReviewWho). */
+export function servedWorkerTools(chatId: ChatId, spec?: Pick<WorkerSpec, "flags" | "parent">, web?: WebOwner | null, review: ReviewWho | null = null): ServerToolDecl[] {
   if (spec) servedWorkerFlags.set(chatId, spec.flags);
-  const specs: ToolSpec[] = [sessionVerbsTool(() => projectEngine(), spec?.flags), jobTool({ path: chatId, ...(spec ? { worker: { flags: spec.flags, workerId: spec.parent.workerId } } : {}) }), ...(web ? webTools({ path: chatId, sessionId: web.sessionId }) : [])];
+  const specs: ToolSpec[] = [sessionVerbsTool(() => projectEngine(), spec?.flags), jobTool({ path: chatId, ...(spec ? { worker: { flags: spec.flags, workerId: spec.parent.workerId } } : {}) }), ...(web ? webTools({ path: chatId, sessionId: web.sessionId }) : []), ...(review ? [servedReview(chatId, review)] : [])];
   serveTools(chatId, specs);
   serveTools(chatId, [extensionDevTool()]);
   return specs.map(declOfTool);
@@ -825,7 +862,7 @@ export function servedCoordinatorTools(chatId: ChatId, parentSessionId: string):
 /**
  * Every server-hosted tool of a chat this server opens or adopts: servedToolsFor's, then, for an
  * ordinary chat (no special kind but a powers profile), its `offer` tool when its snapshot names any
- * (§chat.offers/tool). Last in the list, so a chat with none declares exactly what it did before.
+ * (§chat.offers/tool), after the review tool.
  */
 export async function servedToolsForChat(chatId: ChatId, sessionId: string, known: () => string | undefined, kind: string | null): Promise<ServerToolDecl[]> {
   // Search and Read: an ordinary or powers chat only (never a special kind), when its transcript allows (q6).
@@ -834,11 +871,11 @@ export async function servedToolsForChat(chatId: ChatId, sessionId: string, know
   if (kind !== null && kind !== "powers") return decls;
   // Run here, declared by the chat itself once it applies (server/extension-dev-tool.ts), so never among these.
   serveTools(chatId, [extensionDevTool()]);
-  // Then its `card` tool when its snapshot has a type the agent may raise (§chat.transcript-cards/card-tool), and a
-  // Transport agent's own `transport_setup` (§app.transport/agent), for that chat only.
-  const extra = [...(await sessionOfferTools(sessionId, chatId)), ...(await sessionCardTools(sessionId, chatId)), ...(kind === null && agentTidOf(stateRoot(), sessionId, chatId) ? [transportSetupTool(sessionId)] : [])];
-  if (!extra.length) return decls;
-  serveTools(chatId, extra);
+  // The review tool: its extension keeps it in the list only while Spec is on. Then its `offer` tool and its `card` tool
+  // when its snapshot has a type the agent may raise (§chat.transcript-cards/card-tool), and a Transport agent's own
+  // `transport_setup` (§app.transport/agent), for that chat only.
+  const extra = [servedReview(chatId, "chat"), ...(await sessionOfferTools(sessionId, chatId)), ...(await sessionCardTools(sessionId, chatId)), ...(kind === null && agentTidOf(stateRoot(), sessionId, chatId) ? [transportSetupTool(sessionId)] : [])];
+  serveTools(chatId, [...extra, cardAction(chatId)]);
   return [...decls, ...extra.map(declOfTool)];
 }
 

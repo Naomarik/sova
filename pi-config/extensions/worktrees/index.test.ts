@@ -183,6 +183,39 @@ test("under Sova, worktree merge into the branch others land into is refused (th
 	}
 });
 
+test("a merge into another branch first asks whether the worktree's drafts may be official there; into the default branch, without them, or with none there it doesn't", async () => {
+	const r = repo();
+	try {
+		const f = fakePi(), asked: string[] = [], landed: string[] = [];
+		let error = "nobody reviewed them.";
+		worktrees(f.pi, { mergeQueue: false, docs: async (_git, req) => (landed.push(req.target!), { state: "none" }) as never, mark: async (q) => (asked.push(`${q.action} ${q.branch}`), error ? { ok: false, error } : { ok: true, state: "official", text: "" }) });
+		const c = f.ctx(r.main), t = join(r.root, ".worktrees", "repo-q"), commits = (name: string) => { writeFileSync(join(t, name), "q\n"); sh(t, "add", name); sh(t, "commit", "-q", "-m", name); };
+		await f.fire("session_start", c);
+		await f.call(c, { action: "create", name: "q" });
+		sh(r.main, "branch", "side");
+		// A merged worktree has to be taken up again before its next merge.
+		const into = async (target: string, more: object = {}) => { await f.call(c, { action: "attach", path: t }); return f.call(c, { action: "merge", path: t, target, ...more }); };
+		commits("none.txt");
+		await into("side");
+		assert.deepEqual(asked, [], "no draft");
+		mkdirSync(join(t, ".sova/spec/drafts/mine"), { recursive: true });
+		writeFileSync(join(t, ".sova/spec/drafts/mine/draft.json"), "{}");
+		commits("one.txt");
+		const side = sh(r.main, "rev-parse", "side"), docs = landed.length;
+		await assert.rejects(into("side"), /^Error: Nothing was merged: nobody reviewed them\.$/);
+		assert.deepEqual([asked, sh(r.main, "rev-parse", "side"), landed.length], [["official feat/q"], side, docs], "nothing was made official or merged");
+		await into("side", { withoutDocs: true });
+		await into("master");
+		assert.equal(asked.length, 1);
+		error = "";
+		commits("two.txt");
+		await into("side");
+		assert.deepEqual([asked.length, landed.at(-1)], [2, "side"]);
+	} finally {
+		r.done();
+	}
+});
+
 test("under Sova, merge into the merge queue's declared target (merge.target, not master) is refused too; with no declaration it merges", async () => {
 	const r = repo();
 	try {
@@ -982,8 +1015,8 @@ test("done marks the branch at its head through Sova's server and prints its ans
 	const r = repo();
 	try {
 		const sent: unknown[] = [];
-		const answers: { ok: true; state: "ready" | "cleared"; text: string }[] = [
-			{ ok: true, state: "ready", text: "feat/m is Ready to land at abc1234." },
+		const answers: { ok: true; state: "ready" | "cleared"; text: string; covers?: string[] }[] = [
+			{ ok: true, state: "ready", text: "feat/m is Ready to land at abc1234.", covers: ["prices"] },
 			{ ok: true, state: "cleared", text: "Took back the done mark on feat/m." },
 		];
 		const f = fakePi();
@@ -998,14 +1031,14 @@ test("done marks the branch at its head through Sova's server and prints its ans
 		const head = sh(tree, "rev-parse", "HEAD");
 		const out = await f.call(c, { action: "done", path: "feat/m", unchecked: "  the browser\n view " });
 		assert.equal(out.content[0].text, "feat/m is Ready to land at abc1234.");
-		assert.deepEqual(out.details.mark, { action: "done", branch: "feat/m", commit: head, state: "ready", unchecked: "the browser view" });
+		assert.deepEqual(out.details.mark, { action: "done", path: tree, branch: "feat/m", commit: head, state: "ready", unchecked: "the browser view", covers: ["prices"] });
 		// The default is the worktree this session's folder is in; undone needs no clean tree and sends no line.
 		writeFileSync(join(tree, "scratch.txt"), "x\n");
 		const back = await f.call(f.ctx(tree), { action: "undone", unchecked: "ignored" });
 		assert.equal(back.content[0].text, "Took back the done mark on feat/m.");
 		assert.deepEqual(sent, [
-			{ action: "done", path: tree, branch: "feat/m", commit: head, unchecked: "the browser view" },
-			{ action: "undone", path: tree, branch: "feat/m", commit: head },
+			{ action: "done", path: tree, branch: "feat/m", commit: head, unchecked: "the browser view", call: "t1" },
+			{ action: "undone", path: tree, branch: "feat/m", commit: head, call: "t1" },
 		]);
 	} finally {
 		r.done();

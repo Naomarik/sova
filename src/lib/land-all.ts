@@ -59,6 +59,10 @@ export function worktreeOrder<T extends LandAllInput>(rows: readonly T[]): T[] {
   return [...line, ...ready, ...rest];
 }
 
+/** What a worktree's row is kept by: its branch in its folder, so what is open on a row (a confirmation, a menu) goes when
+    that branch does, and is never the next row's (the rows have no id, and a new reading is written over them by place). */
+export const worktreeRowKey = (w: Pick<LandAllInput, "path" | "branch">): string => `${w.path}\0${w.branch}`;
+
 /** Land All's plan over a chat's rows: the ready ones in land order, and the ones with work of their own it leaves out. */
 export function landAllPlan(rows: readonly LandAllInput[]): { items: LandAllItem[]; leftOut: LandAllLeftOut[] } {
   const items = readyOrder(rows.filter((w) => readyToLand(w))).map((w): LandAllItem => {

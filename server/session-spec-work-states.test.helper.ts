@@ -1,11 +1,13 @@
 // The states of a block of work with an agreed list, as the wire's own shapes: what the browser test of the Spec tab
 // (session-spec-work-browser.integration.test.ts) puts in place of the server's answer, one state a test can name.
-// Everything here is invented. The jumps name rows of the chat `CHAT` writes.
+// Everything here is invented. The jumps name rows of the chat `CHAT` writes. A row's second fact, the counts and both
+// optional steps are made from the differences by the server's own functions, so no state can tell two stories.
 import { realpathSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, Request } from "playwright-core";
 import type { SessionWorktreeInfo } from "../shared/protocol";
-import type { SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SessionSpecView, SpecAgreedBlock, SpecDifference, SpecDifferenceWords, SpecDraftStatus, SpecEarlier, SpecNeed, SpecPart, SpecWork } from "../shared/session-spec";
+import { SPEC_LEAST_FAR, type SessionSpecDetail, type SessionSpecGroup, type SessionSpecRow, type SessionSpecView, type SpecActivity, type SpecAgreedBlock, type SpecDifferenceEntry, type SpecDifferenceList, type SpecDifferenceState, type SpecDifferenceText, type SpecDifferenceWhole, type SpecDraftStatus, type SpecEarlier, type SpecNeed, type SpecPart, type SpecResultSaid, type SpecReviewProgress, type SpecSignOff, type SpecWork } from "../shared/session-spec";
+import { countResults, optionalSteps } from "./session-spec-record";
 import { MANIFEST, type Opened, repo, specHarness, write } from "./session-spec-tab-browser.test.helper";
 
 type View = Extract<SessionSpecView, { read: "ok" }>;
@@ -22,124 +24,237 @@ const TITLES: Record<string, string> = {
 };
 const NAMES = Object.keys(TITLES);
 const idOf = (name: string) => `§pantry.${name === "expiring-first" || name === "sort" ? "list" : "alerts"}/${name}`;
+const nameOf = (id: string) => id.split("/")[1]!;
+
+/* ---- Differences ---- */
+
+const SETTLED: readonly SpecDifferenceState[] = ["settled-accepted", "settled-changed", "settled-before", "settled-mistake", "not-known"];
+const NOT_PUT: readonly SpecDifferenceState[] = ["found", "dropped", "elsewhere", "settled-before"];
+/** A difference on a promise of `TITLES`. With no `q` it is on no card. */
+const gap = (n: number, name: string, state: SpecDifferenceState = "asked", over: Partial<SpecDifferenceEntry> = {}): SpecDifferenceEntry =>
+  ({ key: `d${n}`, ...(!["found", "elsewhere", "settled-before"].includes(state) && { q: `q${n}` }), id: idOf(name), ...(TITLES[name] && { row: `g-${name}` }), state, round: state === "still" ? 2 : 1, ...(!NOT_PUT.includes(state) && { put: true as const }), ...over });
+const three = (...states: SpecDifferenceState[]) => ["expiry-warning", "quiet-hours", "expiring-first"].map((name, i) => gap(i + 1, name, states[i] ?? "asked"));
+const said = (n: number, topic: string, name: string, over: Partial<SpecDifferenceText> = {}): Omit<SpecDifferenceText, "key" | "rounds"> => ({ topic, agreed: "A warning three days before anything expires (A1).", built: "Only items with an expiry date get a warning.",
+  why: "Items saved before this update have no date, and a guessed one would warn on the wrong day.", question: { ask: `Is that fine for ${TITLES[name]?.toLowerCase() ?? name}?`, options: [{ label: "Accept as built", tradeoff: "Older items stay quiet until you add a date. The promise will say so." }, { label: "Ask for the date", tradeoff: "Opening an older item asks when it expires." }] }, ...over });
+const SAID: Record<number, ReturnType<typeof said>> = {
+  1: said(1, "Older items get no warning", "expiry-warning", { question: { ask: "Items saved before this update have no expiry date, so they get no warning. Accept that, or ask for the date?", options: [{ label: "Accept as built", tradeoff: "Older items stay quiet until you add a date. The promise will say so." }, { label: "Ask for the date", tradeoff: "Opening an older item asks when it expires." }] } }),
+  2: said(2, "Notifications at night", "quiet-hours", { agreed: "Nothing buzzes at night (A2).", built: "It arrives without a sound, and the screen lights up.", why: "The phone lights its screen for every notification, silent or not.", cost: "Holding them needs a second job that runs at 7.",
+    question: { ask: "At night the notification still arrives, silently, and the screen lights up. Is silent enough?", options: [{ label: "Silent is enough", tradeoff: "The screen may light up at night. The promise will say so." }, { label: "Hold it until 7", tradeoff: "Nothing arrives at night; you read it in the morning." }] } }),
+  3: said(3, "Order of pinned items", "expiring-first", { agreed: "Your sort stays, and what's expiring goes to the top (A5).", built: "The pinned items have an order of their own.", why: "A pinned part sorted by name hides what expires first.",
+    question: { ask: "Pinned items are ordered soonest first, whatever your sort is. Keep that?", options: [{ label: "Accept as built", tradeoff: "What expires first is always on top." }, { label: "Use my sort there too", tradeoff: "You may have to look for what expires first." }] } }),
+  4: said(4, "The arrow on the `sort` button", "sort", { agreed: "Nothing was agreed on the arrow.", built: "The arrow points the other way.", why: "It was turned with the rest of the icons.", question: { ask: "The arrow points the other way now. Keep that?", options: [{ label: "Keep it", tradeoff: "It says which way the list runs." }, { label: "Turn it back", tradeoff: "It says what a press will do." }] } }),
+};
+const ANSWERS: Record<number, string> = { 2: "Hold it until 7, but only on weekdays" };
+const FIXER = "Alerts builder", REVIEWER = "Second reviewer";
+/** Its words and rounds, as its state has them. */
+export function textOf(e: SpecDifferenceEntry): SpecDifferenceText {
+  const n = Number(e.key.slice(1)), base = SAID[n] ?? said(n, `A name too long for its shelf, case ${n}`, nameOf(e.id ?? "/sort")), asked = !!e.q;
+  if (e.state === "elsewhere") return { key: e.key, rounds: [{ n: 1 }] };
+  const change = ["to-change", "changing", "changed", "still", "settled-changed"].includes(e.state), option = base.question!.options[change ? 1 : 0]!.label;
+  const answer = (released = true) => ({ answer: { text: ANSWERS[n] ?? option, ...(!ANSWERS[n] && { option }), at: at("16:50"), choice: change ? "change" as const : "accept" as const, released, from: asked ? "card" as const : "reply" as const } });
+  const fixed = { fixed: { at: at("17:20"), worker: FIXER } }, reviewed = (settled: boolean) => ({ reviewed: { at: at("17:40"), reviewer: REVIEWER, settled, ...(!settled && { found: "On a tablet the screen still lights up." }) } });
+  const last = { found: {}, asked: {}, left: {}, still: {}, dropped: {}, elsewhere: {}, waiting: answer(false), "to-change": answer(), changing: answer(), changed: { ...answer(), ...fixed }, accepted: answer(),
+    "settled-accepted": answer(), "settled-changed": { ...answer(), ...fixed, ...reviewed(true) }, "settled-before": { ...fixed, ...reviewed(true) }, "settled-mistake": { reviewed: { at: at("17:40"), reviewer: REVIEWER, settled: true, mistaken: true as const, why: "The items without a date were added by the test itself" } }, "not-known": { answer: { ...answer().answer, released: undefined } } }[e.state];
+  const { topic, question, ...rest } = base;
+  return { key: e.key, ...(asked && { topic, question }), ...(e.older ? {} : rest), ...(e.state === "dropped" && { dropped: n === 4 ? "" : "Pinned items follow your sort now, so nothing differs" }),
+    rounds: [...Array.from({ length: e.round - 1 }, (_, i) => ({ n: i + 1, ...answer(), ...fixed, ...reviewed(false) })), { n: e.round, ...last }] };
+}
+const card = (list: SpecDifferenceEntry[], phase: "open" | "implementing" | "done" = "open"): SpecDifferenceList => ({ cards: [{ card: "al_2", phase, jump: { rowId: ROWS.card } }], list, jump: { rowId: ROWS.card } });
+/** With alignment cards off: in the chat's reply. */
+const inReply = (list: SpecDifferenceEntry[]): SpecDifferenceList => ({ cards: [], list: list.map(({ q: _, ...d }) => d), jump: { rowId: ROWS.after } });
+/** Found, and put to nobody yet. */
+const onlyFound = (list: SpecDifferenceEntry[]): SpecDifferenceList => ({ cards: [], list: list.map(({ q: _, put: __, ...d }) => ({ ...d, state: "found" })) });
+
+/* ---- Rows ---- */
+
 const row = (name: string, over: Partial<SpecDraftStatus> = {}, group = "g"): SessionSpecRow => ({ key: `${group}-${name}`, id: idOf(name), title: TITLES[name], projectId: "p1",
-  drafts: [{ draft: "alerts", change: name === "weekly-email" ? "removed" : name === "sort" ? "rewritten" : "added", status: "pending", landing: "unknown", check: "never", ...over }] });
+  drafts: [{ draft: "alerts", change: name === "weekly-email" ? "removed" : name === "sort" ? "rewritten" : "added", status: "pending", landing: "unknown", review: "never", ...over }] });
 const rowsOf = (over: (name: string) => Partial<SpecDraftStatus> = () => ({})) => NAMES.map(n => row(n, over(n)));
-const told = (name: string, met: "yes" | "said") => ({ reports: [{ report: `r-${name}`, name, met }] });
-const reported = (name: string): Partial<SpecDraftStatus> => name === "expiring-first" || name === "sort"
-  ? { ...told("List builder", "said"), first: name === "sort" ? "reworded" : "same" }
-  : { ...told("Alerts builder", name === "expiry-warning" ? "said" : "yes"), first: name === "expiry-warning" ? "reworded" : name === "daily-digest" ? "added" : "same" };
+const LIST = "List builder", held = (name: string) => (name === "expiring-first" || name === "sort" ? LIST : FIXER);
+/** What a builder recorded: a part, a partial, one not recorded, the rest met as a whole. */
+const RESULTS: Record<string, SpecResultSaid[]> = { "expiry-warning": [{ name: FIXER, said: "met", part: "for items that have an expiry date" }], "quiet-hours": [{ name: FIXER, said: "partly" }], "daily-digest": [{ name: FIXER, said: "met" }], "weekly-email": [{ name: FIXER, said: "met" }], "expiring-first": [], sort: [{ name: LIST, said: "met" }] };
+const allMet = (name: string): SpecResultSaid[] => [{ name: held(name), said: "met" }];
+const worked = (name: string, results = allMet(name)): Partial<SpecDraftStatus> => ({ reports: [{ report: `r-${held(name)}`, name: held(name) }], ...(results.length && { results }), first: name === "expiry-warning" || name === "sort" ? "reworded" : name === "daily-digest" ? "added" : "same" });
+/** The rows once reviewers looked at them all, by what they found and how far each of it is. `asks`: promises with one that asks. */
+const reviewedRows = (list: readonly SpecDifferenceEntry[], over: (name: string) => Partial<SpecDraftStatus> = () => ({}), asks: readonly string[] = []) => rowsOf(name => {
+  const mine = list.filter(d => d.id === idOf(name) && !d.older), open = mine.filter(d => !SETTLED.includes(d.state)), far = (d: SpecDifferenceEntry) => (SPEC_LEAST_FAR as readonly SpecDifferenceState[]).indexOf(d.state);
+  const least = [...open].sort((a, b) => far(a) - far(b))[0];
+  return { ...worked(name), review: mine.some(d => d.state === "changed") ? "code" : open.length ? "differs" : "matches",
+    ...(least && { open: { n: open.length, far: least.state, ...(asks.includes(name) && { asks: true as const }), ...(least.round > 1 && { round: least.round }), ...(least.state === "changing" && least.worker && { worker: least.worker }) } }), ...over(name) };
+});
+
+/* ---- Works ---- */
 
 const work = (over: Partial<SpecWork> = {}): SpecWork => ({ key: "w1", draft: "alerts", source: "files", agreed: { state: "ok", lines: 5, replaced: 1, at: at("14:09") },
-  firstWording: { state: "present", at: at("14:20") }, division: { state: "none" }, reports: [], check: { state: "none" }, ...over });
+  firstWording: { state: "present", at: at("14:20") }, division: { state: "none" }, reports: [], ...over });
 const team: Partial<SpecWork> = { division: { state: "present", at: at("14:24") }, reports: [
-  { key: "r-Alerts builder", name: "Alerts builder", promises: NAMES.slice(0, 4).map(idOf), at: at("15:10") },
-  { key: "r-List builder", name: "List builder", promises: NAMES.slice(4).map(idOf), at: at("15:30") },
+  { key: `r-${FIXER}`, name: FIXER, promises: NAMES.slice(0, 4).map(idOf), at: at("15:10") },
+  { key: `r-${LIST}`, name: LIST, promises: NAMES.slice(4).map(idOf), at: at("15:30") },
   { key: "r-Docs builder", name: "Docs builder", promises: [], empty: true },
-] };
-const check: Partial<SpecWork> = { check: { state: "present", at: at("16:30") } };
-const question = (n: number, name: string, state: SpecDifference["state"] = "open", over: Partial<SpecDifference> = {}): SpecDifference => ({ q: `q${n}`, id: idOf(name), row: `g-${name}`, state, ...(state !== "open" && { at: at("16:50") }), ...over });
-const card = (questions: SpecDifference[], phase: "open" | "implementing" | "done" = "open"): Partial<SpecWork> => ({ differences: { card: "al_2", phase, jump: { rowId: ROWS.card }, questions } });
-const three = (...states: SpecDifference["state"][]) => ["expiry-warning", "quiet-hours", "expiring-first"].map((name, i) => question(i + 1, name, states[i] ?? "open"));
+], team: [{ name: FIXER, report: `r-${FIXER}`, promises: 4, met: 4 }, { name: LIST, report: `r-${LIST}`, promises: 2, met: 2 }, { name: "Docs builder", report: "r-Docs builder", promises: 0 }], results: { whole: 6, any: 6, of: 6 } };
+const halfway: Partial<SpecWork> = { ...team, team: [{ name: FIXER, report: `r-${FIXER}`, promises: 4, met: 2 }, { name: LIST, report: `r-${LIST}`, promises: 2, met: 1 }, { name: "Mail builder", promises: 1 }, { name: "Docs builder", report: "r-Docs builder", promises: 0 }], results: countResults(NAMES.map(n => RESULTS[n]!)) };
+/** The end check over 6 promises, 5 agreed lines and the journey, all of it looked at but what `over` says. */
+const progress = (over: Partial<SpecReviewProgress> = {}): SpecReviewProgress => ({ state: "done", begun: true, done: 12, of: 12, promises: { matches: 6, differs: 0, unchecked: 0 }, again: 0,
+  groups: [{ n: 1, promises: 4, reviewed: 4, reviewers: [{ name: "Alerts reviewer", state: "ended" }] }, { n: 2, promises: 2, reviewed: 2, reviewers: [{ name: "List reviewer", state: "ended" }] }],
+  lines: { done: 5, of: 5, open: [] }, links: { done: 3, of: 3 }, journey: { state: "matches", key: "s-journey" }, summary: true, at: at("16:30"), ...over });
+/** The same counted from the rows. */
+const counted = (rows: readonly SessionSpecRow[]): SpecReviewProgress => {
+  const of = (...states: string[]) => rows.filter(r => states.includes(r.drafts[0]!.review!)).length, again = of("code", "words");
+  return progress({ promises: { matches: of("matches"), differs: of("differs"), unchecked: of("unchecked") }, ...(again && { state: "owed" as const, once: true as const, done: 12 - again, again }) });
+};
+const owed = progress({ state: "owed", begun: undefined, done: 0, promises: { matches: 0, differs: 0, unchecked: 0 }, groups: undefined, lines: { done: 0, of: 5, open: [] }, links: undefined, journey: { state: "never" }, summary: undefined, at: undefined });
+const running = progress({ state: "running", done: 6, promises: { matches: 3, differs: 1, unchecked: 0 },
+  groups: [{ n: 1, promises: 2, reviewed: 2, area: "alerts", reviewers: [{ name: "Alerts reviewer", state: "between" }] }, { n: 2, promises: 2, reviewed: 2, area: "alerts", reviewers: [{ name: "Second alerts reviewer", state: "running" }], tooLarge: "one promise rests on the whole notification code, and reading it takes more than one reviewer has room for" }, { n: 4, promises: 2, reviewed: 0, waits: true, reviewers: [] }],
+  lines: { done: 2, of: 5, open: [{ line: "A2", key: "s-A2", state: "differs" }, { line: "A3", key: "s-A3", state: "never" }, { line: "A4", key: "s-A4", state: "never" }, { line: "A5", key: "s-A5", state: "never" }] }, links: { done: 0, of: 3 }, journey: { state: "never" }, summary: undefined });
 
+const landedAt = (clock: string, approved: string): NonNullable<SpecWork["landed"]> => ({ target: "main", commit: "9c41e07", at: at(clock), approvedAt: at(approved) });
+/** This draft's own first landing, which its step, the optional ones and what is left open go by. */
+const official: Partial<SpecWork> = { landed: landedAt("18:12", "18:10") };
+/** A work's differences with both optional steps as the server ticks and places them. */
+const settling = (differing: SpecDifferenceList, o: { over?: boolean; landed?: SpecWork["landed"]; unread?: boolean } = {}): Pick<SpecWork, "differing" | "steps" | "landed"> => {
+  const steps = optionalSteps({ list: differing, texts: differing.list.map(textOf) }, { over: !!o.over || !!o.landed, approvedAt: o.landed?.approvedAt ?? null, known: !o.unread });
+  return { differing, ...(steps && { steps }), ...(o.landed && { landed: o.landed }) };
+};
 const group = (rows: SessionSpecRow[], works: SpecWork[] | undefined, over: Partial<SessionSpecGroup> = {}): SessionSpecGroup =>
   ({ projectKey: "pantry", project: "Pantry", key: "g", worktree: "pantry-expiry-alerts", branch: "feat/expiry-alerts", rows, ...(works && { works }), ...over });
-const view = (groups: SessionSpecGroup[], over: Partial<View> = {}): View => ({ read: "ok", spec: "on", align: "on", endReview: "on", workers: 2, needs: [], groups, gaps: [], ...over });
-const mark = (line?: string, left?: number) => ({ mark: { commit: "3f2a9c1", at: at("17:04"), ...(line && { line }), ...(left !== undefined && { left }) } });
+const view = (groups: SessionSpecGroup[], over: Partial<View> = {}): View => ({ read: "ok", revision: "1", spec: "on", align: "on", endReview: "on", workers: 2, needs: [], groups, gaps: [], ...over });
+const mark = (note?: string) => ({ mark: { commit: "3f2a9c1", at: at("17:04"), ...(note && { note }) } });
 const tree = (over: Partial<SessionWorktreeInfo>): Partial<SessionWorktreeInfo> => ({ path: "/work/pantry-expiry-alerts", branch: "feat/expiry-alerts", status: "active", how: "created", exists: true, hasAgentDir: false, runningWorkers: 0, mergeServed: true, ...over });
-const progress = tree({ readiness: { state: "in-progress", at: 0 } as never }), landedTree = tree({ status: "merged", merge: { target: "main", sha: "9c41e07b2", how: "detected", at: Date.parse(at("18:12")) },
+const inProgress = tree({ readiness: { state: "in-progress", at: 0 } as never }), landedTree = tree({ status: "merged", merge: { target: "main", sha: "9c41e07b2", how: "detected", at: Date.parse(at("18:12")) },
   queue: { id: "mq_1", state: "landed", commit: "3f2a9c1", notes: [], landed: { sha: "9c41e07b2", at: at("18:12") } } as never });
 const landed = { landing: "landed" } as const;
-/** This draft's own first landing, which its step, the optional ones and what is left open go by. */
-const landedAt = (clock: string, approved: string): Partial<SpecWork> => ({ landed: { target: "main", commit: "9c41e07", at: at(clock), approvedAt: at(approved) } });
-const official = landedAt("18:12", "18:10");
-/** Three answers: the first and the last kept as built, the second one to be changed, and how far that got. */
-const FIXED = { fixedAt: at("17:20"), worker: "Alerts builder" }, MATCHES = { step: "matches", at: at("17:40"), ...FIXED, checker: "Second checker", report: "after" } as const;
-const changed = (fix?: SpecDifference["fix"], over: Partial<SpecDifference> = {}) => [question(1, "expiry-warning", "answered", { on: true }), question(2, "quiet-hours", "answered", fix ? { fix, ...over } : { on: true }), question(3, "expiring-first", "answered", { on: true })];
 const ready = tree({ readiness: { state: "ready", at: 0, landing: { state: "ready", commit: "3f2a9c1" }, mark: { commit: "3f2a9c1", at: 0 } } as never });
 /** A commit newer than the mark: the row reads Not marked done. */
 const unmarked = tree({ readiness: { state: "ready", at: 0, notReady: "its chat hasn't marked it done" } as never });
-const three3 = mark("checked; 3 differences not settled", 3);
-const sinceMark = (questions: SpecDifference[]) => { const c = card(questions); return { differences: { ...c.differences!, sinceMark: true as const } }; };
-/** One block with this card. */
-const settling = (differences: Partial<SpecWork>, marked: Partial<SessionSpecGroup>, over: { landed?: Partial<SpecWork>; tree?: Partial<SessionWorktreeInfo>; group?: Partial<SessionSpecGroup>; rows?: (name: string) => Partial<SpecDraftStatus> } = {}): State =>
-  ({ view: view([group(rowsOf(n => ({ ...reported(n), ...(over.landed && landed), ...over.rows?.(n) })), [work({ ...team, ...check, ...differences, ...over.landed })], { ...marked, ...over.group })]), trees: [over.tree ?? (over.landed ? landedTree : ready)] });
+/** What it came to beside the promises' own results. */
+const over = (r: SpecReviewProgress, list: readonly SpecDifferenceEntry[]): SpecReviewProgress =>
+  ({ ...r, promises: { ...r.promises, ...(!list.length && r.promises.matches === 6 && { all: true as const }), ...(list.some(d => d.state.startsWith("settled")) && { settled: true as const }) } });
+/** One block whose review is done, with these differences. `cards: false`: in the reply. */
+const reviewedState = (list: SpecDifferenceEntry[], o: { marked?: boolean; note?: string; landed?: SpecWork["landed"]; tree?: Partial<SessionWorktreeInfo>; group?: Partial<SessionSpecGroup>; differing?: SpecDifferenceList; rows?: (name: string) => Partial<SpecDraftStatus>; asks?: string[]; needs?: SpecNeed[]; view?: Partial<View> } = {}): State => {
+  const rows = reviewedRows(list, n => ({ ...(o.landed && landed), ...o.rows?.(n) }), o.asks), differing = o.differing ?? (list.length ? card(list) : undefined);
+  return { view: view([group(rows, [work({ ...team, review: over(counted(rows), list), ...(differing && settling(differing, { over: o.marked, landed: o.landed, unread: o.group?.landingUnread })), ...(o.landed && { landed: o.landed }) })], { ...((o.marked || o.note) && mark(o.note)), ...o.group })], { needs: o.needs ?? [], ...o.view }),
+    trees: [o.tree ?? (o.landed ? landedTree : o.marked ? ready : inProgress)] };
+};
+const done = { marked: true } as const, main = official.landed;
+/** Three answers: the first and the last kept as built, the second one to be changed, and how far that got. */
+const changed = (state: SpecDifferenceState, over: Partial<SpecDifferenceEntry> = {}) => [gap(1, "expiry-warning", "settled-accepted"), gap(2, "quiet-hours", state, over), gap(3, "expiring-first", "settled-accepted")];
 /** What a copy says was there, and earlier work of the same folder and name that landed. */
 const WAS = { promises: true, firstWording: true, division: true, reports: 2, check: true, checkAt: at("16:30") } as const;
-const before = (key: string, commit: string, over: Partial<SpecEarlier> = {}): SpecEarlier => ({ key, keptAt: at("12:05"), agreed: { state: "ok", lines: 5, replaced: 1 }, promises: 6, was: WAS,
+const KEPT: Partial<SpecWork> = { source: "kept", keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, was: WAS };
+const before = (key: string, commit: string, over: Partial<SpecEarlier> = {}): SpecEarlier => ({ key, keptAt: at("12:05"), agreed: { state: "ok", lines: 5, replaced: 1 }, promises: 6, was: WAS, review: progress(),
   mark: { commit: "77aa001", at: at("12:00") }, landed: { target: "main", commit, at: at("12:10"), approvedAt: at("12:09") }, made: at("09:00"), ...over });
 const read = (n: number): SessionSpecRow[] => Array.from({ length: n }, (_, i) => ({ key: `read-${i}`, id: `§pantry.items/part-${i}`, title: `How items are kept, part ${i + 1}`, projectId: "p1", read: "read", drafts: [] }));
 
 const needs: SpecNeed[] = [
-  { key: "n1", kind: "stopped", name: "Alerts builder", worker: "Worker 1", line: "A3", jump: { rowId: ROWS.stopped }, work: "w1", group: "g" },
+  { key: "n1", kind: "stopped", name: "Alerts builder", worker: "Worker 1", line: "A3", text: "An item added today that expires today: one warning at once, or none?", jump: { rowId: ROWS.stopped }, work: "w1", group: "g" },
   { key: "n2", kind: "waiting", work: "w1", text: "which hours count as night on a weekend?" },
   { key: "n3", kind: "nobody", id: idOf("weekly-email"), title: TITLES["weekly-email"], work: "w1", row: "g-weekly-email", group: "g", text: `${idOf("weekly-email")}: nobody, the mail service isn't in this project` },
   { key: "n4", kind: "question", id: idOf("sort"), title: TITLES.sort, card: "al_1", question: "q3", jump: { rowId: ROWS.said }, row: "g-sort", group: "g" },
 ];
 
+const CREW = ["Alerts builder", "List builder", "Docs builder", "Mail builder", "Phone builder", "Second builder"];
+/** Every first fact of a row, and every second one beside it. */
+const EVERY: [string, Partial<SpecDraftStatus>][] = [
+  ["decide", { review: "differs", open: { n: 1, far: "found", asks: true } }], ["dropped", { review: "never", open: { n: 2, far: "dropped", asks: true } }], ["nobody", { nobody: true }],
+  ["conflict", { status: "conflict", review: "matches" }], ["found", { review: "never", open: { n: 1, far: "found" } }], ["left", { ...landed, open: { n: 1, far: "left" } }],
+  ["still", { review: "differs", open: { n: 2, far: "still", round: 2 } }], ["waiting", { review: "differs", open: { n: 1, far: "waiting" } }], ["to-change", { review: "differs", open: { n: 1, far: "to-change" } }],
+  ["changing", { review: "differs", open: { n: 1, far: "changing", worker: FIXER } }], ["changed", { review: "code", open: { n: 1, far: "changed" } }], ["accepted", { review: "words", open: { n: 1, far: "accepted" } }],
+  ["elsewhere", { review: "matches", open: { n: 1, far: "elsewhere" } }], ["unchecked", { review: "unchecked" }], ["unavailable", { status: "unavailable" }], ["review-unreadable", { review: "review-unreadable" }],
+  ["code-unreadable", { review: "code-unreadable" }], ["words", { review: "words" }], ["code", { review: "code", updating: true }], ["never", { review: "never" }], ["settled", { review: "differs", settled: true }],
+  ["matches", { review: "matches" }], ["current", { review: "matches", status: "current" }], ["landed", landed], ["reverted", { change: "reverted" }],
+];
+const everyRow = EVERY.map(([name, over], i): SessionSpecRow => ({ ...row(name, { change: i % 3 ? "rewritten" : "added", ...over }), title: `Case ${i + 1}, a shelf keeps the order you gave it (${name})` }));
+/** Every state a difference can have, in the server's order. */
+const EVERY_GAP: SpecDifferenceEntry[] = (["asked", "left", "still", "waiting", "accepted", "to-change", "changing", "changing", "changed", "settled-accepted", "settled-changed", "dropped", "not-known", "found", "elsewhere", "settled-before", "settled-before", "settled-mistake"] as const)
+  .map((state, i) => gap(i + 1, NAMES[i % NAMES.length]!, state, { ...(i === 6 && { worker: FIXER }), ...(state === "not-known" && { older: true as const }), ...(state === "found" && { id: "§pantry/alerts", row: undefined, line: "A3" }) }));
+
 export const STATES = {
-  "list-only": { view: view([group([], [work({ firstWording: { state: "none" } })])], { workers: 0 }), trees: [progress], busy: true },
-  "list-unreadable": { view: view([group([], [work({ firstWording: { state: "none" }, agreed: { state: "unreadable", why: "it is a link" } })])], { workers: 0 }), trees: [progress] },
-  written: { view: view([group([...rowsOf(), ...read(2)], [work({ owed: true })])], { workers: 0 }), trees: [progress] },
-  building: { view: view([group([...rowsOf(n => (n === "weekly-email" ? { nobody: true, who: `${idOf(n)}: nobody, the mail service isn't in this project`, first: "same" } : n === "sort" ? { first: "reworded" } : reported(n))), ...read(3)], [work({ ...team, reports: [{ ...team.reports![0]!, promises: NAMES.slice(0, 3).map(idOf) }, { ...team.reports![1]!, promises: [idOf("expiring-first")] }, team.reports![2]!], owed: true })])], { needs }),
-    trees: [progress], busy: true, workers: [{ id: "a1", name: "Alerts builder", status: "waiting", working: false }, { id: "a2", name: "List builder", status: "running", working: true }] },
-  check: { view: view([group(rowsOf(reported), [work({ ...team, ...check })])]), trees: [progress] },
-  differences: { view: view([group(rowsOf(reported), [work({ ...team, ...check, ...card(three()) })])]), trees: [progress] },
-  "one-answered": { view: view([group(rowsOf(reported), [work({ ...team, ...check, ...card([...three("answered"), question(4, "sort", "dropped")]) })])]), trees: [progress] },
-  marked: { view: view([group(rowsOf(reported), [work({ ...team, ...check, ...card([question(1, "expiry-warning", "answered", { on: true }), question(2, "quiet-hours", "answered", { unsettled: true }), question(3, "expiring-first", "open", { unsettled: true })]) })], mark("checked; 2 differences not settled", 2))]),
-    trees: [tree({ readiness: { state: "ready", at: 0, landing: { state: "ready", commit: "3f2a9c1" }, mark: { commit: "3f2a9c1", at: 0 } } as never })] },
+  "list-only": { view: view([group([], [work({ firstWording: { state: "none" } })])], { workers: 0 }), trees: [inProgress], busy: true },
+  "list-unreadable": { view: view([group([], [work({ firstWording: { state: "none" }, agreed: { state: "unreadable", why: "it is a link" } })])], { workers: 0 }), trees: [inProgress] },
+  written: { view: view([group([...rowsOf(), ...read(2)], [work({ review: owed })])], { workers: 0 }), trees: [inProgress] },
+  building: { view: view([group([...rowsOf(n => ({ ...worked(n, n === "sort" ? [...RESULTS.sort!, { name: "Mail builder", said: "stopped", on: "A3" }] : RESULTS[n]), ...(n === "weekly-email" && { nobody: true as const, who: `${idOf(n)}: nobody, the mail service isn't in this project`, reports: undefined, results: undefined, first: "same" as const }) })), ...read(3)],
+    [work({ ...halfway, review: owed })])], { needs }), trees: [inProgress], busy: true, workers: [{ id: "a1", name: FIXER, status: "waiting", working: false }, { id: "a2", name: LIST, status: "running", working: true }] },
+  // Everything built, nobody has looked yet.
+  owed: { view: view([group(rowsOf(n => worked(n)), [work({ ...team, review: owed })])]), trees: [inProgress] },
+  reviewing: { view: view([group(rowsOf(n => ({ ...worked(n), ...(["expiry-warning", "daily-digest", "weekly-email"].includes(n) ? { review: "matches" as const } : n === "quiet-hours" ? { review: "differs" as const, open: { n: 1, far: "found" as const } } : {}) })), [work({ ...team, review: running, differing: onlyFound([gap(2, "quiet-hours")]) })])]),
+    trees: [inProgress], workers: [{ id: "a3", name: "Second alerts reviewer", status: "running", working: true }] },
+  "reviewing-one": { view: view([group(rowsOf(n => worked(n)), [work({ ...team, review: { ...running, done: 0, promises: { matches: 0, differs: 0, unchecked: 0 }, groups: undefined, reviewer: { name: "The reviewer", state: "running" }, links: undefined, lines: { done: 0, of: 5, open: ["A1", "A2", "A3", "A5"].map(line => ({ line, key: `s-${line}`, state: "never" as const })) } } })])]), trees: [inProgress] },
+  /** Everything has its result: one couldn't be checked, nothing differs. */
+  check: reviewedState([], { rows: n => (n === "sort" ? { review: "unchecked" } : {}) }),
+  "all-match": reviewedState([]),
+  // A follow-up, all of it as agreed: one of its promises still lists what earlier work left open.
+  "earlier-open": { view: view([group(rowsOf(n => ({ ...worked(n), review: "matches", ...(n === "quiet-hours" && { open: { n: 1, far: "found" as const } }) })), [work({ ...team, review: progress({ promises: { matches: 6, differs: 0, unchecked: 0, earlier: 1 } }) })], mark())]),
+    trees: [tree({ readiness: { state: "ready", at: 0, landing: { state: "ready", commit: "3f2a9c1" }, mark: { commit: "3f2a9c1", at: 0, reviewed: { matches: 6, differs: 0, unchecked: 0, open: 0, earlier: 1 } } } as never })] },
+  // Found, and the chat still decides what to mend: nothing is put to anybody.
+  found: reviewedState(three(), { differing: onlyFound(three()), rows: n => (["expiry-warning", "quiet-hours", "expiring-first"].includes(n) ? { open: { n: 1, far: "found" } } : {}) }),
+  differences: reviewedState(three()),
+  "one-answered": reviewedState([...three("waiting"), gap(4, "sort", "dropped")], { asks: ["sort"], needs: [{ key: "n9", kind: "disagreement", dropped: true, id: idOf("sort"), title: TITLES.sort, jump: { rowId: ROWS.card }, row: "g-sort", group: "g" }] }),
+  marked: reviewedState(three("settled-accepted", "accepted"), done),
   // What wasn't checked, as long as a real chat writes it: 230 characters.
-  "marked-long": { view: view([group(rowsOf(reported), [work({ ...team, ...check })], mark("Not tapped by hand on a real phone, only in a phone-sized window; the weekly summary with no item in it; a pantry shared by two people who both change the same item; the first alert after the clocks go back; and Firefox and Safari"))]), trees: [tree({ readiness: { state: "ready", at: 0, landing: { state: "ready", commit: "3f2a9c1" }, mark: { commit: "3f2a9c1", at: 0 } } as never })] },
-  "align-off": { view: view([group(rowsOf(reported), [work({ ...team, ...check, reply: { rowId: ROWS.after } })])], { align: "off" }), trees: [progress] },
-  "align-off-landed": { view: view([group(rowsOf(n => ({ ...reported(n), ...landed })), [work({ ...team, ...check, reply: { rowId: ROWS.after }, ...official })], three3)], { align: "off" }), trees: [landedTree] },
-  "align-off-marked": { view: view([group(rowsOf(reported), [work({ ...team, ...check, reply: { rowId: ROWS.after } })], three3)], { align: "off" }), trees: [ready] },
-  "review-off": { view: view([group(rowsOf(reported), [work(team)])], { endReview: "off" }), trees: [progress] },
-  landed: { view: view([group(rowsOf(n => ({ ...reported(n), ...landed })), [work({ ...team, ...check, ...card(three("answered", "open", "open").map(q => (q.state === "open" ? { ...q, unsettled: true } : q))), ...official })], mark("the phone's own notification sound"))]), trees: [landedTree] },
-  kept: { view: view([group(rowsOf(() => landed), [work({ source: "kept", keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, was: WAS, ...card(three("answered", "answered", "dropped"), "done"), ...official })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
+  "marked-long": reviewedState([], { ...done, note: "Not tapped by hand on a real phone, only in a phone-sized window; the weekly summary with no item in it; a pantry shared by two people who both change the same item; the first alert after the clocks go back; and Firefox and Safari" }),
+  "every-row": { view: view([group(everyRow, [work({ ...team, review: progress({ state: "owed", done: 8, again: 3, promises: { matches: 3, differs: 2, unchecked: 1 } }) })])]), trees: [inProgress] },
+  "every-difference": { view: view([group(rowsOf(n => ({ ...worked(n), review: "differs", open: { n: 2, far: "asked" } })), [work({ ...team, review: progress({ promises: { matches: 0, differs: 6, unchecked: 0 } }), ...settling(card(EVERY_GAP), { over: true }) })], mark())]), trees: [ready] },
+  // No promise covers it and its area has no heading yet: it goes by its agreed line, or as the journey's. One more is kept on a heading.
+  uncovered: reviewedState([gap(1, "expiry-warning", "found", { id: undefined, row: undefined, line: "A4" }), gap(2, "quiet-hours", "found", { id: undefined, row: undefined }), gap(3, "expiring-first", "settled-accepted", { unlanded: true, line: "A2" })],
+    { ...done, rows: () => ({ review: "matches", open: undefined }), needs: [{ key: "n5", kind: "disagreement", from: ["A4"], name: "Alerts reviewer", group: "g", work: "w1" }, { key: "n6", kind: "disagreement", from: ["journey"], jump: { rowId: ROWS.said }, group: "g", work: "w1" }, { key: "n7", kind: "stale", both: true, from: ["A2", "promise"], id: idOf("sort"), title: TITLES.sort, name: "another chat", row: "g-sort", group: "g" }] }),
+  // A decision that is asked at once: the words are out of date, and nothing put that to anybody.
+  stale: reviewedState([gap(1, "expiry-warning", "found")], { asks: ["expiry-warning"], differing: onlyFound([gap(1, "expiry-warning")]), needs: [{ key: "n8", kind: "stale", both: true, id: idOf("expiry-warning"), title: TITLES["expiry-warning"], worker: "Worker 3", name: "Alerts reviewer", row: "g-expiry-warning", group: "g" }] }),
+  "review-unread": { view: view([group(rowsOf(n => ({ ...worked(n), review: "review-unreadable" })), [work({ ...team, review: { ...owed, state: "unreadable", unread: { why: "line 14 isn't a record" } } })])]), trees: [inProgress] },
+  "older-check": { view: view([group(rowsOf(n => worked(n, [])), [work({ ...team, results: undefined, team: team.team!.map(({ met: _, ...t }) => t), review: { ...owed, state: "older", report: { state: "present", at: at("16:30") } } })])]), trees: [inProgress] },
+  "older-check-long": { view: view([group(rowsOf(n => worked(n, [])), [work({ ...team, review: { ...owed, state: "older", report: { state: "unreadable", why: "it is 301 KB", tooLong: true } } })])]), trees: [inProgress] },
+  // The card is from before a difference had an identity.
+  "older-card": reviewedState([], { ...done, differing: card([gap(1, "expiry-warning", "not-known", { older: true }), gap(2, "quiet-hours", "asked", { older: true })]) }),
+  "align-off": reviewedState(three(), { differing: inReply(three()), view: { align: "off" } }),
+  "align-off-marked": reviewedState(three("settled-changed"), { ...done, differing: inReply(three("settled-changed")), view: { align: "off" } }),
+  "align-off-landed": reviewedState(three("settled-changed", "left", "left"), { ...done, landed: main, differing: inReply(three("settled-changed", "left", "left")), view: { align: "off" } }),
+  "review-off": { view: view([group(rowsOf(n => worked(n)), [work(team)])], { endReview: "off" }), trees: [inProgress] },
+  "review-off-marked": { view: view([group(rowsOf(n => worked(n)), [work(team)], mark("the phone layout"))], { endReview: "off" }), trees: [ready] },
+  landed: reviewedState(three("settled-accepted", "left", "left"), { note: "the phone's own notification sound", landed: main }),
+  kept: { view: view([group(rowsOf(() => landed), [work({ ...KEPT, review: progress(), ...settling(card(three("settled-accepted", "settled-changed", "settled-accepted"), "done"), { landed: main }) })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
     trees: [tree({ exists: false, gone: "merged" })] },
   // Past 500 promises a kept copy leaves some out, and it holds no wording.
-  "kept-more": { view: view([group([...rowsOf(() => landed), { ...row("mail-setting", { change: "rewritten", ...landed }), title: "Where the mail setting was" }], [work({ source: "kept", promisesNotKept: 12, keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, was: WAS, ...card(three("answered", "answered", "dropped"), "done"), ...official })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
+  "kept-more": { view: view([group([...rowsOf(() => landed), { ...row("mail-setting", { change: "rewritten", ...landed }), title: "Where the mail setting was" }], [work({ ...KEPT, promisesNotKept: 12, review: progress(), ...settling(card(three("settled-accepted", "settled-changed", "settled-accepted"), "done"), { landed: main }) })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
     trees: [tree({ exists: false, gone: "merged" })] },
-  unread: { view: view([group(rowsOf(n => ({ ...reported(n), first: "unknown" })), [work({ firstWording: { state: "unreadable", why: "it holds no file" }, division: { state: "unreadable", why: "it isn't text" }, check: { state: "unreadable", why: "it is 301 KB", tooLong: true },
-    reports: [{ key: "r-Alerts builder", name: "Alerts builder", promises: [], unreadable: { why: "it is a link" } }], reportsUnread: { why: "there are 61, and only the first 50 are read" } })])]), trees: [progress] },
-  several: { view: view([group(rowsOf(reported), [work({ ...team, ...check, ...card(three()) })]),
-    group(["sort", "daily-digest"].map(n => row(n, { draft: "old-sort", check: "current", outcome: "updated" }, "h")), undefined, { key: "h", worktree: "pantry-sorting", branch: "fix/sorting" }),
+  unread: { view: view([group(rowsOf(n => ({ ...worked(n), first: "unknown" })), [work({ firstWording: { state: "unreadable", why: "it holds no file" }, division: { state: "unreadable", why: "it isn't text" }, review: { ...owed, state: "unreadable", unread: { why: "line 14 isn't a record" } },
+    reports: [{ key: `r-${FIXER}`, name: FIXER, promises: [], unreadable: { why: "it is a link" } }], team: [{ name: FIXER, report: `r-${FIXER}`, promises: 0 }], reportsMore: 11 })])]), trees: [inProgress] },
+  several: { view: view([...reviewedState(three()).view.groups,
+    group(["sort", "daily-digest"].map(n => row(n, { draft: "old-sort", review: "matches" }, "h")), undefined, { key: "h", worktree: "pantry-sorting", branch: "fix/sorting" }),
     group([], [work({ key: "w9", draft: "mail", agreed: { state: "ok", lines: 1, replaced: 0 }, firstWording: { state: "none" } })], { key: "k", worktree: "post-mail", branch: "feat/mail-with-a-very-long-branch-name-that-has-to-wrap-somewhere", projectKey: "post", project: "Post" })],
-    { needs: needs.slice(1, 2) }), trees: [progress], busy: true, workers: [{ id: "a2", name: "List builder", status: "running", working: true }] },
-  "two-drafts": { view: view([group([...rowsOf(reported), { ...row("sort", { draft: "mail" }), key: "g-mail", id: "§pantry.mail/send", title: "Sending a list by mail" }], [work({ ...team }), work({ key: "w2", draft: "mail", agreed: { state: "ok", lines: 2, replaced: 0 }, firstWording: { state: "none" } })])]), trees: [progress] },
-  "card-without-list": { view: view([group(rowsOf(), [work({ agreed: { state: "none" }, firstWording: { state: "none" }, ...card(three("answered")) })])]), trees: [progress] },
-  many: { view: view([group([...rowsOf(reported), ...Array.from({ length: 28 }, (_, i): SessionSpecRow => ({ key: `m${i}`, id: `§pantry.items/kept-with-a-long-name-${i}`, title: `An item keeps its shelf, its box and its note, case ${i + 1}`, projectId: "p1",
-    drafts: [{ draft: "alerts", change: i % 2 ? "added" : "rewritten", status: "pending", landing: "unknown", check: "never", ...(i % 5 ? {} : { first: "reworded" as const }) }] }))], [work({ ...team, ...check, ...card(three()) })])]), trees: [progress] },
+    { needs: needs.slice(1, 2) }), trees: [inProgress], busy: true, workers: [{ id: "a2", name: LIST, status: "running", working: true }] },
+  "two-drafts": { view: view([group([...rowsOf(n => worked(n)), { ...row("sort", { draft: "mail" }), key: "g-mail", id: "§pantry.mail/send", title: "Sending a list by mail" }], [work({ ...team }), work({ key: "w2", draft: "mail", agreed: { state: "ok", lines: 2, replaced: 0 }, firstWording: { state: "none" } })])]), trees: [inProgress] },
+  "card-without-list": { view: view([group(rowsOf(), [work({ agreed: { state: "none" }, firstWording: { state: "none" }, ...settling(card(three("waiting"))) })])]), trees: [inProgress] },
+  many: { view: view([group([...reviewedRows(three()), ...Array.from({ length: 28 }, (_, i): SessionSpecRow => ({ key: `m${i}`, id: `§pantry.items/kept-with-a-long-name-${i}`, title: `An item keeps its shelf, its box and its note, case ${i + 1}`, projectId: "p1",
+    drafts: [{ draft: "alerts", change: i % 2 ? "added" : "rewritten", status: "pending", landing: "unknown", review: i % 7 ? "matches" : "unchecked", ...(i % 5 ? {} : { first: "reworded" as const }) }] }))], [work({ ...team, review: progress({ done: 40, of: 40, promises: { matches: 27, differs: 3, unchecked: 4 } }), ...settling(card(three())) })])]), trees: [inProgress] },
   // Changed only by shell: the draft says what changed, and the chat's record nothing. Its longest promise is LONG_PROMISE.
-  long: { view: view([group([{ ...row("how-it-warns", { change: "rewritten", first: "reworded", reports: [...["Alerts builder", "List builder", "Docs builder", "Mail builder", "Phone builder", "Second checker"].map(name => ({ report: `r-${name}`, name, met: "yes" as const }))] }), title: "How a warning is chosen, and what it says" },
-    { ...row("every-word", { change: "rewritten" }), title: "Every word of the `alerts` screen" }, { ...row("put-back", { change: "reverted", first: "removed" }), title: "A list by post" }, ...rowsOf(() => ({})), ...Array.from({ length: 24 }, (_, i): SessionSpecRow => ({ key: `u${i}`, id: `§pantry.items/unrecorded-${i}`, title: `Shelf ${i + 1} keeps its own order`, projectId: "p1", drafts: [{ draft: "alerts", change: i % 3 ? "rewritten" : "added", status: "pending", landing: "unknown", check: "never" }] }))],
-    [work({ ...team, ...check, reports: ["Alerts builder", "List builder", "Docs builder", "Mail builder", "Phone builder", "Second checker"].map(name => ({ key: `r-${name}`, name, promises: [idOf("how-it-warns")], at: at("15:10") })) })])]), trees: [progress] },
-  // The differences come after the mark (§app.subagents-pane/spec-tab-work): the optional pair in front of Landed or after it.
-  "just-marked": settling(card(three().map(q => ({ ...q, unsettled: true }))), three3),
-  // As a real chat leaves it: each of them reviewed too, and the review says that it differs.
-  "just-marked-reviewed": settling(card(three().map(q => ({ ...q, unsettled: true }))), three3, { rows: n => (n === "expiry-warning" || n === "quiet-hours" || n === "expiring-first" ? { check: "current", outcome: "disagreement", optional: true } : { check: "current", outcome: "updated" }) }),
-  "being-changed": settling(sinceMark(changed({ step: "sent", at: at("17:10"), worker: "Alerts builder" }, { unsettled: true })), three3),
-  "not-checked-again": settling(sinceMark(changed({ step: "fixed", at: at("17:20"), ...FIXED }, { unsettled: true })), three3, { tree: unmarked }),
-  changed: settling(card(changed(MATCHES)), mark()),
-  "changed-landed": settling(card(changed(MATCHES)), mark(), { landed: official }),
-  "landed-changed": settling(card(changed(MATCHES)), mark(), { landed: landedAt("17:00", "16:55") }),
-  "still-differs": settling(sinceMark([...changed({ ...MATCHES, step: "differs", over: true }), question(4, "quiet-hours", "open", { unsettled: true })]), three3, { tree: unmarked }),
-  "landed-newer": settling(sinceMark(changed({ step: "fixed", at: at("17:20"), ...FIXED }, { unsettled: true })), three3, { landed: landedAt("17:08", "17:06"), tree: unmarked }),
-  "said-checked": settling(card(changed({ ...MATCHES, report: "before" })), mark()),
-  "all-accepted": settling(card(changed()), mark()),
-  "history-unread": settling(card(changed()), mark(), { group: { landingUnread: true } }),
-  "landed-no-mark": settling(card(three().map(q => ({ ...q, unsettled: true }))), {}, { landed: official }),
+  long: { view: view([group([{ ...row("how-it-warns", { change: "rewritten", first: "reworded", reports: CREW.map(name => ({ report: `r-${name}`, name })), results: CREW.map(name => ({ name, said: "met" as const })) }), title: "How a warning is chosen, and what it says" },
+    { ...row("every-word", { change: "rewritten" }), title: "Every word of the `alerts` screen" }, { ...row("put-back", { change: "reverted", first: "removed" }), title: "A list by post" }, ...rowsOf(() => ({})), ...Array.from({ length: 24 }, (_, i): SessionSpecRow => ({ key: `u${i}`, id: `§pantry.items/unrecorded-${i}`, title: `Shelf ${i + 1} keeps its own order`, projectId: "p1", drafts: [{ draft: "alerts", change: i % 3 ? "rewritten" : "added", status: "pending", landing: "unknown", review: "never" }] }))],
+    [work({ ...team, results: { whole: 1, any: 1, of: 32 }, reports: CREW.map(name => ({ key: `r-${name}`, name, promises: [idOf("how-it-warns")], at: at("15:10") })), team: CREW.map(name => ({ name, report: `r-${name}`, promises: 1, met: 1 })) })])]), trees: [inProgress] },
+  // The differences come after the mark: the optional pair in front of Landed or after it.
+  "just-marked": reviewedState(three(), done),
+  "to-be-released": reviewedState(three("waiting", "waiting", "waiting"), done),
+  "being-changed": reviewedState(changed("changing", { worker: FIXER }), done),
+  "not-reviewed-again": reviewedState(changed("changed", { worker: FIXER }), { ...done, tree: unmarked }),
+  changed: reviewedState(changed("settled-changed"), done),
+  "changed-landed": reviewedState(changed("settled-changed"), { ...done, landed: main }),
+  "landed-changed": reviewedState(changed("settled-changed"), { ...done, landed: landedAt("17:00", "16:55") }),
+  "still-differs": reviewedState(changed("still"), { ...done, tree: unmarked }),
+  "landed-newer": reviewedState(changed("changed", { worker: FIXER }), { ...done, landed: landedAt("17:08", "17:06"), tree: unmarked }),
+  "all-accepted": reviewedState(three("settled-accepted", "settled-accepted", "settled-accepted"), done),
+  "history-unread": reviewedState(three("settled-accepted", "settled-accepted", "settled-accepted"), { ...done, group: { landingUnread: true } }),
+  "landed-no-mark": reviewedState(three("left", "left", "left"), { landed: main }),
+  // Landed before any review was divided, and reviewed afterwards: nothing is counted, and what is on record can be opened.
+  "landed-uncounted": { view: view([group(rowsOf(() => landed), [work({ ...team, landed: main, review: progress({ state: "uncounted", begun: undefined, done: 0, of: 0, promises: { matches: 0, differs: 0, unchecked: 0 }, groups: undefined, links: undefined, summary: undefined,
+    reviewer: { name: "Alerts reviewer", state: "ended" }, lines: { done: 0, of: 0, open: [{ line: "A2", key: "s-A2", state: "differs" }] } }) })])]), trees: [landedTree] },
   // A later draft in a folder and on a branch that were used before.
-  "earlier-mark": { view: view([group(rowsOf(), [work({ earlierMark: true, owed: true })], mark())]), trees: [tree({ readiness: { state: "in-progress", at: 0 } as never })] },
-  "card-taken-over": { view: view([group(rowsOf(), [work({ owed: true, made: at("18:00"), differences: { card: "al_2", phase: "open", earlier: true, jump: { rowId: ROWS.card }, questions: [question(1, "expiry-warning", "answered", { on: true }), question(2, "quiet-hours", "answered", { fix: MATCHES })] } })])]), trees: [progress] },
-  // The same with the first work's line above it; then two such lines above work that is itself cleaned up, one of them never landed.
-  earlier: { view: view([group(rowsOf(), [work({ owed: true, made: at("18:00"), earlier: [before("e1", "9c41e07")], differences: { card: "al_2", phase: "open", earlier: true, jump: { rowId: ROWS.card }, questions: [question(1, "expiry-warning", "answered", { on: true }), question(2, "quiet-hours", "answered", { fix: MATCHES })] } })])]), trees: [progress] },
-  "earlier-two": { view: view([group(rowsOf(() => landed), [work({ source: "kept", keptAt: at("17:05"), firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, was: WAS, made: at("15:00"), ...official,
-    earlier: [before("e1", "", { mark: undefined, landed: undefined, was: { promises: true, reports: 1 }, agreed: { state: "ok", lines: 2, replaced: 0, cut: true }, promises: 1 }), before("e2", "5d20b18")] })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]), trees: [tree({ exists: false, gone: "merged" })] },
-  // Gone before any check: Built alone has a dash.
-  "gone-before-check": { view: view([group(rowsOf(() => ({ status: "unavailable" })), [work({ source: "kept", keptAt: at("15:35"), firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, was: { promises: true, firstWording: true, division: true, reports: 2 } })], { gone: true })]), trees: [tree({ exists: false, gone: "removed" as never })] },
-  // The folder stands, and the list, the division, both reports and the check's report are gone from it.
-  "parts-gone": { view: view([group(rowsOf(), [work({ keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1 }, firstWording: { state: "none" }, was: WAS })], mark())]), trees: [ready] },
+  "earlier-mark": { view: view([group(rowsOf(), [work({ earlierMark: true, review: owed })], mark())]), trees: [inProgress] },
+  // The first work's line above it, which keeps its own Differences and Fixes; then two such lines above work that is itself cleaned up, one of them never landed.
+  earlier: { view: view([group(rowsOf(), [work({ review: owed, made: at("18:00"), earlier: [before("e1", "9c41e07", { landed: main!, ...settling(card(changed("settled-changed"), "done"), { landed: main }) })] })])]), trees: [inProgress] },
+  "earlier-two": { view: view([group(rowsOf(() => landed), [work({ ...KEPT, agreed: { state: "ok", lines: 5, replaced: 1 }, review: progress(), made: at("15:00"), ...official,
+    earlier: [before("e1", "", { mark: undefined, landed: undefined, review: undefined, was: { promises: true, reports: 1 }, agreed: { state: "ok", lines: 2, replaced: 0, cut: true }, promises: 1 }), before("e2", "5d20b18", settling(card(three("left", "settled-accepted", "settled-accepted"), "implementing"), { landed: landedAt("12:10", "12:09") }))] })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]), trees: [tree({ exists: false, gone: "merged" })] },
+  // Gone before any check.
+  "gone-before-check": { view: view([group(rowsOf(() => ({ status: "unavailable" })), [work({ ...KEPT, keptAt: at("15:35"), agreed: { state: "ok", lines: 5, replaced: 1 }, was: { promises: true, firstWording: true, division: true, reports: 2 } })], { gone: true })]), trees: [tree({ exists: false, gone: "removed" as never })] },
+  // The folder stands, and the list, the division and both reports are gone from it.
+  "parts-gone": { view: view([group(reviewedRows([]), [work({ keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1 }, firstWording: { state: "none" }, was: WAS, review: progress() })], mark())]), trees: [ready] },
 } satisfies Record<string, State>;
 export type StateName = keyof typeof STATES;
 
@@ -165,22 +280,20 @@ const BUILT: Record<string, string> = {
 /** A worker's report as the page's rows have it: the promises it covers, met as its row says. */
 const reportText = (view: View, key: string) => `# Report: ${key.slice(2)}\n\n${Object.keys(BUILT).flatMap(n => {
   const mine = view.groups.flatMap(g => g.rows).filter(r => r.id === idOf(n)).flatMap(r => r.drafts.flatMap(d => d.reports ?? [])).find(r => r.report === key);
-  return mine ? [`## ${idOf(n)}\n\n- **Built**: ${BUILT[n]}.\n- **Met**: ${mine.met === "yes" ? "yes" : n === "expiry-warning" ? "yes, for items that have an expiry date" : "the first part only"}\n- **Not checked**: a real phone.\n`] : [];
+  return mine ? [`## ${idOf(n)}\n\n- **Built**: ${BUILT[n]}.\n- **Chose**: ${n === "expiry-warning" ? "items with no date stay quiet, since a guess would be wrong" : "nothing beyond the promise"}.\n- **Not checked**: a real phone.\n`] : [];
 }).join("\n")}`;
 const CHECK = `# End check\n\nChecked at 3f2a9c1 against the agreed list.\n\n| Promise | Matches | Where it differs |\n|---|---|---|\n| ${idOf("expiry-warning")} | in part | items saved before this update have no date |\n| ${idOf("quiet-hours")} | no | the screen still lights up |\n| ${idOf("expiring-first")} | in part | pinned items have an order of their own |\n\n1. Read every line of the list.\n2. Ran the app, see ${LONG}\n\n\`\`\`sh\npnpm test  # 48 files, and a very long line that has to wrap because nothing here may scroll sideways at all\n\`\`\`\n`;
-const words = (n: number, topic: string, ask: string, over: Partial<SpecDifferenceWords> = {}): SpecDifferenceWords => ({ q: `q${n}`, topic, ask,
-  context: "You agreed (A1): a warning three days before anything expires. Built: only items with an expiry date get one.",
-  options: [{ label: "Accept as built", tradeoff: "Older items stay quiet until you add a date. The promise will say so." }, { label: "Ask for the date", tradeoff: "Opening an older item asks when it expires." }],
-  recommended: { choice: "Accept as built", why: "A guessed date would warn on the wrong day." }, ...over });
-const DIFFERENCES: SpecDifferenceWords[] = [
-  words(1, "Older items get no warning", "Items saved before this update have no expiry date, so they get no warning. Accept that, or ask for the date?", { answer: { text: "Accept as built", option: "Accept as built" } }),
-  words(2, "Notifications at night", "At night the notification still arrives, silently, and the screen lights up. Is silent enough?", { answer: { text: "Hold it until 7, but only on weekdays" },
-    context: "You agreed (A2): nothing buzzes at night. Built: it arrives without a sound.", options: [{ label: "Silent is enough", tradeoff: "The screen may light up at night. The promise will say so." }, { label: "Hold it until 7", tradeoff: "Nothing arrives at night; you read it in the morning." }],
-    recommended: { choice: "Hold it until 7", why: "A lit screen can wake you too." } }),
-  words(3, "Order of pinned items", "Pinned items are ordered soonest first, whatever your sort is. Keep that?", { dropped: "Pinned items follow your sort now, so nothing differs",
-    context: "You agreed (A5): your sort stays, and what's expiring goes to the top. Built: the pinned items have an order of their own.", options: [{ label: "Accept as built", tradeoff: "What expires first is always on top." }, { label: "Use my sort there too", tradeoff: "You may have to look for what expires first." }] }),
-  words(4, "The arrow on the `sort` button", "The arrow points the other way now. Keep that?", { dropped: "It was turned back before you saw it", context: "Nothing was agreed on the arrow." }),
-];
+/** Every review of a promise, an agreed line or the journey, as its row has it: newest first. */
+function reviewsOf(state: string | undefined, gaps: readonly SpecDifferenceEntry[], promise: boolean): SpecSignOff[] {
+  if (state === "review-unreadable" || state === "never" || !state) return [];
+  const found = gaps.map(d => d.key), first: SpecSignOff = { key: "s1", at: at("16:10"), reviewer: "Alerts reviewer", as: "team", verdict: found.length ? "differs" : state === "unchecked" ? "unchecked" : "matches",
+    words: "earlier", tried: [{ how: "test", what: "pnpm test alerts, 48 files" }, { how: "ran", what: "added an item that expires in 3 days, on a phone-sized window" }, { how: "read", what: "src/alerts/daily.ts" }], found, ...(state === "unchecked" && { why: "The notification can't be seen without a phone." }) };
+  if (state === "words" || state === "code") return [first];
+  return [{ ...first, key: "s2", at: at("17:40"), reviewer: REVIEWER, as: "reviewer", words: "now" }, { ...first, key: "s0", at: at("15:50"), reviewer: FIXER, as: "worker", verdict: "matches", tried: [{ how: "read", what: "src/alerts/quiet.ts" }], found: [], counts: false },
+    ...(promise ? [{ key: "s-old", as: "chat" as const, verdict: "differs" as const, older: "stale" as const, found: [] }] : [])];
+}
+const wholeOf = (list: readonly SpecDifferenceEntry[]): SpecDifferenceWhole[] => list.map(d => ({ ...d, ...textOf(d) }));
+const SUMMARY = "# What the review came to\n\nTwo groups, and one more look at the links between them.\n\n- The alerts match, but for the screen at night.\n- Nobody tried a real phone.\n";
 /** One part's words, for the state on the page: they never tell another story than its rows do. */
 export function partOf(ask: URLSearchParams, view: View): SpecPart {
   const lines = (n: number) => AGREED.filter(b => b.kind === "chat" || (b.kind === "line" && Number(b.id.slice(1)) <= n));
@@ -190,7 +303,15 @@ export function partOf(ask: URLSearchParams, view: View): SpecPart {
     case "division": return { read: "ok", part: "division", text: `# Division\n\n${NAMES.map(n => `- ${idOf(n)} — ${n === "weekly-email" && nobody ? "nobody, the mail service isn't in this project" : n === "sort" || n === "expiring-first" ? "List builder" : "Alerts builder"}`).join("\n")}\n` };
     case "check": return { read: "ok", part: "check", text: CHECK };
     case "report": return { read: "ok", part: "report", text: reportText(view, ask.get("report")!) };
-    default: return { read: "ok", part: "differences", title: "3 places where this work differs from what you agreed", summary: "Three places differ.", questions: DIFFERENCES };
+    case "summary": return { read: "ok", part: "summary", text: SUMMARY, at: at("16:30") };
+    case "review": {
+      const line = ask.get("subject")!.slice(2), gaps = line === "A2" ? [gap(2, "quiet-hours", "found", { line: "A2" })] : [];
+      return { read: "ok", part: "review", revision: view.revision, reviews: reviewsOf(line === "journey" ? "matches" : line === "A2" ? "differs" : "never", gaps, false), differences: wholeOf(gaps) };
+    }
+    default: {
+      const works = view.groups.flatMap(g => g.works ?? []), mine = [...works, ...works.flatMap(w => w.earlier ?? [])].find(w => w.key === ask.get("work"));
+      return { read: "ok", part: "differing", revision: view.revision, differences: (mine?.differing?.list ?? []).map(textOf) };
+    }
   }
 }
 /** A promise as long as Sova's own: many paragraphs, a list, and tables; a few places in it differ. */
@@ -237,7 +358,9 @@ export function detailOf(view: View, key: string): SessionSpecDetail {
   if (key === "g-put-back") return { read: "ok", events: [], drafts: mine.drafts.map(d => ({ ...d, before: `${title}Nothing goes by post.`, after: `${title}Nothing goes by post.`, firstWords: `${title}The app sends a list by post every week.` })) };
   if (view.groups.some(g => g.rows.some(r => r.key === "g-how-it-warns"))) return { read: "ok", events: [], drafts: mine.drafts.map(d => ({ ...d,
     ...(d.change !== "added" && { before: title + (d.first ? LONG_PROMISE(false) : "Every shelf had one order.") }), ...(d.change !== "removed" && { after: title + (d.first ? LONG_PROMISE(true) : "A shelf keeps the order you gave it.") }), ...(d.first && { firstWords: title + LONG_PROMISE(false) }) })) };
-  return { read: "ok", events: [{ actor: "Worker 1", at: at("14:31"), draft: "alerts", kind: "change", change: "added" }, { actor: "Chat", at: at("14:35"), draft: "alerts", kind: "intent", reason: "A warning is only useful while there is time to use the item." }],
+  const gaps = view.groups.flatMap(g => g.works ?? []).flatMap(w => w.differing?.list ?? []).filter(d => d.id === mine.id && !d.older), reviews = reviewsOf(mine.drafts[0]!.review, gaps, true);
+  const looked = [...reviews].reverse().map((r): SpecActivity => ({ actor: r.reviewer ?? "Chat", ...(r.at && { at: r.at }), draft: "alerts", kind: "review", ...(r.older ? { older: r.older } : { verdict: r.verdict }), ...(r.counts === false && { counts: false as const }) }));
+  return { read: "ok", ...(reviews.length && { reviews, differences: wholeOf(gaps) }), events: [{ actor: "Worker 1", at: at("14:31"), draft: "alerts", kind: "change", change: "added" }, { actor: "Chat", at: at("14:35"), draft: "alerts", kind: "intent", reason: "A warning is only useful while there is time to use the item." }, ...looked],
     drafts: mine.drafts.map(d => ({ ...d, ...(d.change === "added" ? {} : { before: `${title}The list sorts by name, and by nothing else.` }), ...(d.change === "removed" ? {} : { after: `${title}The app warns you 3 days before an item expires, if it has an expiry date.` }),
       ...(d.first && { firstWords: d.first === "added" ? "" : `${title}The app warns you 3 days before any item expires.` }), reason: "A warning is only useful while there is time to use the item." })) };
 }
@@ -258,7 +381,7 @@ export function writeChat(dirs: { agentDir: string; work: string }): { path: str
   const text = (t: string) => [{ type: "text", text: t }];
   const filler = (n: number) => Array.from({ length: 14 }, (_, i) => ({ id: `f${n}${String(i).padStart(6, "0")}`, message: { role: i % 2 ? "assistant" : "user", content: text(`${i % 2 ? "Working on" : "Then do"} step ${n}.${i + 1}. `.repeat(8)) } }));
   const doc = { id: "al_2", title: "3 places where this work differs from what you agreed", summary: "Three places differ.", findings: [], approach: [], rejected: [], phase: "open", differences: { draft: "alerts" }, next: { f: 1, a: 1, x: 1, q: 4 }, rev: 1, createdAt: at("16:32"), updatedAt: at("16:32"),
-    questions: DIFFERENCES.slice(0, 3).map(({ q, topic, ask, context, options, recommended }) => ({ id: q, topic, ask, context, options, recommendation: recommended, spec: idOf("quiet-hours") })) };
+    questions: three().map(textOf).map(({ topic, agreed, built, question }, i) => ({ id: `q${i + 1}`, topic, ask: question!.ask, context: `You agreed: ${agreed} Built: ${built}`, options: question!.options, recommendation: { choice: question!.options[0]!.label, why: "It costs the least now." }, spec: idOf("quiet-hours") })) };
   const plain = { ...doc, id: "al_1", title: "Expiry alerts for the pantry", differences: undefined, questions: doc.questions.slice(0, 1) };
   const align = (id: string, d: object) => [
     { id: `${id.slice(0, 7)}a`, message: { role: "assistant", content: [{ type: "toolCall", id: `call-${id}`, name: "align", arguments: { ops: [{ op: "create" }] } }] } },
@@ -295,7 +418,8 @@ export function writeChat(dirs: { agentDir: string; work: string }): { path: str
 
 /* ---- The page ---- */
 
-export interface Shown extends Opened { say(state: State): void; parts: string[] }
+/** `part`: what becomes of a part's answer on its way, for a test of two reads that don't match. */
+export interface Shown extends Opened { say(state: State): void; parts: string[]; part?: (answer: SpecPart) => SpecPart }
 /** Registers the server and Chrome for the calling test file. `show`: the Spec tab of the chat, answering with a state;
     `say` changes the answer for the next read; `path`: another chat than the written one (`chat.answered`). */
 export function workHarness() {
@@ -315,12 +439,13 @@ export function workHarness() {
     const parts: string[] = [];
     // A read answers what stood when the page asked, however late it comes: what is said after that takes another read.
     const asked = new WeakMap<Request, State>();
+    const shown: { o?: Shown } = {};
     const o = await h.open(width, { path, setup: async page => {
       page.on("request", request => void asked.set(request, now));
       await page.route(u => u.pathname === "/api/sessions/spec", route => {
         const ask = new URL(route.request().url()).searchParams, { view } = asked.get(route.request()) ?? now;
         if (ask.has("part")) parts.push([ask.get("part"), ask.get("work"), ask.get("report")].filter(Boolean).join(" "));
-        return route.fulfill({ json: ask.has("part") ? partOf(ask, view) : ask.has("detail") ? detailOf(view, ask.get("detail")!) : view });
+        return route.fulfill({ json: ask.has("part") ? (shown.o?.part ?? (a => a))(partOf(ask, view)) : ask.has("detail") ? detailOf(view, ask.get("detail")!) : view });
       });
       await page.route(u => u.pathname === "/api/insights/session", async route => {
         const body = await (await route.fetch()).json();
@@ -332,7 +457,7 @@ export function workHarness() {
       });
     } });
     await h.openSpec(o);
-    return Object.assign(o, { parts, say: (state: State) => { now = state; } });
+    return shown.o = Object.assign(o, { parts, say: (state: State) => { now = state; } });
   }
   return { h, chat, show };
 }

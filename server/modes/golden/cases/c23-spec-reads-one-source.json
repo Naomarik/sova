@@ -57,8 +57,7 @@
     "read_link",
     "spec",
     "agent_ops",
-    "team_ops",
-    "spec_review"
+    "team_ops"
    ],
    "entries": [
     {
@@ -94,9 +93,9 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
-        "mode": "@d730952ce1238152"
+        "mode": "@5daf58a16a2be187"
        },
-       "toolsAdded": "@715d23cce418f243"
+       "toolsAdded": "@a0e8692d448b030c"
       },
       {
        "role": "user",
@@ -206,7 +205,7 @@
         },
         {
          "type": "text",
-         "text": "@2677a7c331254b10"
+         "text": "@edf0e03c51138b7a"
         }
        ],
        "isError": false
@@ -274,10 +273,18 @@
     "read_link",
     "spec",
     "agent_ops",
-    "team_ops",
-    "spec_review"
+    "team_ops"
    ],
    "entries": [
+    {
+     "type": "custom",
+     "customType": "mode-head",
+     "data": {
+      "v": 1,
+      "style": "pm",
+      "endReview": true
+     }
+    },
     {
      "type": "message",
      "message": {
@@ -289,9 +296,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
-       "mode": "@d730952ce1238152"
+       "mode": "@5daf58a16a2be187"
       },
-      "toolsAdded": "@e77deb1ce7c7afde"
+      "toolsAdded": "@242381c74c0d61ef"
      }
     }
    ],
@@ -358,8 +365,7 @@
     "read_link",
     "spec",
     "agent_ops",
-    "team_ops",
-    "spec_review"
+    "team_ops"
    ],
    "entries": [
     {
@@ -395,9 +401,9 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
-        "mode": "@d730952ce1238152"
+        "mode": "@5daf58a16a2be187"
        },
-       "toolsAdded": "@715d23cce418f243"
+       "toolsAdded": "@a0e8692d448b030c"
       },
       {
        "role": "user",
@@ -506,7 +512,7 @@
         },
         {
          "type": "text",
-         "text": "@2677a7c331254b10"
+         "text": "@edf0e03c51138b7a"
         }
        ],
        "isError": false
@@ -574,10 +580,18 @@
     "read_link",
     "spec",
     "agent_ops",
-    "team_ops",
-    "spec_review"
+    "team_ops"
    ],
    "entries": [
+    {
+     "type": "custom",
+     "customType": "mode-head",
+     "data": {
+      "v": 1,
+      "style": "pm",
+      "endReview": true
+     }
+    },
     {
      "type": "message",
      "message": {
@@ -589,9 +603,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
-       "mode": "@d730952ce1238152"
+       "mode": "@5daf58a16a2be187"
       },
-      "toolsAdded": "@e77deb1ce7c7afde"
+      "toolsAdded": "@242381c74c0d61ef"
      }
     }
    ],
@@ -658,8 +672,7 @@
     "read_link",
     "spec",
     "agent_ops",
-    "team_ops",
-    "spec_review"
+    "team_ops"
    ],
    "entries": [
     {
@@ -695,9 +708,9 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
-        "mode": "@d730952ce1238152"
+        "mode": "@5daf58a16a2be187"
        },
-       "toolsAdded": "@715d23cce418f243"
+       "toolsAdded": "@a0e8692d448b030c"
       },
       {
        "role": "user",
@@ -757,7 +770,7 @@
         },
         {
          "type": "text",
-         "text": "@2677a7c331254b10"
+         "text": "@edf0e03c51138b7a"
         }
        ],
        "isError": false
@@ -829,10 +842,18 @@
     "read_link",
     "spec",
     "agent_ops",
-    "team_ops",
-    "spec_review"
+    "team_ops"
    ],
    "entries": [
+    {
+     "type": "custom",
+     "customType": "mode-head",
+     "data": {
+      "v": 1,
+      "style": "pm",
+      "endReview": true
+     }
+    },
     {
      "type": "message",
      "message": {
@@ -844,9 +865,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
-       "mode": "@d730952ce1238152"
+       "mode": "@5daf58a16a2be187"
       },
-      "toolsAdded": "@e77deb1ce7c7afde"
+      "toolsAdded": "@242381c74c0d61ef"
      }
     }
    ],

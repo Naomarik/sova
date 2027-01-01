@@ -136,7 +136,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
   CRASH_RESUME_TEXT,
   KNOBS,
@@ -164,6 +164,7 @@ import {
   tokenOf,
   userBus,
 } from "./lib.mjs";
+import { CLAIMS_POINTER, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { alive, ancestors, cgroupDirOf, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
 
 /** A code root of the trial's own (SOVA_CHAT_CODE_ROOT), in the checkout's gitignored .cache: on the checkout's
@@ -178,7 +179,7 @@ const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback;
 };
-const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "hermetic", "tyourclick", "tprofile"];
+const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "trv1", "trv2", "trv3", "trv4", "trv5", "trv6", "trv7", "trv8", "trv9", "hermetic", "tyourclick", "tprofile"];
 const valued = new Set(["--port", "--scratch", "--slice", "--model", "--auth", "--mode", "--driver"]);
 const asked = argv.filter((a, i) => !a.startsWith("--") && !valued.has(argv[i - 1]));
 for (const a of asked) if (![...ALL, "plumbing", "serve", "real", "all"].includes(a)) (console.error(`unknown check ${a}; checks: ${ALL.join(" ")} real`), process.exit(2));
@@ -4260,7 +4261,558 @@ async function jobWakesWorker(name, idleMs) {
 const tj6 = () => jobWakesWorker("tj6", 120000);
 const tj6b = () => jobWakesWorker("tj6b", 4000);
 
-const table = { tyourclick, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
+// ---- the review tool, served by the server (server/review-callers.ts, server/spec-work/) ----------------------------
+// Who is offered `spec_review`, whose call the server takes it for, and a reviewer's seat through everything that ends
+// or replaces a process. What each operation says and saves is server/spec-work's own tests'.
+const RV_DRAFT = "rules";
+/** A project with a draft that changes two promises under one agreed line, in the trial's folder: made by the spec tools, so they take it. */
+function reviewProject(root = proj, { draft = true, name = RV_DRAFT } = {}) {
+  const put = (rel, body) => {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), body);
+  };
+  const words = (at, more) => { for (const n of ["prices", "tax"]) put(`${at}/claims/shop/${n}.md`, `# \u00a7shop/${n} \u2014 ${n}\n\nThe ${n} is shown${more}.\n`); };
+  put(`.sova/spec/${ROOT_FILE}`, `${JSON.stringify({ formatVersion: 2, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] }, claims: CLAIMS_POINTER }, null, 2)}\n`);
+  for (const n of ["prices", "tax"]) {
+    put(`${n}.txt`, n);
+    put(`.sova/spec/claims/shop/${n}.json`, `${JSON.stringify({ [`\u00a7shop/${n}`]: { kind: "behavior", authority: "accepted", code: [`${n}.txt`], requires: [] } }, null, 2)}\n`);
+  }
+  words(".sova/spec", "");
+  if (!draft) return;
+  execFileSync(process.execPath, [join(ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs"), "new", name, "--root", root, "--json", "--write"], { stdio: ["ignore", "ignore", "inherit"] });
+  const at = `.sova/spec/drafts/${name}`;
+  words(`${at}/spec`, " in words");
+  put(`${at}/agreed.md`, 'Replies are message ids in chat 01a2b3c4-aaaa-7bbb-8ccc-000000000001.\n\n- A1. You said (bbbb2222): "in words".\n');
+}
+const rv = (o) => `[call spec_review ${JSON.stringify(o)}]`;
+const rvText = (e) => (e ? `${e.message.isError ? "ERROR " : ""}${(e.message.content ?? []).map((x) => x.text ?? "").join("")}` : "no result");
+const rvShort = (e) => rvText(e).replace(/\s+/g, " ").slice(0, 200);
+const rvResults = (path) => toolResults(path).filter((e) => e.message.toolName === "spec_review");
+const rvSpec = (path, on) => post(`/api/mode?path=${encodeURIComponent(path)}`, { minorModes: on ? ["spec"] : [] });
+/** Whether the chat's process was offered the tool, by its newest model request. */
+const rvOffered = (path) => mockLog(mock.log).filter((e) => e.scenario && e.pid === chatPid(path)).at(-1)?.reviewTool === true;
+const rvLines = () => {
+  const dir = join(sova, "spec-work");
+  return existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith("wk_")).flatMap((f) => readLines(join(dir, f))) : [];
+};
+const rvById = (path, id, ms = 30000) => workerOf(path, (x) => x.parent?.workerId === id && existsSync(x.path), ms);
+async function rvChat(on = true) {
+  const o = await newChat();
+  if (on) await rvSpec(o.path, true);
+  return o;
+}
+async function rvSpawn(o, spec, id) {
+  const t = await turn(o, `[call agent_spawn ${JSON.stringify({ model: "trial/m1", ...spec })}]`);
+  if (!t[0] || t[0].message.isError) return { refused: rvText(t[0]) };
+  return rvById(o.path, id);
+}
+/** The chat steers a worker; the results its review calls then had. */
+async function rvSteer(o, w, text, n = 1) {
+  const had = rvResults(w.path).length;
+  const t = await turn(o, `[call agent_steer ${JSON.stringify({ id: w.parent.workerId, message: text })}]`);
+  if (t[0]?.message.isError) return [t[0]];
+  await waitFor(() => rvResults(w.path).length >= had + n, 60000, 200);
+  return rvResults(w.path).slice(had);
+}
+const rvDone = (w, n) => waitFor(() => rvResults(w.path).length >= n, 60000, 200);
+const versionIn = (e) => /report with version ([\w-]+)/.exec(rvText(e))?.[1];
+const rvReport = (version) => rv({ op: "report", version, result: "matches", tried: [{ how: "read", what: "prices.txt" }] });
+const seatOf = (path, id) => workerRecords(path).findLast((x) => x.parent.workerId === id)?.spec.served?.seat;
+
+async function trv1() {
+  reviewProject();
+  const o = await rvChat(false);
+  let r = await turn(o, rv({ op: "plan" }));
+  R.check(!rvOffered(o.path) && /not found/i.test(rvText(r[0])), `trv1: Spec off, the chat has no review tool (${rvShort(r[0])})`);
+  await rvSpec(o.path, true);
+  r = await turn(o, `${rv({ op: "plan" })} ${rv({ op: "take" })}`);
+  R.check(rvOffered(o.path) && !r[0].message.isError, `trv1: Spec on, the chat divides the review (${rvShort(r[0])})`);
+  R.check(r[1]?.message.isError, `trv1: the chat itself takes no work (${rvShort(r[1])})`);
+
+  const b = await rvSpawn(o, { name: "builder", prompt: `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}` }, "ag_01");
+  await rvDone(b, 2);
+  r = rvResults(b.path);
+  R.check(r[0]?.message.isError && versionIn(r[1]), `trv1: a builder takes nothing, and may begin a review of its own (${rvShort(r[0])} | ${rvShort(r[1])})`);
+  R.check(seatOf(o.path, "ag_01") === undefined, "trv1: a builder has no seat on its record");
+  // A change made by shell is the builder's own once it says so with its reason, and only then.
+  const changes = () => entries(b.path).filter((e) => e.type === "custom" && e.customType === "sova-spec-history" && e.data?.kind === "change");
+  const claim = join(proj, `.sova/spec/drafts/${RV_DRAFT}/spec/claims/shop/tax.md`);
+  await turn(o, `[call agent_steer ${JSON.stringify({ id: "ag_01", message: `[call bash ${JSON.stringify({ command: `printf '\\nWithout cents.\\n' >> '${claim}'` })}]` })}]`);
+  await waitFor(() => /Without cents/.test(readFileSync(claim, "utf8")), 30000, 200);
+  await sleep(1500);
+  const before = changes().length, why = rv({ op: "intent", draft: RV_DRAFT, id: "\u00a7shop/tax", reason: "It was agreed.", authored: true });
+  r = await rvSteer(o, b, `${why} ${why}`, 2);
+  await sleep(500);
+  R.check(before === 0 && !r[0]?.message.isError && changes().length === 1 && /Without cents/.test(changes()[0].data.after), `trv1: a change by shell is on the builder's record once it says it made it (${before} then ${changes().length}; ${rvShort(r[0])})`);
+
+  await post(`/api/sandbox?path=${encodeURIComponent(o.path)}`, { state: "on" });
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: rv({ op: "take" }) }, "ag_02");
+  if (!R.check(v && !v.refused, `trv1: a sandboxed reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 1);
+  R.check(!rvResults(v.path)[0]?.message.isError && seatOf(o.path, "ag_02")?.duty === "alone", `trv1: it takes the work from its seat (${rvShort(rvResults(v.path)[0])})`);
+  R.check(v.spec.builtins && !v.spec.builtins.includes("edit") && !v.spec.builtins.includes("write"), `trv1: it has no tool that edits (${v.spec.builtins})`);
+  r = await rvSteer(o, v, rv({ op: "begin", id: "\u00a7shop/prices" }));
+  const version = versionIn(r[0]);
+  R.check(version, `trv1: it begins what it was given (${rvShort(r[0])})`);
+  // Another worker reports under that version: it is the reviewer's.
+  r = await rvSteer(o, b, rvReport(version));
+  R.check(r[0]?.message.isError, `trv1: nobody reports what another began (${rvShort(r[0])})`);
+  r = await rvSteer(o, v, `${rvReport(version)} ${rvReport(version)}`, 2);
+  const saved = rvLines().filter((l) => l.kind === "review");
+  R.check(!r[0]?.message.isError && saved.length === 1 && saved[0].by.worker === "ag_02" && saved[0].by.duty === "alone", `trv1: its report is saved once, as its own (${r.map(rvShort).join(" | ")}; ${saved.length} saved, by ${JSON.stringify(saved[0]?.by)})`);
+
+  // What can't be started is the call's own answer, and leaves nothing behind.
+  const had = workerRecords(o.path).length;
+  const tries = [["a fork", { fork: true }], ["a draft that isn't there", { review: "prices" }], ["the worktree's own config", { useWorktreeConfig: true }]];
+  for (const [what, more] of tries) {
+    const x = await rvSpawn(o, { name: "no", review: RV_DRAFT, prompt: "go", ...more }, "ag_99");
+    R.check(x?.refused && workerRecords(o.path).length === had, `trv1: ${what}: refused at once, no worker (${String(x?.refused).slice(0, 160)})`);
+  }
+  // A chat in a folder without the draft asks for a review of it.
+  const other = join(scratch, "other");
+  reviewProject(other, { draft: false });
+  const { path } = await c.api("/api/sessions", { method: "POST", body: JSON.stringify({ cwd: other }) });
+  const p = await openOn(path);
+  await rvSpec(path, true);
+  const x = await rvSpawn(p, { name: "stranger", review: RV_DRAFT, prompt: "go" }, "ag_01");
+  R.check(x?.refused && workerRecords(path).length === 0, `trv1: a chat that doesn't have the draft gets no reviewer (${String(x?.refused).slice(0, 160)})`);
+
+  // A worker of a chat with Spec off, and a Claude Code reviewer.
+  const q = await rvChat(false);
+  const w = await rvSpawn(q, { name: "off", prompt: rv({ op: "begin", id: "\u00a7shop/tax" }) }, "ag_01");
+  await waitFor(() => rvResults(w.path).length || toolResults(w.path).length, 60000);
+  R.check(!rvOffered(w.path) && !versionIn(toolResults(w.path)[0]), `trv1: a worker of a chat with Spec off has none (${rvShort(toolResults(w.path)[0])})`);
+  const cc = await rvSpawn(o, { name: "claude", backend: "claude-code", model: undefined, review: RV_DRAFT, prompt: '[fake-tool spec_review {"op":"begin","id":"\u00a7shop/tax"}]' }, "ag_03");
+  await rvDone(cc, 1);
+  R.check(rvResults(cc.path).length === 1 && seatOf(o.path, "ag_03")?.duty === "alone", `trv1: a Claude Code reviewer's call arrives as its own (${rvShort(rvResults(cc.path)[0])})`);
+}
+
+async function trv2() {
+  reviewProject();
+  trialLibrary({
+    coordinator: { role: "coordinator", primary: { backend: "pi", model: "trial/m1" }, fallback: null, instructions: "" },
+    monitor: { role: "monitor", primary: { backend: "pi", model: "trial/m1" }, fallback: null, contextPct: 60, everyMinutes: 10, usage: { enabled: false, pausePct: 90, resumeMarginMinutes: 5 }, instructions: rv({ op: "status" }) },
+    handover: { retireTimeoutMinutes: 1 },
+  });
+  const o = await rvChat();
+  await turn(o, rv({ op: "plan" }));
+  const t = await turn(o, `[call team_create ${JSON.stringify({ name: "check", objective: "review", review: RV_DRAFT, members: [{ role: "alpha", model: "trial/m1" }, { role: "omega", model: "trial/m1", last: true }] })}]`);
+  if (!R.check(!t[0]?.message.isError, `trv2: a review team is created (${rvShort(t[0])})`)) return;
+  await waitFor(() => workerRecords(o.path).length === 4, 30000);
+  const roleOf = (x) => JSON.parse(x.spec.env.PI_SUBAGENTS_TEAM_MEMBER ?? "{}").role;
+  const byRole = (role) => workerRecords(o.path).find((x) => roleOf(x) === role);
+  const duties = Object.fromEntries(workerRecords(o.path).map((x) => [roleOf(x), x.spec.served?.seat?.duty ?? null]));
+  R.check(duties.coordinator === "coordinator" && duties.alpha === "reviewer" && duties.omega === "last" && duties.monitor === null, `trv2: each member's part is on its record (${JSON.stringify(duties)})`);
+  const co = byRole("coordinator"), al = byRole("alpha"), mo = byRole("monitor");
+  let r = await rvSteer(o, co, `${rv({ op: "status" })} ${rv({ op: "take" })}`, 2);
+  R.check(!r[0]?.message.isError && r[1]?.message.isError, `trv2: the coordinator reads how far it is and takes no work (${r.map(rvShort).join(" | ")})`);
+  await waitFor(() => toolResults(mo.path).length, 20000);
+  R.check(!rvOffered(mo.path) && !rvResults(mo.path).some((e) => !e.message.isError), `trv2: the monitor has no review tool (${rvShort(toolResults(mo.path)[0])})`);
+  r = await rvSteer(o, al, `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}`, 2);
+  const version = versionIn(r[1]);
+  R.check(version, `trv2: a member takes a group with its first instruction (${r.map(rvShort).join(" | ")})`);
+
+  // Its successor: a seat of its own, and the old one's work is free for it.
+  await turn(o, `[call agent_kill ${JSON.stringify({ id: al.parent.workerId })}]`);
+  await turn(o, `[call agent_steer ${JSON.stringify({ id: co.parent.workerId, message: '[call team_succeed {"role":"alpha"}]' })}]`);
+  const a2 = await workerOf(o.path, (x) => roleOf(x) === "alpha-2", 60000);
+  if (!R.check(a2, "trv2: the reviewer's successor starts")) return;
+  const old = seatOf(o.path, al.parent.workerId), next = seatOf(o.path, a2.parent.workerId);
+  R.check(next && next.id !== old.id && next.replaces === old.id && next.duty === "reviewer", `trv2: with a new seat that replaces the old one (${JSON.stringify(next)})`);
+  await sleep(3000);
+  r = await rvSteer(o, a2, `${rvReport(version)} ${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}`, 3);
+  R.check(r[0]?.message.isError && !r[1]?.message.isError && versionIn(r[2]), `trv2: it can't finish what the old one began, and takes the same work anew (${r.map(rvShort).join(" | ")})`);
+
+  await turn(o, `[call agent_kill ${JSON.stringify({ id: co.parent.workerId })}]`);
+  const ts = await turn(o, '[call team_succeed {"team":"check","role":"coordinator"}]');
+  const c2 = await workerOf(o.path, (x) => roleOf(x) === "coordinator-2", 60000);
+  if (!R.check(c2, `trv2: the coordinator's successor starts (${rvShort(ts[0])})`)) return;
+  await sleep(3000);
+  r = await rvSteer(o, c2, rv({ op: "status" }));
+  R.check(!r[0]?.message.isError && seatOf(o.path, c2.parent.workerId)?.duty === "coordinator", `trv2: it runs the review (${rvShort(r[0])})`);
+}
+
+async function trv3() {
+  reviewProject();
+  let o = await rvChat();
+  await turn(o, rv({ op: "plan" }));
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: rv({ op: "take" }) }, "ag_01");
+  if (!R.check(v && !v.refused, `trv3: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 1);
+  const seat = seatOf(o.path, "ag_01")?.id, pid = chatPid(v.path);
+  const again = async (when, id) => {
+    const r = await rvSteer(o, v, rv({ op: "begin", id }));
+    R.check(versionIn(r[0]) && seatOf(o.path, "ag_01")?.id === seat, `trv3: ${when}: the reviewer goes on in its seat (${rvShort(r[0])})`);
+    return versionIn(r[0]);
+  };
+  const reopen = async () => {
+    o.s.close();
+    return { path: o.path, s: await chat(c, o.path) };
+  };
+  const first = await again("before anything", "\u00a7shop/prices");
+  await quietReload(o.path, chatPid(o.path));
+  o = await reopen();
+  R.check(await again("after its chat reloaded", "\u00a7shop/prices") === first && chatPid(v.path) === pid, "trv3: in the same process, with the version it had");
+  o.s.close();
+  await restart();
+  o = { path: o.path, s: await chat(c, o.path) };
+  R.check(await again("after the server restarted", "\u00a7shop/prices") === first && chatPid(v.path) === pid, "trv3: in the same process, with the version it had");
+  let r = await turn(o, rv({ op: "status" }));
+  R.check(!r[0]?.message.isError, `trv3: its chat goes on too (${rvShort(r[0])})`);
+  process.kill(chatPid(v.path), "SIGKILL");
+  await sleep(4000);
+  await again("after its process was killed", "\u00a7shop/tax");
+  await turn(o, '[call agent_kill {"id":"ag_01"}]');
+  await quietReload(o.path, chatPid(o.path));
+  o = await reopen();
+  r = await turn(o, '[call agent_resume {"id":"ag_01"}]', 120000);
+  R.check(!r[0]?.message.isError, `trv3: it is resumed (${rvShort(r[0])})`);
+  await again("resumed", "\u00a7shop/tax");
+  // Spec turned off: the chat has the tool no more, without a new process.
+  await rvSpec(o.path, false);
+  r = await turn(o, rv({ op: "status" }));
+  R.check(!rvOffered(o.path) && r[0]?.message.isError, `trv3: Spec off again, the chat has none (${rvShort(r[0])})`);
+}
+
+const rvAlign = (...ops) => `[call align ${JSON.stringify({ ops })}]`;
+const rvDiffers = (built) => ({ kind: "differs", line: "A1", agreed: "in words", built, why: "Nobody built it." });
+const rvAsk = (topic, finding) => ({ topic, ask: "Fine?", spec: "\u00a7shop/prices", finding, options: [{ label: "Accept it as built", tradeoff: "It stays.", outcome: "accept" }, { label: "Change it", tradeoff: "It takes a while.", outcome: "change" }], recommendation: { choice: "Change it", why: "It was agreed." } });
+const rvCard = (ids) => ({ op: "create", title: `${ids.length} places where this work differs from what you agreed`, summary: "Matches 1 of 2.", differences: RV_DRAFT, questions: ids.map((f, i) => rvAsk(["Numbers", "Icons", "Colors"][i], f)) });
+/** What the work's record has of its card, in order. */
+const rvKinds = () => rvLines().flatMap((l) => (l.kind === "answer" ? l.items.map((x) => x.step) : ["card", "sent"].includes(l.kind) ? [l.kind] : []));
+const rvFinds = () => rvLines().filter((l) => l.kind === "review").flatMap((l) => (l.found ?? []).map((f) => f.id));
+
+/** A card of differences, from a review's finding to the worker who changes it, and into the work's record. */
+async function trv4() {
+  reviewProject();
+  const o = await rvChat(false);
+  const modes = (...on) => post(`/api/mode?path=${encodeURIComponent(o.path)}`, { minorModes: on });
+  await modes("align", "spec");
+  // The list names another chat, so the draft is this one's only once it changed it itself.
+  await turn(o, "say ok");
+  await sleep(1500);
+  R.check(rvLines().length === 0, "trv4: a turn of a chat that only looks on saves nothing of the draft");
+  await turn(o, `[call write ${JSON.stringify({ path: join(proj, `.sova/spec/drafts/${RV_DRAFT}/spec/claims/shop/tax.md`), content: "# \u00a7shop/tax \u2014 tax\n\nThe tax is shown in full words.\n" })}]`);
+  R.check(await waitFor(() => rvLines().some((l) => l.kind === "snapshot"), 15000, 200), "trv4: what the draft holds is saved at the end of the turn that changed it");
+  await turn(o, rv({ op: "plan" }));
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}` }, "ag_01");
+  if (!R.check(v && !v.refused, `trv4: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  let r = await rvSteer(o, v, rv({ op: "report", version: versionIn(rvResults(v.path)[1]), result: "differs", tried: [{ how: "read", what: "prices.txt" }], found: ["numbers", "icons", "colors"].map(rvDiffers) }));
+  const finds = rvFinds();
+  if (!R.check(!r[0]?.message.isError && finds.length === 3, `trv4: it finds three differences (${rvShort(r[0])})`)) return;
+
+  r = await turn(o, rvAlign(rvCard(["find_none-such"])));
+  R.check(r[0]?.message.isError && rvKinds().length === 0, `trv4: a question about no difference of this work: no card, nothing on record (${rvShort(r[0])})`);
+  r = await turn(o, rvAlign(rvCard(finds)));
+  if (!R.check(!r[0]?.message.isError && rvKinds().join() === "card,asked,asked,asked", `trv4: the card is made and on record (${rvShort(r[0])}; ${rvKinds()})`)) return;
+  r = await turn(o, rvAlign(rvCard(finds)));
+  R.check(r[0]?.message.isError && /al_1/.test(rvText(r[0])), `trv4: a second card for the same work is refused, naming the first (${rvShort(r[0])})`);
+
+  // A partial go-ahead, then a later answer: only the released one is handed over.
+  await turn(o, rvAlign({ op: "decide", q: "q1", decision: "Change it: whole words", basis: "stated", outcome: "change" }, { op: "status", to: "implementing" }));
+  await turn(o, rvAlign({ op: "decide", q: "q2", decision: "Change it: no icons at all", basis: "stated", outcome: "change" }));
+  R.check(rvKinds().slice(4).join() === "given,released,given", `trv4: the released answer is on record as released, the later one as given (${rvKinds().slice(4)})`);
+  const b = await rvSpawn(o, { name: "Ann", prompt: "say ok" }, "ag_02");
+  const t = await turn(o, `[call team_create ${JSON.stringify({ name: "fixers", objective: "fix", members: [{ role: "hands", model: "trial/m1" }] })}]`);
+  const co = await workerOf(o.path, (x) => JSON.parse(x.spec.env.PI_SUBAGENTS_TEAM_MEMBER ?? "{}").role === "coordinator", 30000);
+  for (const [who, w] of [["a single worker", b], ["a team's coordinator", co]]) {
+    const has = JSON.stringify(w?.spec ?? {});
+    R.check(has.includes("Change it: whole words") && has.includes(finds[0]) && /waiting for the user's go-ahead/.test(has) && !has.includes("no icons at all"), `trv4: ${who} is handed the released answer whole, the later one only as waiting (${w ? "started" : `none: ${rvShort(t[0])}`})`);
+  }
+  // Who has the change, by the record, and its result as that fix.
+  r = await turn(o, rvAlign({ op: "fix", q: "q2", step: "sent", worker: "ag_02" }));
+  R.check(r[0]?.message.isError, `trv4: no fix for an answer that isn't released (${rvShort(r[0])})`);
+  r = await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_77" }));
+  R.check(r[0]?.message.isError && !rvKinds().includes("sent"), `trv4: nor for a worker nobody knows (${rvShort(r[0])})`);
+  r = await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "reviewer" }));
+  R.check(/reviewer reviews this work, so it can't have a change to make/.test(rvText(r[0])) && r[0]?.message.isError && !rvKinds().includes("sent"), `trv4: nor for the one who reviews the work (${rvShort(r[0])})`);
+  r = await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_02" }));
+  const sent = rvLines().filter((l) => l.kind === "sent");
+  R.check(!r[0]?.message.isError && sent.length === 1 && sent[0].items[0].name === "Ann", `trv4: the change is on record as Ann's (${rvShort(r[0])}; ${JSON.stringify(sent[0]?.items)})`);
+  // Given to a worker in the very turn that starts it, before the chat's list has it: by its name all the same.
+  r = await turn(o, `[call agent_spawn ${JSON.stringify({ model: "trial/m1", name: "Cleo", prompt: "say ok" })}] ${rvAlign({ op: "fix", q: "q1", step: "sent", worker: "Cleo" })}`);
+  const names = () => rvLines().filter((l) => l.kind === "sent").map((l) => l.items[0].name).join();
+  R.check(!r[1]?.message.isError && names() === "Ann,Cleo", `trv4: a worker started in the same turn has it by its name (${names()}; ${rvShort(r[1])})`);
+  await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_02" }));
+  r = await rvSteer(o, b, rv({ op: "result", results: [{ id: "\u00a7shop/prices", result: "met", fixes: finds[0] }] }));
+  R.check(!r[0]?.message.isError, `trv4: Ann records her result as that fix (${rvShort(r[0])})`);
+  r = await rvSteer(o, b, rv({ op: "result", results: [{ id: "\u00a7shop/prices", result: "met", fixes: finds[1] }] }));
+  R.check(r[0]?.message.isError, `trv4: and not as a fix nobody gave her (${rvShort(r[0])})`);
+
+  // Spec off: the card is align's, and still goes on record.
+  await modes("align");
+  await turn(o, rvAlign({ op: "decide", q: "q3", decision: "Accept it as built", basis: "stated", outcome: "accept" }));
+  R.check(rvKinds().at(-1) === "released" && rvKinds().filter((k) => k === "released").length === 3, `trv4: with Spec off the last answer releases all, on record too (${rvKinds().slice(-4)})`);
+  await modes("align", "spec");
+
+  // A record nobody can read: what is there is still answered, and what only the record can judge isn't taken.
+  const file = join(sova, "spec-work", readdirSync(join(sova, "spec-work")).find((f) => f.startsWith("wk_")));
+  appendFileSync(file, "not a line\n");
+  r = await turn(o, `${rvAlign({ op: "edit_doc", summary: "Matches 1 of 2, 3 differ." })} ${rvAlign({ op: "fix", q: "q2", step: "sent", worker: "ag_02" })} ${rv({ op: "status" })}`);
+  R.check(!r[0]?.message.isError && /not in the record of its work/.test(rvText(r[0])), `trv4: a damaged record: the card is saved and says it isn't on record (${rvShort(r[0])})`);
+  R.check(r[1]?.message.isError && /can't be checked/.test(rvText(r[1])), `trv4: who has a change isn't taken (${rvShort(r[1])})`);
+  const had = workerRecords(o.path).length;
+  const x = await rvSpawn(o, { name: "late", review: RV_DRAFT, prompt: "go" }, "ag_99");
+  R.check(x?.refused && workerRecords(o.path).length === had, `trv4: no reviewer is started on it: the server's own answer, no worker (${String(x?.refused).slice(0, 200)})`);
+}
+
+/** A report whose answer was lost with the server: unknown to the reviewer, saved once however often it is made. */
+async function trv5() {
+  await teardown();
+  await boot({ extra: { SOVA_CHAT_TEST_SERVED: "1", SOVA_CHAT_TEST_ACT_DELAY_MS: "4000" } });
+  reviewProject();
+  const o = await rvChat();
+  await turn(o, rv({ op: "plan" }));
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}` }, "ag_01");
+  if (!R.check(v && !v.refused, `trv5: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  const version = versionIn(rvResults(v.path)[1]);
+  const saved = () => rvLines().filter((l) => l.kind === "review").length;
+  prompt(o.s, `[call agent_steer ${JSON.stringify({ id: "ag_01", message: rvReport(version) })}]`);
+  await waitFor(() => saved() === 1, 60000, 50);
+  o.s.close();
+  await restart();
+  await rvDone(v, 3);
+  R.check(/outcome is unknown/.test(rvText(rvResults(v.path)[2])), `trv5: the server went after the review was saved: its outcome is unknown to the reviewer (${rvShort(rvResults(v.path)[2])})`);
+  const p = { path: o.path, s: await chat(c, o.path) };
+  const r = await rvSteer(p, v, rvReport(version));
+  R.check(!r[0]?.message.isError && saved() === 1, `trv5: made again it gets its answer, and one review is on record (${rvShort(r[0])}; ${saved()})`);
+}
+
+/** The same card over time: an answer changed, a second round, the chat rewound, and a difference that was never one. */
+async function trv6() {
+  reviewProject();
+  const o = await rvChat(false);
+  await post(`/api/mode?path=${encodeURIComponent(o.path)}`, { minorModes: ["align", "spec"] });
+  await turn(o, rv({ op: "plan" }));
+  const read = { tried: [{ how: "read", what: "prices.txt" }] };
+  const begins = `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}`;
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: begins }, "ag_01");
+  if (!R.check(v && !v.refused, `trv6: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  await rvSteer(o, v, rv({ op: "report", version: versionIn(rvResults(v.path)[1]), result: "differs", ...read, found: ["numbers", "icons"].map(rvDiffers) }));
+  const [one, two] = rvFinds();
+  let r;
+  for (const id of ["\u00a7shop/tax", "A1", "journey"]) {
+    r = await rvSteer(o, v, `${rv({ op: "take" })} ${rv({ op: "begin", id })}`, 2);
+    await rvSteer(o, v, rvReport(versionIn(r[1])));
+  }
+  r = await turn(o, rvAlign(rvCard([one, two])));
+  if (!R.check(!r[0]?.message.isError && two, `trv6: a card for its two differences (${rvShort(r[0])})`)) return;
+  const said = (q, decision, outcome = "change") => rvAlign({ op: "decide", q, decision, basis: "stated", outcome });
+  const go = rvAlign({ op: "status", to: "implementing" });
+  const handed = async (id) => JSON.stringify((await rvSpawn(o, { name: `w-${id}`, prompt: "say ok" }, id))?.spec ?? {});
+
+  // Changed after its go-ahead: it waits again.
+  await turn(o, `${said("q1", "Change it: whole words")} ${go}`);
+  r = await turn(o, `${rvAlign({ op: "reopen", q: "q1" })} ${said("q1", "Change it: short words")}`);
+  let has = await handed("ag_02");
+  R.check(!has.includes("short words") && !has.includes("whole words") && /waiting for the user's go-ahead/.test(has), `trv6: an answer changed after its go-ahead waits again, and no worker gets either (${r.map(rvShort).join(" | ")}; ${rvKinds()})`);
+  await turn(o, go);
+  has = await handed("ag_03");
+  R.check(has.includes("short words"), "trv6: after another go-ahead a worker gets it");
+
+  // Fixed, found again, asked again: a second round, with the first kept.
+  await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_03" }));
+  const w = await rvById(o.path, "ag_03");
+  r = await rvSteer(o, w, rv({ op: "result", results: [{ id: "\u00a7shop/prices", result: "met", fixes: one }] }));
+  R.check(!r[0]?.message.isError, `trv6: the fix is recorded (${rvShort(r[0])})`);
+  writeFileSync(join(proj, "prices.txt"), "prices, in short words");
+  await turn(o, rv({ op: "again" }));
+  r = await rvSteer(o, v, begins, 2);
+  r = await rvSteer(o, v, rv({ op: "report", version: versionIn(r[1]), result: "differs", ...read, still: [one, two] }));
+  R.check(!r[0]?.message.isError, `trv6: the next review finds the same difference (${rvShort(r[0])})`);
+  r = await turn(o, `${rvAlign({ op: "reopen", q: "q1" })} ${rv({ op: "status" })}`);
+  const at = entries(o.path).filter((e) => e.message?.role === "user").length;
+  await turn(o, said("q1", "Accept it as built", "accept"));
+  const round = () => rvLines().flatMap((l) => (l.kind === "answer" ? l.items : [])).filter((x) => x.find === one).at(-1);
+  R.check(round()?.round === 2 && round()?.step === "given", `trv6: its question is reopened and answered in round 2 (${JSON.stringify(round())}; ${rvShort(r[0])})`);
+
+  // Rewound to before that answer, and answered otherwise: the record goes on, and keeps both.
+  const users = entries(o.path).filter((e) => e.message?.role === "user");
+  const from = o.s.got.length;
+  o.s.send({ type: "rewind", id: "rv", entryId: users[at].id });
+  const back = await o.s.until((m) => m.type === "rewound" || m.type === "rewind_refused", 15000, "the rewind");
+  R.check(back.type === "rewound" && o.s.got.length > from, `trv6: the chat is rewound (${JSON.stringify(back).slice(0, 200)})`);
+  // That card has the question open; the record has the answer it lacks. A worker is told what the record has.
+  has = await handed("ag_04");
+  R.check(/Answered, waiting for the user's go-ahead[^-]*- q1 /.test(has) && !/Open \(not decided[^-]*- q1 /.test(has), `trv6: gone back, a worker is told q1 is answered and waits, as the record has it (${/Decided with the user[\s\S]{0,500}|Answered, waiting[\s\S]{0,300}/.exec(has)?.[0]})`);
+  r = await turn(o, `${rvAlign({ op: "drop_question", q: "q1", reason: "Not needed." })} ${rvAlign({ op: "get" })}`);
+  R.check(r[0]?.message.isError && /q1 can't be dropped from here: the record of this work has the user's answer "Accept it as built"/.test(rvText(r[0])) && /Decided: Accept it as built [^\n]*waits for the user's go-ahead/.test(rvText(r[1])) && round()?.step === "given", `trv6: gone back, the question can't be dropped over that answer, and get shows it (${r.map(rvShort).join(" | ")})`);
+  r = await turn(o, said("q1", "Change it: once more"));
+  const steps = rvLines().flatMap((l) => (l.kind === "answer" ? l.items : [])).filter((x) => x.find === one && x.round === 2).map((x) => x.step);
+  R.check(!r[0]?.message.isError && steps.join() === "asked,given,replaced,given", `trv6: answered otherwise there, the first answer is on record as replaced (${steps}; ${rvShort(r[0])})`);
+
+  // A second look says the other was never a difference: its question is to be dropped.
+  r = await turn(o, rv({ op: "second_look", difference: two }));
+  R.check(!r[0]?.message.isError, `trv6: the chat asks for a second look (${rvShort(r[0])})`);
+  const v2 = await rvSpawn(o, { name: "other", review: RV_DRAFT, prompt: begins }, "ag_05");
+  if (!R.check(v2 && !v2.refused, `trv6: another reviewer starts (${v2?.refused ?? ""})`)) return;
+  await rvDone(v2, 2);
+  r = await rvSteer(o, v2, rv({ op: "report", version: versionIn(rvResults(v2.path)[1]), result: "differs", ...read, still: [one], mistaken: [{ difference: two, why: "The icons were there before." }] }));
+  R.check(!r[0]?.message.isError, `trv6: it says why it never was one (${rvResults(v2.path).map(rvShort).join(" | ")})`);
+  r = await turn(o, `${rvAlign({ op: "edit_doc", summary: "Matches 1 of 2; one was no difference." })} ${rvAlign({ op: "drop_question", q: "q2", reason: "The icons were there before." })}`);
+  R.check(/Drop each with drop_question and its reason, and name it in your reply: q2 \(The icons were there before\)/.test(rvText(r[0])) && !r[1]?.message.isError && !/Found by mistake/.test(rvText(r[1])), `trv6: the card's next call says so, until its question is dropped (${rvShort(r[0])} | ${rvShort(r[1])})`);
+}
+
+/** Alignment cards off: the reply asks, the user answers there, and the record has both. */
+async function trv7() {
+  reviewProject();
+  const o = await rvChat();
+  await turn(o, rv({ op: "plan" }));
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}` }, "ag_01");
+  if (!R.check(v && !v.refused, `trv7: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  await rvSteer(o, v, rv({ op: "report", version: versionIn(rvResults(v.path)[1]), result: "differs", tried: [{ how: "read", what: "prices.txt" }], found: ["numbers", "icons"].map(rvDiffers) }));
+  const finds = rvFinds();
+  let r = await turn(o, rv({ op: "shown", questions: finds.map((difference) => ({ difference })) }));
+  const asked = rvLines().find((l) => l.kind === "answer");
+  const reply = entries(o.path).findLast((e) => e.message?.role === "assistant");
+  const tied = () => rvLines().filter((l) => l.kind === "reply");
+  await waitFor(() => tied().length, 10000, 100);
+  R.check(!r[0]?.message.isError && asked && tied().length === 1 && tied()[0].of === asked.seq && tied()[0].entry === reply.id, `trv7: what the reply asks is on record, tied to that reply (${rvShort(r[0])}; ${JSON.stringify(tied())}, ${reply?.id})`);
+  // The user's own message carries the call here: the scripted model has no other way to be told.
+  r = await turn(o, rv({ op: "answer", answers: [{ difference: finds[0], choice: "change", text: "Change it", released: true }, { difference: finds[1], choice: "accept", text: "Keep it" }] }));
+  const said = rvLines().filter((l) => l.kind === "answer").flatMap((l) => l.items).filter((x) => x.step !== "asked");
+  const mine = entries(o.path).findLast((e) => e.message?.role === "user");
+  R.check(!r[0]?.message.isError && said.map((x) => x.step).join() === "given,released,given" && said.every((x) => x.source.from === "reply" && JSON.stringify(x.source).includes(mine.id)), `trv7: each answer is on record with the user's message it came from (${rvShort(r[0])}; ${JSON.stringify(said.map((x) => [x.step, x.source]))})`);
+  r = await turn(o, `${rv({ op: "sent", differences: [finds[1]], to: "me" })} ${rv({ op: "sent", differences: [finds[0]], to: "me" })}`);
+  R.check(r[0]?.message.isError && !r[1]?.message.isError, `trv7: only a released change is given to somebody (${r.map(rvShort).join(" | ")})`);
+  await sleep(1500);
+  R.check(tied().length === 1, "trv7: later turns tie nothing more");
+
+  // The accept, once the user goes ahead: the decision goes on the promise with the command the answer gives, and that settles it.
+  const listed = () => JSON.parse(readFileSync(join(proj, `.sova/spec/drafts/${RV_DRAFT}/spec/claims/shop/prices.json`), "utf8"))["\u00a7shop/prices"];
+  r = await turn(o, rv({ op: "write_open" }));
+  R.check(finds.every((f) => listed().openFindings?.includes(f)), `trv7: both stand as open on the promise's record (${JSON.stringify(listed().openFindings)}; ${rvShort(r[0])})`);
+  r = await turn(o, rv({ op: "answer", answers: [{ difference: finds[1], choice: "accept", text: "Keep it", released: true }] }));
+  const command = rvText(r[0]).match(/node "\$core\/sova-spec-draft\.mjs" decision .*--write/)?.[0];
+  if (!R.check(command, `trv7: a released accept comes with the command that records it (${rvShort(r[0])})`)) return;
+  const openNow = async () => /Open differences:[\s\S]*/.exec(rvText((await turn(o, rv({ op: "status" })))[0]))?.[0] ?? "";
+  let open = await openNow();
+  R.check(open.includes(finds[1]), `trv7: accepted, and not settled before its decision is on the promise (${open.replace(/\s+/g, " ").slice(0, 300)})`);
+  const ran = await turn(o, `[call bash ${JSON.stringify({ command: `core='${join(ROOT, "pi-config/extensions/spec/core")}'; ${command}` })}]`);
+  R.check(!ran[0]?.message.isError && listed().decisions?.length === 1, `trv7: the chat runs it as it stands (${rvShort(ran[0])})`);
+  open = await openNow();
+  R.check(open.includes(finds[0]) && !open.includes(finds[1]), `trv7: that settles it, and only it (${open.replace(/\s+/g, " ").slice(0, 300)})`);
+  await turn(o, rv({ op: "write_open" }));
+  R.check(listed().openFindings?.join() === finds[0], `trv7: and it is off the promise's list (${JSON.stringify(listed().openFindings)})`);
+
+  // The work's folder cleaned away: the other is answered anew all the same, and its decision waits for a follow-up's draft.
+  rmSync(join(proj, `.sova/spec/drafts/${RV_DRAFT}`), { recursive: true, force: true });
+  r = await turn(o, `${rv({ op: "shown", questions: [{ difference: finds[0] }] })} ${rv({ op: "answer", answers: [{ difference: finds[0], choice: "accept", text: "Leave it", released: true }] })}`);
+  const last = rvLines().flatMap((l) => (l.kind === "answer" ? l.items : [])).filter((x) => x.find === finds[0]).at(-1);
+  R.check(!r[0]?.message.isError && /draft is gone, so its decision has no place yet/.test(rvText(r[1])) && last?.step === "released" && last.choice === "accept", `trv7: with the draft gone the user's answer is still taken (${r.map(rvShort).join(" | ")})`);
+}
+
+/** Two chats on one draft, and a card a worker's task only names. */
+async function trv8() {
+  reviewProject();
+  const two = async () => {
+    const o = await rvChat(false);
+    await post(`/api/mode?path=${encodeURIComponent(o.path)}`, { minorModes: ["align", "spec"] });
+    return o;
+  };
+  const o = await two();
+  await turn(o, rv({ op: "plan" }));
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}` }, "ag_01");
+  if (!R.check(v && !v.refused, `trv8: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  await rvSteer(o, v, rv({ op: "report", version: versionIn(rvResults(v.path)[1]), result: "differs", tried: [{ how: "read", what: "prices.txt" }], found: ["numbers", "icons", "colors"].map(rvDiffers) }));
+  const finds = rvFinds(), said = (q, decision) => rvAlign({ op: "decide", q, decision, basis: "stated", outcome: "change" });
+  let r = await turn(o, rvAlign(rvCard(finds)));
+  if (!R.check(!r[0]?.message.isError && finds.length === 3, `trv8: the first chat's card (${rvShort(r[0])})`)) return;
+
+  // Named for reference: once the card is no longer being acted on, only a task that names it brings it.
+  await turn(o, `${said("q1", "Change it: whole words")} ${rvAlign({ op: "status", to: "implementing" })}`);
+  await turn(o, `${said("q2", "Change it: no icons at all")} ${rvAlign({ op: "status", to: "open" })}`);
+  const handed = async (id, prompt) => JSON.stringify((await rvSpawn(o, { name: `w-${id}`, prompt }, id))?.spec ?? {});
+  let has = await handed("ag_02", "say ok");
+  R.check(has.length > 2 && !has.includes("whole words") && !has.includes("no icons at all"), "trv8: a worker whose task doesn't name the card gets none of it");
+  has = await handed("ag_03", "Look at al_1, then say ok");
+  R.check(/for reference only: not a build instruction/.test(has) && has.includes("Change it: whole words") && /waiting for the user's go-ahead/.test(has) && !has.includes("no icons at all"), "trv8: one whose task names it gets it for reference, the released answer whole and the later one only as waiting");
+  const t = await turn(o, `[call team_create ${JSON.stringify({ name: "readers", objective: "Read al_1", members: [{ role: "hands", model: "trial/m1" }] })}]`);
+  const role = (x) => JSON.parse(x.spec.env.PI_SUBAGENTS_TEAM_MEMBER ?? "{}").role;
+  const co = await workerOf(o.path, (x) => role(x) === "coordinator", 30000), member = workerRecords(o.path).find((x) => role(x) === "hands");
+  has = JSON.stringify(co?.spec ?? {});
+  R.check(/for reference only: not a build instruction/.test(has) && has.includes("Change it: whole words") && !has.includes("no icons at all"), `trv8: so does a team's coordinator (${rvShort(t[0])})`);
+  has = JSON.stringify(member?.spec ?? {});
+  R.check(has.includes("for reference only and not to build from") && !has.includes("whole words"), "trv8: and its member only hears who holds it");
+
+  // Another chat on the same draft: no card of its own while the first is there.
+  const p = await two(), lines = rvLines().length;
+  r = await turn(p, rvAlign(rvCard(finds)));
+  R.check(r[0]?.message.isError && /Another chat has this work's card of differences \(al_1\)/.test(rvText(r[0])) && rvLines().length === lines, `trv8: a second chat's card is refused, naming the first, and nothing is on record (${rvShort(r[0])})`);
+  await post("/api/sessions/archive", { path: o.path, archived: true });
+  r = await turn(p, rvAlign(rvCard(finds)));
+  const cards = rvLines().filter((l) => l.kind === "card");
+  R.check(!r[0]?.message.isError && cards.length === 2 && cards[1].session !== cards[0].session, `trv8: once the first chat is archived the second takes the card over (${rvShort(r[0])})`);
+  r = await turn(p, said("q1", "Change it: short words"));
+  R.check(!r[0]?.message.isError, `trv8: and its answers count (${rvShort(r[0])})`);
+  // The first chat comes back with its older card.
+  await post("/api/sessions/archive", { path: o.path, archived: false });
+  const back = await openOn(o.path), had = rvLines().length;
+  r = await turn(back, said("q3", "Change it: no colors"));
+  R.check(r[0]?.message.isError && /Another chat has this work's card/.test(rvText(r[0])) && rvLines().filter((l) => l.kind === "answer").flatMap((l) => l.items).every((x) => x.text !== "Change it: no colors"), `trv8: the first chat's answer on its replaced card is refused (${rvShort(r[0])}; ${rvLines().length - had} new lines)`);
+}
+
+/** A team started outside the worktrees that hold the agreed lists (two, each with a draft of its own): what its answer says, and what doing that gives. */
+async function trv9() {
+  reviewProject(proj, { draft: false });
+  const git = (...a) => execFileSync("git", ["-C", proj, "-c", "user.name=trial", "-c", "user.email=trial@example.invalid", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "start");
+  trialLibrary({
+    coordinator: { role: "coordinator", primary: { backend: "pi", model: "trial/m1" }, fallback: null, instructions: "" },
+    monitor: { role: "monitor", primary: { backend: "pi", model: "trial/m1" }, fallback: null, contextPct: 60, everyMinutes: 10, usage: { enabled: false, pausePct: 90, resumeMarginMinutes: 5 }, instructions: "" },
+    handover: { retireTimeoutMinutes: 1 },
+  });
+  const o = await rvChat();
+  const made = await turn(o, '[call worktree {"action":"create","name":"one"}] [call worktree {"action":"create","name":"two"}]');
+  const trees = git("worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9)).slice(1);
+  if (!R.check(trees.length === 2, `trv9: the chat has two worktrees (${made.map(rvShort).join(" | ")})`)) return;
+  const [one, two] = trees;
+  reviewProject(one);
+  reviewProject(two, { name: "signs" });
+  const roleOf = (x) => JSON.parse(x.spec.env.PI_SUBAGENTS_TEAM_MEMBER ?? "{}").role;
+  const said = (e) => rvText(e).split("\n").filter((l) => /^Nothing of an agreed list/.test(l));
+  const has = (x) => /A1\. You said/.test(JSON.stringify(x?.spec ?? {}));
+  const team = async (name, members) => {
+    const t = await turn(o, `[call team_create ${JSON.stringify({ name, objective: `Build what was agreed in ${one} and ${two}`, members: members.map((m) => ({ model: "trial/m1", ...m })) })}]`);
+    await waitFor(() => workerRecords(o.path).some((x) => x.spec.env.PI_SUBAGENTS_TEAM_MEMBER?.includes(`"${name}"`) && roleOf(x) === "monitor"), 30000);
+    return { t: t[0], of: (role) => workerRecords(o.path).find((x) => x.spec.env.PI_SUBAGENTS_TEAM_MEMBER?.includes(`"${name}"`) && roleOf(x) === role) };
+  };
+  const crew = await team("crew", [{ role: "alpha" }, { role: "beta" }]);
+  let [line, ...more] = said(crew.t);
+  R.check(line && !more.length && /handed to ag_01, ag_02, ag_03, /.test(line) && line.includes(`draft rules has one, in ${one}; draft signs has one, in ${two}.`) && /stop all its members/.test(line), `trv9: a team started outside both is told once that it got nothing, and where the lists are (${line ?? rvShort(crew.t)})`);
+  R.check(!["coordinator", "alpha", "beta"].some((x) => has(crew.of(x))), "trv9: and none of them has a list");
+  let r = await rvSteer(o, crew.of("alpha"), rv({ op: "result", draft: "rules", results: [{ id: "\u00a7shop/prices", result: "met" }] }));
+  R.check(!r[0]?.message.isError && rvLines().some((l) => l.kind === "result"), `trv9: one that keeps running can record what it finished by naming the draft (${rvShort(r[0])})`);
+
+  // What the line says to do: all of them stopped, and the team anew with the folders; one member is left outside again.
+  r = await turn(o, '[call agent_kill {"ids":["ag_01","ag_02","ag_03","ag_04"]}]', 120000);
+  R.check(!r[0]?.message.isError, `trv9: the whole team is stopped (${rvShort(r[0])})`);
+  const again = await team("crew-2", [{ role: "alpha", cwd: one }, { role: "beta", cwd: two }, { role: "gamma" }]);
+  const co = again.of("coordinator"), al = again.of("alpha"), be = again.of("beta"), ga = again.of("gamma");
+  if (!R.check(co && al && be && ga, `trv9: the team anew (${rvShort(again.t)})`)) return;
+  [line, ...more] = said(again.t);
+  R.check(line && !more.length && line.includes(`handed to ${ga.parent.workerId}, `) && /stop that member, then add it anew/.test(line), `trv9: only the member left outside is named now (${line ?? rvShort(again.t)})`);
+  R.check(has(co) && has(al) && has(be) && !has(ga) && /rules, signs/.test(rvText(again.t)), "trv9: its coordinator and the members in the folders have their list");
+  // Its coordinator's briefs, and what the members then hold.
+  const brief = (to) => `[call team_steer ${JSON.stringify({ to, message: "Build \u00a7shop/prices" })}]`;
+  await turn(o, `[call agent_steer ${JSON.stringify({ id: co.parent.workerId, message: `${brief("alpha")} ${brief("beta")}` })}]`);
+  const text = (x) => (existsSync(x.path) ? readFileSync(x.path, "utf8") : "");
+  await waitFor(() => [al, be].every((x) => text(x).includes("Build \u00a7shop/prices")), 60000, 200);
+  for (const [x, name] of [[al, "rules"], [be, "signs"]])
+    R.check(text(x).includes(`draft=\\"${name}\\"`) && text(x).includes("The prices is shown in words.") && !text(x).includes("The tax is shown in words."), `trv9: ${roleOf(x)}'s brief brings its promise's words, from draft ${name} (${rvShort(toolResults(co.path)[0])})`);
+  const late = await turn(o, `[call team_add ${JSON.stringify({ team: "crew-2", members: [{ role: "gamma-b", model: "trial/m1", cwd: one }] })}]`);
+  await waitFor(() => again.of("gamma-b"), 20000);
+  R.check(!said(late[0]).length && has(again.of("gamma-b")), `trv9: a member added anew in the folder has the list, and nothing more is said (${rvShort(late[0])})`);
+}
+
+const table = { tyourclick, trv9, trv1, trv2, trv3, trv4, trv5, trv6, trv7, trv8, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
 let code = 0;
 let finished = null;
 /** Stops the server, every chat process and the mock, and writes results.json; once. */

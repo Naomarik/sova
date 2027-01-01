@@ -391,6 +391,13 @@ export const GROUPS = [
       "pi-config/extensions/mode/spec*.ts",
       "pi-config/extensions/mode/minor.ts",
       "pi-config/extensions/mode/state.ts",
+      // Whether the done mark needs the review, who may review, what the tool and the chat's prompt say, the open lists.
+      "server/spec-review-needed.ts",
+      "server/review-callers.ts",
+      "server/chat-workers.ts",
+      "server/review-tool-words.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "server/spec-open-lists.ts",
       // The list, the first wording and the reports: the draft tool; the hand-out, a worker's finish and a team's question.
       "pi-config/extensions/spec/core/**",
       "pi-config/extensions/subagents/**",
@@ -405,7 +412,9 @@ export const GROUPS = [
       "server/worktrees.ts",
       "server/worktrees-state.ts",
       "server/spec-landing.ts",
+      "server/nothing-left.ts",
       "server/merge-queue/landed-drafts.ts",
+      "server/merge-queue/landed-works.ts",
       "server/merge-queue/run.ts",
       "server/merge-queue/land.ts",
       "server/merge-queue/queue.ts",

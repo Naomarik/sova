@@ -221,8 +221,9 @@ describe("what a landing runs", () => {
       "server/spec-kept.ts", "migrations/spec-kept-copies/index.ts", "server/spec-work/store.ts", "shared/spec-ledger.ts", "server/spec-draft-rows.ts", "server/spec-tools.ts", "server/harness/state-kinds.ts", // kept with the chat and with the work
       "server/align-state.ts", "pi-config/extensions/mode/align.ts", "pi-config/extensions/mode/end-review.ts", "server/end-review.ts", // the card, End review
       "pi-config/extensions/spec/core/agreed.mjs", "pi-config/extensions/spec/core/sova-spec-draft.mjs", "pi-config/extensions/subagents/agreed-handout.ts", "server/reports.ts", // the list and the reports
+      "server/spec-review-needed.ts", "server/review-callers.ts", "server/chat-workers.ts", "server/review-tool-words.ts", "pi-config/extensions/mode/prompt.ts", "server/spec-open-lists.ts", // the gate, who may review, its words, the open lists
       "pi-config/extensions/worktrees/index.ts", "server/merge-readiness.ts", "server/ready-to-land.ts", "server/worktrees-state.ts", // the mark and the row
-      "server/merge-queue/landed-drafts.ts", "server/merge-queue/run.ts", "server/spec-landing.ts", // the landing
+      "server/merge-queue/landed-drafts.ts", "server/merge-queue/run.ts", "server/spec-landing.ts", "server/merge-queue/wire.ts", "server/merge-queue/landed-works.ts", "server/nothing-left.ts", // the landing
       "server/session-shares.ts", "server/share/session-live.ts", // a public share, which never shows it
       all[0]!,
     ])

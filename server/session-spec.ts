@@ -813,7 +813,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     }
     const at = known.get(part.work), st = at?.work.record?.st, subject = st?.subjects.find(s => s.kind !== 'promise' && subjectKey(key, st, s.subject) === part.subject);
     if (!at || !st || !subject) return { read: 'not-read', why: 'no review of it is on record' };
-    return { read: 'ok', part: 'review', ...revision, reviews: cleanAll(signOffs(st, subject, key), cleanText), differences: cleanAll(wholeOf(namedIn(st, subject), side(at), !!at.landed), cleanText) };
+    return { read: 'ok', part: 'review', ...revision, reviews: cleanAll(signOffs(st, subject, key, { gone: at.work.wire.source === 'kept' }), cleanText), differences: cleanAll(wholeOf(namedIn(st, subject), side(at), !!at.landed), cleanText) };
   }
 
   const reviews: DecisionReview[] = [];

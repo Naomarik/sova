@@ -351,6 +351,24 @@ test('a reopened chat whose draft went lists the same promises, differences and 
   assert.deepEqual(list.blocks.flatMap(b => b.kind === 'line' ? [b.id] : []), ['A1', 'A2']);
 });
 
+test('with the draft gone the end check says of each agreed line and the journey what it said before, and which wording was read', async () => {
+  const it = await begun();
+  await it.ann.reviews(TOTAL);
+  await it.ann.reviews(TAX);
+  await it.ann.reviews('A1', { result: 'differs', found: [differs()] });
+  await it.ann.reviews('A2', { result: 'unchecked', why: 'No server here' });
+  await it.ann.all();
+  it.marks(1);
+  const says = async () => {
+    const { review } = await it.work(), signed = await Promise.all([review!.lines.open[0]!.key, review!.journey.key!].map(k => it.part('review', k)));
+    return [review!.state, review!.lines, review!.journey, signed.map(p => p.read === 'ok' && p.part === 'review' && p.reviews.map(r => [r.verdict, r.words]))];
+  };
+  const before = await says();
+  assert.deepEqual([(before[1] as { done: number }).done, before[3]], [2, [[['differs', 'now']], [['matches', 'now']]]]);
+  it.s.removes();
+  assert.deepEqual(await says(), before);
+});
+
 /** The draft's folder gone, and another draft made there under its name: a work of its own. */
 function madeAgain(it: ReturnType<typeof chat>, made: string) {
   it.s.removes();

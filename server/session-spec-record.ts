@@ -168,6 +168,8 @@ export function progressOf(st: Standing, key: Key, o: { needed: boolean; gone: b
   if (!plan && !o.needed) return;
   const kept = o.gone ? st.mark?.counts ?? st.completed?.counts : undefined, finished = !!kept && (!!st.completed || !!st.mark);
   const lines = st.subjects.filter(s => s.kind === 'line'), journey = st.subjects.find(s => s.kind === 'journey'), whole = !!counts.of && counts.done === counts.of && plan?.covers !== false;
+  // With nothing left to compare with, what its newest counting review said is what stands.
+  const verdict = (s: SubjectStanding) => { const last = finished ? s.reviews.find(r => r.counts) : undefined; return last ? LINE[last.verdict] : looked(s); };
   const person = (r: Standing['groups'][number]['reviewers'][number]) => ({ name: r.name, state: r.working ? 'running' as const : 'ended' as const });
   const one = st.groups.length === 1 ? st.groups[0]!.reviewers.at(-1) : undefined, newest = st.subjects.flatMap(s => s.reviews.filter(r => r.counts)).reduce<ReviewStanding | undefined>((a, b) => (!a || b.seq > a.seq ? b : a), undefined);
   return {
@@ -177,11 +179,11 @@ export function progressOf(st: Standing, key: Key, o: { needed: boolean; gone: b
     again: finished ? 0 : counts.again,
     ...(st.groups.length > 1 ? { groups: st.groups.map(g => ({ n: Number(/\d+/.exec(g.g)?.[0] ?? 0), promises: g.promises, reviewed: g.reviewed, reviewers: g.reviewers.map(person), ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}) })) } : {}),
     ...(one ? { reviewer: person(one) } : {}),
-    lines: { done: lines.filter(s => s.current).length, of: lines.length,
+    lines: { done: lines.filter(s => s.current || (finished && s.reviews.some(r => r.counts))).length, of: lines.length,
       // One whose every difference is settled has nothing left to show here.
-      open: lines.flatMap(s => { const state = looked(s); return state === 'matches' || (state === 'differs' && s.settledSince) ? [] : [{ line: s.subject, key: subjectKey(key, st, s.subject), state }]; }) },
+      open: lines.flatMap(s => { const state = verdict(s); return state === 'matches' || (state === 'differs' && s.settledSince) ? [] : [{ line: s.subject, key: subjectKey(key, st, s.subject), state }]; }) },
     ...(st.links.of.length ? { links: { done: st.links.checked, of: st.links.of.length } } : {}),
-    journey: { state: journey ? looked(journey) : 'never', ...(journey?.reviews.length ? { key: subjectKey(key, st, JOURNEY) } : {}) },
+    journey: { state: journey ? verdict(journey) : 'never', ...(journey?.reviews.length ? { key: subjectKey(key, st, JOURNEY) } : {}) },
     ...(o.summary ? { summary: true as const } : {}), ...(newest ? { at: newest.at } : {}),
   };
 }
@@ -189,10 +191,11 @@ export function progressOf(st: Standing, key: Key, o: { needed: boolean; gone: b
 // ---------------------------------------------------------------- signed off
 const asOf = (by: LineBy): SpecSignOff['as'] => (by.role === 'chat' ? 'chat' : by.duty === 'alone' ? 'reviewer' : by.duty ? 'team' : 'worker');
 /** A subject's reviews, newest first. `words`: what a promise says now
- * (SubjectVersion.words); a line or the journey goes by whether its newest review is current. */
-export function signOffs(st: Pick<Standing, 'work'> | undefined, s: SubjectStanding, key: Key, o: { words?: string } = {}): SpecSignOff[] {
+ * (SubjectVersion.words); a line or the journey goes by whether its newest review is current, or with
+ * the checkout gone by that review alone. */
+export function signOffs(st: Pick<Standing, 'work'> | undefined, s: SubjectStanding, key: Key, o: { words?: string; gone?: boolean } = {}): SpecSignOff[] {
   return s.reviews.map((r, i): SpecSignOff => {
-    const now = o.words !== undefined && r.version.words !== undefined ? r.version.words === o.words : s.kind !== 'promise' && (i === 0 || r.version.rev === s.reviews[0]!.version.rev) && s.current;
+    const now = o.words !== undefined && r.version.words !== undefined ? r.version.words === o.words : s.kind !== 'promise' && (i === 0 || r.version.rev === s.reviews[0]!.version.rev) && (s.current || !!o.gone);
     return {
       key: key('review', r.work ?? st?.work ?? '', String(r.seq)), at: r.at, ...(r.by.role !== 'chat' && r.by.name ? { reviewer: r.by.name } : {}), as: asOf(r.by), verdict: r.verdict,
       ...(s.kind === 'promise' && r.version.words === undefined ? {} : { words: now ? 'now' as const : 'earlier' as const }), tried: r.tried, ...(r.why ? { why: r.why } : {}),

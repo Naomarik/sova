@@ -1923,6 +1923,28 @@ hashes are not on master; they are listed only to map old references.
 - §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/stop-and-ask`, `/handout`, `/division`,
   `§tools.spec/mode-reading`, `§chat.worktrees/tool`. Numbers: none measured; no ranking or reading command changed.
 
+**What the last checks of it mended** (branch `feat/promise-reviews`, from 0475ab3d9 on; not on master yet).
+
+- Goal: 4. In the spec tools: one rule, `landsOn` in `core/layout.mjs`, says which branch a project lands onto: the merge
+  queue's target when the caller knows one, else the `merge.target` the main checkout has committed, else `origin`'s HEAD,
+  `master`, `main`. `refresh`, the done mark, the landing receipts and the worktree tool's merge all ask it (62d13669c,
+  d9800b41a). `refresh` keeps what the folder made official also after other work on the same promise was merged in; its
+  base is the default branch's text as far as the branch has merged it in (67f0dc7c4).
+- The done mark: an agreed line added since the last mark is reviewed at the next one, also where the work landed in between
+  (60a9c77ef). A change made after the landing for one of the work's differences is reviewed too, in code alone as well
+  (4b4761622), whatever its answer becomes once the code was changed (5c854c153). The mark, `status` and End check give one
+  answer (81662049a), with no count where what landed isn't on record (d44c88557). Work the draft tool landed and refreshed
+  in one turn is on its record as landed (911b3a4fa).
+- In `spec_review`: the last reviewer waits only for what the mark waits for, never for a promise that landed and that the
+  draft no longer changes (0475ab3d9); a promise that depends on a landed one can be taken (e7e1f057e). `status` counts the
+  agreed lines and the journey too, in the page's words (1fcfb14d3, d49530a37). A difference accepted after the landing isn't
+  settled by a draft that was thrown away (1414aca80).
+- On a branch's row: "Reviewed when marked: …", since those counts are the mark's (a666d32b8), its own lines once the rows
+  move (665947899), and an open Land confirmation that is never the next branch's (53276d979, 4b3cf3b1c).
+- §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/review-division`,
+  `§app.subagents-pane/spec-tab-review`, `§chat.worktrees/ready-to-land`. Numbers: none measured; no ranking or reading
+  command changed.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.

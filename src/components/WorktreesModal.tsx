@@ -51,12 +51,12 @@ export function QueueChip(props: { row: Pick<QueueRow, "label" | "tone" | "live"
   );
 }
 
-/** "Chat: marked done at abc1234", "Reviewed: …", "Not checked: …", "Code: …": each a line, its label muted, so the chat's say-so reads
+/** "Chat: marked done at abc1234", "Reviewed when marked: …", "Not checked: …", "Code: …": each a line, its label muted, so the chat's say-so reads
     apart from the code's facts (an older mark's "Checked; …" line has no label). The "Not ready" line is the row's reason, and the quiet note goes last; neither here. */
 export function MarkLinesView(props: { mark: MarkLines; class?: string }) {
   // Read anew each time: a row can be given another branch's mark, or this one's next (the Merge Queue page's rows have no id).
   const Line = (line: { text: string }) => {
-    const label = () => /^(Chat|Reviewed|Not checked|Code):/.exec(line.text)?.[0] ?? "";
+    const label = () => /^(Chat|Reviewed when marked|Not checked|Code):/.exec(line.text)?.[0] ?? "";
     return (
       <p class={props.class ?? "list-meta wt-queue-reason"}>
         <Show when={label()}>{(l) => <span class="text-muted">{l()}</span>}</Show>

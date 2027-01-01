@@ -666,8 +666,8 @@ test('a follow-up whose promise still lists an earlier work\u2019s open differen
     const { groups: [group] } = await it.view(), work = group!.works![0]!, got = await prepareMark({ root: it.s.root, branch: 'feat/x', commit: SHA, by: it.s.chat(it.id), drafts: [it.s.draft] });
     const counts = 'counts' in got ? got.counts : assert.fail(got.refused), row = markLines({ state: 'ready', landing: { state: 'ready', commit: SHA }, mark: { commit: SHA, at: 1, reviewed: counts } } as never, 1);
     const said = workView(work, group!.rows, { group: group!, endReview: 'on' }).sentence;
-    assert.deepEqual([row.reviewed, markAnswerText({ branch: 'feat/x', commit: SHA, served: true, blockers: [], landing: { state: 'ready', commit: SHA }, reviewed: counts }).text.includes(said)], [said, true]);
-    return said;
+    assert.ok(markAnswerText({ branch: 'feat/x', commit: SHA, served: true, blockers: [], landing: { state: 'ready', commit: SHA }, reviewed: counts }).text.includes(said));
+    return [said, row.reviewed];
   };
   lists([find]);
   await it.chat.call({ op: 'plan' });
@@ -675,9 +675,9 @@ test('a follow-up whose promise still lists an earlier work\u2019s open differen
   await ben.call({ op: 'take' });
   await ben.reviews(TOTAL, { still: [find] });
   await ben.all();
-  assert.equal(await says([find]), 'Reviewed. 1 difference from earlier work is still open.');
+  assert.deepEqual(await says([find]), ['Reviewed. 1 difference from earlier work is still open.', 'Reviewed when marked: 1 difference from earlier work is open.']);
   assert.equal(await it.words(), 'Matches, 1 difference open', 'the row above which it stands');
-  assert.equal(await says([find, unknown]), 'Reviewed. 2 differences from earlier work are still open.', 'one that nothing here has a record of too');
+  assert.deepEqual(await says([find, unknown]), ['Reviewed. 2 differences from earlier work are still open.', 'Reviewed when marked: 2 differences from earlier work are open.'], 'one that nothing here has a record of too');
 });
 
 // ---------------------------------------------------------------- what stands apart from the work's own promises

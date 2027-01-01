@@ -107,7 +107,7 @@ export function chatActivityNote(a: ChatActivity | undefined): string | undefine
 /** A row's mark lines, in reading order. */
 export interface MarkLines {
   chat: string;
-  /** Sova's own counts of the review the mark needed. */
+  /** Sova's own counts of the review the mark needed, as they were when it was given. */
   reviewed?: string;
   unchecked?: string;
   code: string;
@@ -128,5 +128,5 @@ export function markLines(r: MarkReading, ahead: number | undefined): MarkLines 
   const notReady = notReadyLine(r);
   const note = chatActivityNote(r.chat);
   const cautions = cautionsOf(r);
-  return { chat: chatLine(r), ...(reviewed ? { reviewed: reviewedLine(reviewed) } : {}), ...(unchecked ? { unchecked } : {}), code: codeLine(r, ahead), ...(notReady ? { notReady } : {}), ...(cautions.length ? { cautions } : {}), ...(note ? { note } : {}) };
+  return { chat: chatLine(r), ...(reviewed ? { reviewed: reviewedLine(reviewed, true) } : {}), ...(unchecked ? { unchecked } : {}), code: codeLine(r, ahead), ...(notReady ? { notReady } : {}), ...(cautions.length ? { cautions } : {}), ...(note ? { note } : {}) };
 }

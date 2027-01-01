@@ -35,8 +35,8 @@ test("the Merge Queue page: two marked branches, the upper one leaves, and the o
     };
     env.mount({ Page }, "Page");
     const lines = () => env.findAll((n) => n.kind === "el" && n.tag === "p").map((p) => env.text(p));
-    const OF_A = ["Chat: marked done at aaaaaaa", "Reviewed: everything matches what you agreed.", "Not checked: a phone", "Code: nothing uncommitted · 1 commit ahead · no checks run"];
-    const OF_B = ["Chat: marked done at bbbbbbb", "Reviewed. 2 differences from what you agreed are open.", "Not checked: the dark theme", "Code: nothing uncommitted · 3 commits ahead · no checks run"];
+    const OF_A = ["Chat: marked done at aaaaaaa", "Reviewed when marked: everything matches what you agreed.", "Not checked: a phone", "Code: nothing uncommitted · 1 commit ahead · no checks run"];
+    const OF_B = ["Chat: marked done at bbbbbbb", "Reviewed when marked: 2 differences from what you agreed are open.", "Not checked: the dark theme", "Code: nothing uncommitted · 3 commits ahead · no checks run"];
     await env.until("both rows are drawn", () => lines().length === 8);
     assert.deepEqual(lines(), [...OF_A, ...OF_B]);
 
@@ -47,7 +47,7 @@ test("the Merge Queue page: two marked branches, the upper one leaves, and the o
     // Marked again at a new commit, with other counts and another line of its own; then a mark with neither.
     poll.set({ ready: [ready("feat/b", "c", 4, { reviewed: counts({ settled: true }), unchecked: "a phone" })] });
     await tick();
-    assert.deepEqual(lines(), ["Chat: marked done at ccccccc", "Reviewed. Nothing is left open.", "Not checked: a phone", "Code: nothing uncommitted · 4 commits ahead · no checks run"]);
+    assert.deepEqual(lines(), ["Chat: marked done at ccccccc", "Reviewed when marked: nothing is left open.", "Not checked: a phone", "Code: nothing uncommitted · 4 commits ahead · no checks run"]);
     poll.set({ ready: [ready("feat/b", "c", 4, {})] });
     await tick();
     assert.deepEqual(lines(), ["Chat: marked done at ccccccc", "Code: nothing uncommitted · 4 commits ahead · no checks run"]);
@@ -69,10 +69,10 @@ test("the Worktrees window and the session pane: a branch marked again, or anoth
     const [worktree, setWorktree] = env.solid.createSignal(tree("a", 1, { mark: { commit: sha("a"), at: 1, reviewed: counts({ all: true }), unchecked: "a phone" }, caution: "Chat's last test run failed at aaaaaaa: 1 failing file", chat: { openQuestions: 4 } }));
     env.mount(modal, "WorktreeQueueRow", { get worktree() { return worktree(); } });
     const lines = () => env.findAll((n) => n.kind === "el" && n.tag === "p").map((p) => env.text(p)).filter((l) => /^(Chat:|Reviewed|Not checked|Code|Caution|Its chat)/.test(l));
-    assert.deepEqual(lines(), ["Chat: marked done at aaaaaaa", "Reviewed: everything matches what you agreed.", "Not checked: a phone", "Code: nothing uncommitted · 1 commit ahead · no checks run", "Caution: Chat's last test run failed at aaaaaaa: 1 failing file.", "Its chat has 4 open questions"]);
+    assert.deepEqual(lines(), ["Chat: marked done at aaaaaaa", "Reviewed when marked: everything matches what you agreed.", "Not checked: a phone", "Code: nothing uncommitted · 1 commit ahead · no checks run", "Caution: Chat's last test run failed at aaaaaaa: 1 failing file.", "Its chat has 4 open questions"]);
     setWorktree(tree("b", 2, { mark: { commit: sha("b"), at: 2, reviewed: counts({ open: 2 }), unchecked: "the dark theme" }, caution: "Chat's last test run failed at bbbbbbb: 2 failing files", chat: { openQuestions: 1 } }));
     await tick();
-    assert.deepEqual(lines(), ["Chat: marked done at bbbbbbb", "Reviewed. 2 differences from what you agreed are open.", "Not checked: the dark theme", "Code: nothing uncommitted · 2 commits ahead · no checks run", "Caution: Chat's last test run failed at bbbbbbb: 2 failing files.", "Its chat has 1 open question"]);
+    assert.deepEqual(lines(), ["Chat: marked done at bbbbbbb", "Reviewed when marked: 2 differences from what you agreed are open.", "Not checked: the dark theme", "Code: nothing uncommitted · 2 commits ahead · no checks run", "Caution: Chat's last test run failed at bbbbbbb: 2 failing files.", "Its chat has 1 open question"]);
     // Marked again with neither; then another branch's reading in the same row, as when the one above it left.
     setWorktree(tree("c", 2, { mark: { commit: sha("c"), at: 3 } }));
     await tick();
@@ -81,7 +81,7 @@ test("the Worktrees window and the session pane: a branch marked again, or anoth
     await tick();
     setWorktree(tree("d", 5, { mark: { commit: sha("d"), at: 4, reviewed: counts({ open: 1 }), unchecked: "a tablet" } }, "feat-d"));
     await tick();
-    assert.deepEqual(lines(), ["Chat: marked done at ddddddd", "Reviewed. 1 difference from what you agreed is open.", "Not checked: a tablet", "Code: nothing uncommitted · 5 commits ahead · no checks run"]);
+    assert.deepEqual(lines(), ["Chat: marked done at ddddddd", "Reviewed when marked: 1 difference from what you agreed is open.", "Not checked: a tablet", "Code: nothing uncommitted · 5 commits ahead · no checks run"]);
   } finally {
     env.cleanup();
   }

@@ -17,13 +17,15 @@ export const verdictCounts = ({ matches, differs, unchecked }: Pick<MarkCounts, 
   [matches && `${matches} ${matches === 1 ? "promise matches" : "promises match"} the code`, differs && `${differs} ${differs === 1 ? "differs" : "differ"}`, unchecked && `${unchecked} couldn't be checked`].filter(Boolean).join(", ");
 /** "3 differences from what you agreed": without the last words where one of them is only about wording that is out of date. */
 export const differencesOf = (n: number, stale?: boolean): string => `${n} ${n === 1 ? "difference" : "differences"}${stale ? "" : " from what you agreed"}`;
-/** What a finished review came to. The mark's answer, a branch's row and the Spec tab say it with these words. */
-export function reviewedLine(c: MarkCounts): string {
-  if (c.all && !c.open) return "Reviewed: everything matches what you agreed.";
-  const unchecked = c.unchecked + (c.lines ?? 0), are = c.open === 1 ? "is" : "are";
-  return ["Reviewed.",
-    c.open > 0 ? `${differencesOf(c.open, c.stale)} ${are} ${c.stale ? "still " : ""}open.` : c.settled && !c.earlier && "Nothing is left open.",
-    !!c.earlier && `${c.earlier} ${c.earlier === 1 ? "difference from earlier work is" : "differences from earlier work are"} still open.`,
+/** What a finished review came to. The mark's answer and the Spec tab say it with these words. `marked`: a branch's row says
+ * them as what was so when the chat marked it, since its counts are the mark's and the tab's are of now. */
+export function reviewedLine(c: MarkCounts, marked?: boolean): string {
+  const still = marked ? "" : "still ", unchecked = c.unchecked + (c.lines ?? 0), all = c.all && !c.open;
+  const came = all ? "everything matches what you agreed." : [
+    c.open > 0 ? `${differencesOf(c.open, c.stale)} ${c.open === 1 ? "is" : "are"} ${c.stale ? still : ""}open.` : c.settled && !c.earlier && "Nothing is left open.",
+    !!c.earlier && `${c.earlier} ${c.earlier === 1 ? "difference from earlier work is" : "differences from earlier work are"} ${still}open.`,
     !!c.choices && `${c.choices} ${c.choices === 1 ? "choice" : "choices"} came out differently.`,
     unchecked > 0 && `${unchecked} couldn't be checked.`, c.journey && "The whole journey couldn't be checked."].filter(Boolean).join(" ");
+  if (!marked) return all ? `Reviewed: ${came}` : came ? `Reviewed. ${came}` : "Reviewed.";
+  return came ? `Reviewed when marked: ${came[0]!.toLowerCase()}${came.slice(1)}` : "Reviewed when marked.";
 }

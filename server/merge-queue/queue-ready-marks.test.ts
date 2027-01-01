@@ -27,7 +27,7 @@ test("marked rows first; a mark at another commit is no mark of the row's; a car
     const reviewed = { matches: 2, differs: 0, unchecked: 0, open: 1, stale: true as const };
     readings.set(b.path, { mark: { commit: tipB, at: 1, reviewed } });
     const row = (await q.view({ fresh: true })).ready!.find((r) => r.branch === "feat/b")!;
-    assert.deepEqual([row.mark!.reviewed, readyRowLines(row, undefined)!.reviewed], [reviewed, "Reviewed. 1 difference is still open."]);
+    assert.deepEqual([row.mark!.reviewed, readyRowLines(row, undefined)!.reviewed], [reviewed, "Reviewed when marked: 1 difference is open."]);
     readings.set(b.path, { mark: { commit: "0".repeat(40), at: 1 } });
     assert.equal((await q.view({ fresh: true })).ready!.find((r) => r.branch === "feat/b")!.mark, undefined, "a mark at another commit");
     readings.set(b.path, { mark: { commit: "0".repeat(40), at: 1, carried: true }, landingCommit: tipB });

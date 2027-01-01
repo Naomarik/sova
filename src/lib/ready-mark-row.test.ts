@@ -52,7 +52,7 @@ test("a marked, ready row: Ready to land, the chat's mark, what it didn't check,
 test("a mark whose work was reviewed: Sova's own counts between the mark and what wasn't checked; none without a review", () => {
   const marked = (mark: object) => draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: "the Safari layout", ...mark } }) }));
   const text = marked({ reviewed: { matches: 36, differs: 4, unchecked: 2, open: 4 } });
-  assert.match(text, /marked done at c0ffee1\nReviewed\. 4 differences from what you agreed are open\. 2 couldn't be checked\.\nNot checked: the Safari layout\n/);
+  assert.match(text, /marked done at c0ffee1\nReviewed when marked: 4 differences from what you agreed are open\. 2 couldn't be checked\.\nNot checked: the Safari layout\n/);
   assert.match(text, /^.*Ready to land/m, "a difference left open holds nothing");
   assert.doesNotMatch(marked({}), /Reviewed/);
 });

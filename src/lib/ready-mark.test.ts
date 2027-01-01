@@ -73,6 +73,24 @@ test("what a finished review came to, one sentence for each case; a match with t
   assert.equal(says(), "Reviewed.", "a mark from before this was counted says no more than is known");
 });
 
+test("on a branch's row the same counts are said as the mark's, in every one of their sentences; the mark's answer and the tab keep theirs", () => {
+  const row = (more: Partial<MarkCounts> = {}) => markLines({ ...clean, mark: { ...mark, reviewed: { matches: 6, differs: 0, unchecked: 0, open: 0, ...more } } }, 1).reviewed;
+  assert.equal(row({ all: true }), "Reviewed when marked: everything matches what you agreed.");
+  assert.equal(row({ settled: true }), "Reviewed when marked: nothing is left open.");
+  assert.equal(row({ settled: true, choices: 1 }), "Reviewed when marked: nothing is left open. 1 choice came out differently.");
+  assert.equal(row({ open: 4 }), "Reviewed when marked: 4 differences from what you agreed are open.");
+  assert.equal(row({ open: 1, lines: 1, journey: true }), "Reviewed when marked: 1 difference from what you agreed is open. 1 couldn't be checked. The whole journey couldn't be checked.");
+  // Never "still": that would speak of now.
+  assert.equal(row({ open: 2, stale: true }), "Reviewed when marked: 2 differences are open.");
+  assert.equal(row({ open: 1, stale: true }), "Reviewed when marked: 1 difference is open.");
+  assert.equal(row({ open: 2, earlier: 3 }), "Reviewed when marked: 2 differences from what you agreed are open. 3 differences from earlier work are open.");
+  assert.equal(row({ settled: true, earlier: 1 }), "Reviewed when marked: 1 difference from earlier work is open.");
+  assert.equal(row({ choices: 2 }), "Reviewed when marked: 2 choices came out differently.");
+  assert.equal(row({ unchecked: 1, lines: 2 }), "Reviewed when marked: 3 couldn't be checked.");
+  assert.equal(row({ journey: true }), "Reviewed when marked: the whole journey couldn't be checked.");
+  assert.equal(row(), "Reviewed when marked.");
+});
+
 test("the chat's other work is a quiet note, never a blocker", () => {
   assert.equal(chatActivityNote(undefined), undefined);
   assert.equal(chatActivityNote({}), undefined);

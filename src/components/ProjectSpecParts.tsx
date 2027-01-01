@@ -39,7 +39,7 @@ export function SpecFold(props: {
   children: JSX.Element;
 }) {
   return (
-    <section class="card orgs-section spec-fold" aria-labelledby={props.id} {...(props.sectionData as JSX.HTMLAttributes<HTMLElement>)}>
+    <section class="card orgs-section spec-page-fold" aria-labelledby={props.id} {...(props.sectionData as JSX.HTMLAttributes<HTMLElement>)}>
       <h3 class="orgs-h2" id={props.id} tabindex="-1">
         <button
           class="spec-fold-toggle"
@@ -57,7 +57,7 @@ export function SpecFold(props: {
           <Icon name={props.expanded ? "chevron-down" : "chevron-right"} small />
         </button>
       </h3>
-      <div id={`${props.id}-panel`} class="spec-fold-body" hidden={!props.expanded}>
+      <div id={`${props.id}-panel`} class="spec-page-fold-body" hidden={!props.expanded}>
         <Show when={props.expanded}>{props.children}</Show>
       </div>
     </section>
@@ -84,8 +84,8 @@ export function SpecPager(props: { shown: number; total: number; onMore(): void;
     });
   };
   return (
-    <div class="spec-more">
-      <p class="spec-note spec-focus" role="status" tabindex="-1" ref={status}>
+    <div class="spec-page-more">
+      <p class="spec-page-note spec-focus" role="status" tabindex="-1" ref={status}>
         {props.shown.toLocaleString("en-US")} of {props.total.toLocaleString("en-US")} shown
         <Show when={props.matching !== undefined}>{", "}{props.matching?.toLocaleString("en-US")} matching</Show>
       </p>
@@ -138,7 +138,7 @@ export function DecisionItem(props: {
         {statementLine(d())}
       </p>
       <Show when={props.why}>{(w) => <p class="spec-line">{w()}</p>}</Show>
-      <dl class="spec-facts">
+      <dl class="spec-page-facts">
         <Show when={props.where}>
           <dt>Promise</dt>
           <dd>{props.where}</dd>
@@ -222,7 +222,7 @@ export function DecisionItem(props: {
 export function PromiseLink(props: { projectId: string; id: string; title?: string }) {
   return (
     <Show when={props.title} fallback={<span class="spec-mono">{props.id}</span>}>
-      <a class="spec-link" href={specPromiseHref(props.projectId, props.id)}>
+      <a class="spec-page-link" href={specPromiseHref(props.projectId, props.id)}>
         {props.title}
       </a>
     </Show>
@@ -233,7 +233,7 @@ export function PromiseLink(props: { projectId: string; id: string; title?: stri
 export function ResultsTable(props: { rows: readonly SpecResultRow[]; revisionRead: string | null; withTest?: { projectId: string; titleOf(promise: string): string | undefined }; caption: string }) {
   return (
     <div class="md md-table-wrap spec-table-wrap">
-      <table class="spec-table">
+      <table class="spec-page-table">
         <caption class="visually-hidden">{props.caption}</caption>
         <thead>
           <tr>
@@ -301,7 +301,7 @@ export function ResultsTable(props: { rows: readonly SpecResultRow[]; revisionRe
 export function ActivityTable(props: { rows: readonly SpecActivityRow[]; actorOf(key: string): SpecActivityActor | undefined; withPromise?: { projectId: string; titleOf(promise: string): string | undefined }; caption: string }) {
   return (
     <div class="md md-table-wrap spec-table-wrap">
-      <table class="spec-table">
+      <table class="spec-page-table">
         <caption class="visually-hidden">{props.caption}</caption>
         <thead>
           <tr>

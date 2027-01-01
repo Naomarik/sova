@@ -298,10 +298,10 @@ export function workView(work: SpecWork, rows: readonly SessionSpecRow[], ctx: W
   if (work.agreed.state !== "none") sections.push({ key: "agreed", name: "What you agreed", meta: listSaid(work.agreed) });
   if (rows.length || work.promisesUnread) sections.push({ key: "promises", name: "Promises", meta: rows.length ? String(rows.length) : UNREAD });
   // With the draft still there a part that went is said by its head alone; what else there is to read still opens.
-  const team = work.team?.length ?? 0;
+  const team = work.team?.length ?? 0, saidIn = work.reports.filter(r => !r.empty).length;
   if (work.division.state !== "none" || team || work.reports.length || work.reportsUnread || gone.division || gone.reports) {
     const bare = !kept && work.division.state === "none" && !team && !work.reports.length && !work.reportsUnread;
-    sections.push({ key: "team", name: "Team", meta: work.reports.length ? count(work.reports.length, "report") : gone.division || gone.reports ? "Not kept" : "", ...(bare && { bare }) });
+    sections.push({ key: "team", name: "Team", meta: work.reports.length ? (saidIn > 0 ? count(saidIn, "report") : "") : gone.division || gone.reports ? "Not kept" : "", ...(bare && { bare }) });
   }
   if (review || work.was?.check) {
     // Before its first review nothing has moved: words, and no bar. Nor once the work is marked or landed.

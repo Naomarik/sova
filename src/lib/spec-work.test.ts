@@ -289,6 +289,9 @@ test("sections: their order, their one line, and the one that opens by itself", 
   // A part deleted while the draft stands: its head says so and there is nothing to open.
   const bare = (w: Partial<SpecWork>, m?: SpecMark) => seen({ work: w, mark: m }).sections.filter(s => s.key === "team" || s.key === "check").map(s => [s.meta, !!s.bare]);
   assert.deepEqual(bare({ was: { division: true, reports: 2, check: true } }), [["Not kept", true], ["Not kept", true]]);
+  // A report with nothing in it yet isn't counted as one; its worker still has a line to open.
+  const heads = (...empty: boolean[]) => seen({ rows: rows(1), work: { reports: empty.map((e, i) => ({ key: `r${i}`, name: `r${i}`, promises: [], ...(e && { empty: true as const }) })) } }).sections.find(x => x.key === "team");
+  assert.deepEqual([heads(true, false)?.meta, heads(true)?.meta, heads(true)?.bare], ["1 report", "", undefined]);
   assert.deepEqual(bare({ review: progress({ state: "unreadable" }) }), [["The review record can't be read.", true]]);
   assert.deepEqual(bare({ review: progress({ state: "unreadable" }) }, mark("a real phone")), [["The review record can't be read.", false]], "what wasn't checked stands under it");
 });

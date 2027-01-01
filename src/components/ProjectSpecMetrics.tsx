@@ -88,7 +88,7 @@ export function ProjectSpecMetrics(props: {
       expanded={props.expanded}
       onToggle={props.onToggle}
     >
-      <p class="spec-note">{periodDays(props.view.interval)}. Each figure is a count of rows, shown with what it's out of. Unknown is a bucket of its own.</p>
+      <p class="spec-page-note">{periodDays(props.view.interval)}. Each figure is a count of rows, shown with what it's out of. Unknown is a bucket of its own.</p>
       <Show when={props.view.measured} fallback={<p class="spec-line">This host doesn't report these measures.</p>}>
         <ul class="spec-items">
           <For each={slots().map((slot) => slot.id)}>
@@ -101,7 +101,7 @@ export function ProjectSpecMetrics(props: {
                     <Show when={!props.updates.unserved()} fallback={<p class="spec-line">This host doesn't report rule updates.</p>}>
                       <Show when={props.updates.error()} fallback={<Placeholder lines={2} label="Reading rule updates from landed history" />}>
                         {(e) => (
-                          <div class="spec-more">
+                          <div class="spec-page-more">
                             <p class="field-error" role="alert">
                               Couldn't read rule updates. {e()}
                             </p>
@@ -136,7 +136,7 @@ function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; 
   return (
     <li class="spec-item" data-measure={m().id}>
       <h4 class="orgs-h3">{m().label}</h4>
-      <p class="spec-note">{m().definition}</p>
+      <p class="spec-page-note">{m().definition}</p>
       <Show when={read()} fallback={<p class="spec-line">Not read. {(m() as Extract<SpecMetric, { read: "not-read" }>).why}</p>}>
         {(r) => <MetricBody projectId={props.projectId} metric={r()} view={props.view} index={props.index} state={props.state} opened={props.opened} />}
       </Show>
@@ -144,7 +144,7 @@ function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; 
           apart from every bucket and from what it is out of. */}
       <Show when={excluded.total()}>
         <h5 class="orgs-h3">{excludedHead(excluded.total())}</h5>
-        <p class="spec-note">{EXCLUDED_NOTE}</p>
+        <p class="spec-page-note">{EXCLUDED_NOTE}</p>
         <ul class="spec-items" data-excluded>
           <For each={excluded.shown()}>
             {(x) => (
@@ -165,7 +165,7 @@ function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; 
       <Show when={m().pendingWhy}>{(w) => <p class="spec-line">Pending draft wording wasn't read. {w()}</p>}</Show>
       <Show when={pending.total()}>
         <h5 class="orgs-h3" tabindex={-1} data-measure-pending-head>Pending draft wording</h5>
-        <p class="spec-note">Wording a draft proposes that hasn't landed. It's shown apart and counted in no bucket.</p>
+        <p class="spec-page-note">Wording a draft proposes that hasn't landed. It's shown apart and counted in no bucket.</p>
         <ul class="spec-items" data-pending>
           <For each={pending.shown()}>
             {(p) => (
@@ -250,7 +250,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
       </Show>
       <Show when={groups.total()}>
         <div class="md md-table-wrap spec-table-wrap">
-          <table class="spec-table">
+          <table class="spec-page-table">
             <caption class="visually-hidden">{m().label}, by session</caption>
             <thead>
               <tr>
@@ -298,7 +298,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
             <h5 ref={rowsHead} class="orgs-h3" tabindex={-1} data-measure-rows-head="counted">
               {s().label}: {s().rows.rows.length.toLocaleString("en-US")} {s().rows.rows.length === 1 ? "row" : "rows"}.
             </h5>
-            <Show when={s().note}>{(note) => <p class="spec-note">{note()}</p>}</Show>
+            <Show when={s().note}>{(note) => <p class="spec-page-note">{note()}</p>}</Show>
             <Switch>
               <Match when={s().rows.rows.length === 0}>
                 <p class="orgs-empty">It names no rows.</p>
@@ -311,7 +311,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
                   };
                   return (
                     <div class="md md-table-wrap spec-table-wrap">
-                      <table class="spec-table">
+                      <table class="spec-page-table">
                         <caption class="visually-hidden">Sessions</caption>
                         <thead>
                           <tr>
@@ -346,7 +346,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
                   };
                   return (
                     <div class="md md-table-wrap spec-table-wrap">
-                      <table class="spec-table">
+                      <table class="spec-page-table">
                         <caption class="visually-hidden">Landed changes</caption>
                         <thead>
                           <tr>

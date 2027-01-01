@@ -51,7 +51,7 @@ export function ProjectSpecPromise(props: { projectId: string; id: string; view:
         <a class="button button-ghost button-icon spec-back" href={props.backHref} aria-label="Back to Spec" title="Back to Spec">
           <Icon name="chevron-left" small />
         </a>
-        <a class="spec-link" href={props.backHref}>
+        <a class="spec-page-link" href={props.backHref}>
           Spec
         </a>
         <span aria-hidden="true"> › </span>
@@ -82,7 +82,7 @@ const Open = (props: { open: number | undefined }) => (
   <Show when={props.open}>
     <p class="spec-line">
       <OpenMark open={props.open} />
-      <span class="spec-note">{OPEN_WHERE}</span>
+      <span class="spec-page-note">{OPEN_WHERE}</span>
     </p>
   </Show>
 );
@@ -94,7 +94,7 @@ function HeadingBody(props: { heading: SpecHeading; titleRef(el: HTMLHeadingElem
       <h3 class="spec-title spec-focus" id="spec-promise-title" tabindex="-1" ref={props.titleRef}>
         {props.heading.title}
       </h3>
-      <p class="spec-note">
+      <p class="spec-page-note">
         <span class="spec-mono">{props.heading.id}</span>
       </p>
       <Open open={props.heading.open} />
@@ -160,7 +160,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
         <h3 class="spec-title spec-focus" id="spec-promise-title" tabindex="-1" ref={props.titleRef}>
           {p().title}
         </h3>
-        <p class="spec-note">
+        <p class="spec-page-note">
           <span class="spec-mono">{p().id}</span>
           {" · "}
           <span class="spec-mono">{p().file}</span>
@@ -181,7 +181,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
             </p>
           )}
         </Show>
-        <dl class="spec-facts">
+        <dl class="spec-page-facts">
           <dt>Labels</dt>
           <dd>{labelsLine(p())}</dd>
           <dt>Check</dt>
@@ -239,7 +239,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
           fallback={
             <Show when={failed()} fallback={<Placeholder lines={4} label="Reading the promise's words" />}>
               {(e) => (
-                <div class="spec-more">
+                <div class="spec-page-more">
                   <p class="field-error" role="alert">
                     Couldn't read this promise's words. {e()}
                   </p>
@@ -267,7 +267,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
           Decisions
         </h4>
         <Show when={decisions().length} fallback={<p class="orgs-empty">No decision is recorded for this promise.</p>}>
-          <p class="spec-note">Oldest first. A replaced decision stays in the list.</p>
+          <p class="spec-page-note">Oldest first. A replaced decision stays in the list.</p>
           <ul class="spec-items">
             <For each={decisions()}>{(d) => <DecisionItem d={d} outside={!d.inPeriod} lookup={props.index.decision} replacedBy={props.index.replacedBy(d.id)} />}</For>
           </ul>
@@ -312,7 +312,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
         </h4>
         <Show when={read()} fallback={<p class="spec-line">Named tests and their results weren't read.</p>}>
         <Show when={tests().length} fallback={<p class="orgs-empty">{testLine(p().testState)}</p>}>
-          <p class="spec-note">
+          <p class="spec-page-note">
             {testLine(p().testState)} <Show when={props.view.revisionRead} fallback="The revision this read was taken at is unknown.">{(rev) => <>This read is at revision <span class="spec-mono" title={rev()}>{shortRevision(rev())}</span>.</>}</Show>
           </p>
           <ul class="spec-items">
@@ -331,7 +331,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
                     {(local) => (
                       <>
                         <h5 class="orgs-h3">Local observations</h5>
-                        <p class="spec-note">{LOCAL_NOTE}</p>
+                        <p class="spec-page-note">{LOCAL_NOTE}</p>
                         <ul class="spec-items">
                           <For each={local()}>
                             {(r) => (
@@ -367,7 +367,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
           Local activity
         </h4>
         <Show when={props.view.activity.read === "ok" && activity().length} fallback={<p class="orgs-empty">{activityEmptyLine(props.view)}</p>}>
-          <p class="spec-note">Each session's first edit, {periodDays(props.view.interval)}, of a file this promise maps, and the passage its own spec read returned.</p>
+          <p class="spec-page-note">Each session's first edit, {periodDays(props.view.interval)}, of a file this promise maps, and the passage its own spec read returned.</p>
           <ActivityTable rows={activity()} actorOf={(key) => actors().get(key)} caption="Local activity for this promise" />
         </Show>
         <Show when={props.view.activity.read === "ok" && props.view.activity.unread.length}>

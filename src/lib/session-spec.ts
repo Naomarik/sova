@@ -318,7 +318,8 @@ export const needPlace = (n: SpecNeed): string => (n.kind === "question" ? [n.ca
 export function draftFacts(d: SpecDraftStatus, only = false): string[] {
   const head = only ? draftState(d) : undefined;
   const draft = d.draft && { pending: "Draft · pending", conflict: "Draft conflict", current: "Already current", unavailable: "Draft unavailable" }[d.status];
-  const checked = d.change === "reverted" && reviewOf(d) === "never" ? "" : reviewLabel(d);
+  // Nothing can be held against a draft that isn't there: that it needs checking would ask for what nobody can do.
+  const checked = d.status === "unavailable" || (d.change === "reverted" && reviewOf(d) === "never") ? "" : reviewLabel(d);
   const landing = d.draft && { landed: d.landedWords ? "Landed, as far as its words show" : "Landed", unknown: "No landing on record", unreadable: "Landing history not read" }[d.landing];
   return [checked, draft, landing].filter((w): w is string => !!w && w !== head?.label && w !== head?.note);
 }

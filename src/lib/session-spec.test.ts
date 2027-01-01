@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { SessionWorktreeInfo } from "../../shared/protocol";
 import { type SessionSpecGroup, type SessionSpecRow, SPEC_LEAST_FAR, type SpecChange, type SpecDraftStatus, type SpecNeed, type SpecReviewState } from "../../shared/session-spec";
 import { blockSentence, branchName, draftFacts, draftState, farWords, history, leadDraft, needLine, openWords, pageRows, rowName, SPEC_ROWS, specPage, workChip } from "./session-spec";
@@ -174,4 +175,13 @@ test("an opened row's only draft doesn't repeat its head; one of several says al
   // Only its words prove the landing: the closed row says Landed, the opened one how far that goes.
   assert.deepEqual([says({ ...landed, ...checked, landedWords: true }, true), draftState(draft({ ...landed, landedWords: true })).label], [["Matches", "Draft · pending", "Landed, as far as its words show"], "Landed"]);
   assert.deepEqual(says({ draft: undefined, change: undefined, ...checked }, true), []);
+  // A draft that is gone can't be compared: nobody is told to check it.
+  assert.deepEqual([says({ ...landed, status: "unavailable" }, true), says({ status: "unavailable" }, false)], [["Draft unavailable"], ["Draft unavailable", "No landing on record"]]);
+});
+
+test("no class has a rule in both this tab's stylesheet and the project page's: whoever goes from one to the other has both loaded", () => {
+  const classes = (file: string) => new Set(readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").match(/\.spec-[a-z0-9-]+/g));
+  const project = classes("spec-tab.css");
+  assert.ok(project.size > 20);
+  assert.deepEqual([...classes("session-spec.css")].filter(c => project.has(c)), []);
 });

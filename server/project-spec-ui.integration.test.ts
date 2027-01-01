@@ -34,7 +34,7 @@ for (const width of [1280, 390]) {
       assert.equal(await heading.evaluate((el) => !!document.getElementById(el.getAttribute("aria-controls") ?? "")), true, `${name} controls its own panel`);
     }
     // Count DOM nodes, not visible roles: hiding mounted lists with CSS doesn't keep the overview small.
-    assert.equal(await page.locator("#project-tabpanel :is(.spec-find, .spec-items, .spec-table, [data-measure])").count(), 0, "no folded lists or their controls are mounted");
+    assert.equal(await page.locator("#project-tabpanel :is(.spec-find, .spec-items, .spec-page-table, [data-measure])").count(), 0, "no folded lists or their controls are mounted");
     // Snapshot counts and period events are two sections; each count shows its figure, what it is out of and its definition.
     const now = page.locator('section[aria-labelledby="spec-now"]');
     const period = page.locator('section[aria-labelledby="spec-period"]');
@@ -108,7 +108,7 @@ for (const width of [1280, 390]) {
     // The promise whose test state would have read "No test linked": its page says Not read in each place, never that.
     await page.locator(`a.spec-row-title[href="${promiseHash(EMPTY.id)}"]`).click();
     await page.locator(".spec-text").waitFor();
-    const facts = await seen(page.locator(".spec-facts").first());
+    const facts = await seen(page.locator(".spec-page-facts").first());
     assert.match(facts, /Check Not read\. Code Not read\./);
     assert.match(facts, /Named tests Not read\.$/);
     assert.equal(await page.locator(".spec-marks").count(), 0, "no mark under the title");
@@ -175,7 +175,7 @@ for (const width of [1280, 390]) {
     });
     const { page } = o;
     await page.locator(".spec-text").waitFor({ timeout: 20_000 });
-    assert.match(await seen(page.locator(".spec-facts").first()), /Check Checked.*Code The code comparison is unavailable/);
+    assert.match(await seen(page.locator(".spec-page-facts").first()), /Check Checked.*Code The code comparison is unavailable/);
     const decisions = page.locator('section[aria-labelledby="spec-promise-decisions"] .spec-item');
     assert.match(await seen(decisions.first()), /Round each total\. Status Current Asked What should we round\? Basis Stated Decided by Mira Why chosen Match the bank\. Reason from Not recorded Recommendation Not recorded Recorded by writer/);
     assert.match(await seen(decisions.filter({ hasText: "Show cents." })), /Status Current.*Decided by Agent, model not recorded Why chosen Not recorded.*Recorded by agent Recorder model Not recorded/);
@@ -216,7 +216,7 @@ for (const width of [1280, 390]) {
     assert.equal(await rows.locator(".spec-item").count(), 2);
     assert.doesNotMatch(await seen(rows), /Ship the beta on Friday/);
     // A decision on a promise names it, linked.
-    assert.equal(await rows.locator(`.spec-item a.spec-link[href="${promiseHash(TOTAL.id)}"]`).count(), 2);
+    assert.equal(await rows.locator(`.spec-item a.spec-page-link[href="${promiseHash(TOTAL.id)}"]`).count(), 2);
 
     await openPeriodCount("Unlinked decisions", "1 of 3 local decisions in the period\\.");
     assert.deepEqual(await rows.locator(".spec-item .spec-statement").allTextContents(), ["Ship the beta on Friday."]);
@@ -224,10 +224,10 @@ for (const width of [1280, 390]) {
     assert.equal(await rows.locator(".spec-item a").count(), 0, "an unlinked decision links to no promise");
 
     await openPeriodCount("Test results", "2 of 2 shared results\\.");
-    assert.equal(await rows.locator("table.spec-table tbody tr").count(), 2);
-    assert.match(await seen(rows.locator("table.spec-table tbody tr").nth(0)), /src\/cart\/total\.test\.ts › the total includes tax.*passed.*3f9c1a7b2/i);
-    assert.match(await seen(rows.locator("table.spec-table tbody tr").nth(1)), /src\/cart\/total\.test\.ts › the total includes tax.*failed.*a1b2c3d4e/i);
-    assert.equal(await rows.locator(`table.spec-table a.spec-link[href="${promiseHash(TOTAL.id)}"]`).count(), 2);
+    assert.equal(await rows.locator("table.spec-page-table tbody tr").count(), 2);
+    assert.match(await seen(rows.locator("table.spec-page-table tbody tr").nth(0)), /src\/cart\/total\.test\.ts › the total includes tax.*passed.*3f9c1a7b2/i);
+    assert.match(await seen(rows.locator("table.spec-page-table tbody tr").nth(1)), /src\/cart\/total\.test\.ts › the total includes tax.*failed.*a1b2c3d4e/i);
+    assert.equal(await rows.locator(`table.spec-page-table a.spec-page-link[href="${promiseHash(TOTAL.id)}"]`).count(), 2);
     assert.equal(await rows.locator(".spec-item").count(), 0);
 
     await openPeriodCount("First mapped edits", "4 of 4 session and promise pairs\\.");
@@ -265,8 +265,8 @@ for (const width of [1280, 390]) {
     // Its decisions oldest first, the later one saying what it replaces and the earlier one what replaced it.
     const decisions = page.locator('section[aria-labelledby="spec-promise-decisions"] .spec-item');
     assert.equal(await decisions.count(), 2);
-    assert.match(await seen(page.locator(".spec-facts").first()), /Check Checked.*Code The code is unchanged since the check\./);
-    assert.match(await seen(page.locator(".spec-facts").first()), /Agreed By user,.*older than the text/, "an open difference's agreed stamp reads older than the text");
+    assert.match(await seen(page.locator(".spec-page-facts").first()), /Check Checked.*Code The code is unchanged since the check\./);
+    assert.match(await seen(page.locator(".spec-page-facts").first()), /Agreed By user,.*older than the text/, "an open difference's agreed stamp reads older than the text");
     const prior = await seen(decisions.first());
     assert.match(prior, /^Totals include tax\. Status Replaced.*Decided by user Why chosen Not recorded/);
     assert.match(prior, /Recommended by Not recorded Why recommended Match the invoice\..*Recorded by assistant.*Replaced by Totals include tax and shipping\./);
@@ -279,9 +279,9 @@ for (const width of [1280, 390]) {
     // Its named test with every shared result at its own revision, and the local observation apart from them.
     const tests = page.locator('section[aria-labelledby="spec-promise-tests"]');
     assert.match(await seen(tests), /src\/cart\/total\.test\.ts › the total includes tax/);
-    assert.equal(await tests.locator("table.spec-table tbody tr").count(), 2, "both shared results are listed");
-    assert.match(await seen(tests.locator("table.spec-table tbody tr").nth(0)), /passed.*3f9c1a7b2/i);
-    assert.match(await seen(tests.locator("table.spec-table tbody tr").nth(1)), /failed.*a1b2c3d4e/i);
+    assert.equal(await tests.locator("table.spec-page-table tbody tr").count(), 2, "both shared results are listed");
+    assert.match(await seen(tests.locator("table.spec-page-table tbody tr").nth(0)), /passed.*3f9c1a7b2/i);
+    assert.match(await seen(tests.locator("table.spec-page-table tbody tr").nth(1)), /failed.*a1b2c3d4e/i);
     assert.match(await seen(tests), /Local observations Seen on this computer only\..*Observed passing, locally/i);
     // Its local activity: the chat's row and the worker's, each its own; never another promise's.
     const activity = page.locator('section[aria-labelledby="spec-promise-activity"]');
@@ -304,7 +304,7 @@ for (const width of [1280, 390]) {
     await until("the other promise", async () => (await words(page.locator("#spec-promise-title"))) === RECEIPT.title);
     assert.match(await seen(page.locator('section[aria-labelledby="spec-promise-decisions"]')), /No decision is recorded for this promise\./);
     assert.match(await seen(page.locator('section[aria-labelledby="spec-promise-tests"]')), /No shared result is recorded for this test\./);
-    assert.match(await seen(page.locator(".spec-facts").first()), /Check No check is kept for it\./);
+    assert.match(await seen(page.locator(".spec-page-facts").first()), /Check No check is kept for it\./);
     // This promise was reached by address, not by one of the drawn links. Back takes us to the heading.
     await page.getByRole("link", { name: "Spec", exact: true }).click();
     await until("Back returns to the opened rows heading without an originating link", async () => {
@@ -458,7 +458,7 @@ test("390px: rows stack, nothing scrolls sideways, and every control is a full t
   await controlsTall(page, "the folded overview");
   await fold(page, "All promises").tap();
   // A table is a stack under the phone width: no header row, a block per row, each cell under the one before it.
-  const table = page.locator('section[aria-labelledby="spec-rows"] table.spec-table');
+  const table = page.locator('section[aria-labelledby="spec-rows"] table.spec-page-table');
   assert.equal(await table.locator("thead").evaluate((el) => getComputedStyle(el).display), "none");
   const cells = await table.locator("tbody tr").first().evaluate((tr) => [...tr.children].map((c) => Math.round(c.getBoundingClientRect().top)));
   assert.deepEqual(cells, [...cells].sort((a, b) => a - b));
@@ -535,7 +535,7 @@ test("1280px, by keyboard: the tab strip is reached and shows focus, Enter opens
   await until("focus on the title", async () => (await active()).id === "spec-promise-title");
   assert.equal((await active()).text, EMPTY.title);
   // Back by keyboard: the trail's link is the stop before the title.
-  await tabTo("the trail's Spec link", (a) => a.cls.includes("spec-link") && a.text === "Spec", "Shift+Tab");
+  await tabTo("the trail's Spec link", (a) => a.cls.includes("spec-page-link") && a.text === "Spec", "Shift+Tab");
   await page.keyboard.press("Enter");
   await until("the tab again", async () => (await hashOf(page)) === TAB);
   // Focus returns to the row that opened the promise.

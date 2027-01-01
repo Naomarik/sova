@@ -79,11 +79,11 @@ test("a last reviewer that can't read the replies a line cites says so, and neve
 
 test("the operations the chat's procedures name are the chat's, with the fields they name", () => {
   const agreed = read("spec/AGREED.md"), writing = read("spec/WRITING.md");
-  for (const op of ["plan", "status", "again", "write_open", "shown", "answer", "question_answered"] as const) {
+  for (const op of ["plan", "status", "again", "write_open", "answer", "question_answered"] as const) {
     assert.match(agreed, new RegExp(`\`${op}\``), op);
     assert.ok(OPS_OF.chat.includes(op), op);
   }
-  for (const [op, fields] of [["sent", ["differences", "to"]], ["second_look", ["difference"]], ["nobody", ["id", "why"]]] as const) {
+  for (const [op, fields] of [["sent", ["differences", "to"]], ["shown", ["questions"]], ["second_look", ["difference"]], ["nobody", ["id", "why"]]] as const) {
     assert.ok(agreed.includes(`\`${op} {${fields.join(", ")}}\``), op);
     assert.deepEqual(fieldsOf(op).needs, fields);
   }

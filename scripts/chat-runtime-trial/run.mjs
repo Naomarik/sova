@@ -4666,7 +4666,7 @@ async function trv7() {
   await rvDone(v, 2);
   await rvSteer(o, v, rv({ op: "report", version: versionIn(rvResults(v.path)[1]), result: "differs", tried: [{ how: "read", what: "prices.txt" }], found: ["numbers", "icons"].map(rvDiffers) }));
   const finds = rvFinds();
-  let r = await turn(o, rv({ op: "shown", differences: finds }));
+  let r = await turn(o, rv({ op: "shown", questions: finds.map((difference) => ({ difference })) }));
   const asked = rvLines().find((l) => l.kind === "answer");
   const reply = entries(o.path).findLast((e) => e.message?.role === "assistant");
   const tied = () => rvLines().filter((l) => l.kind === "reply");
@@ -4701,7 +4701,7 @@ async function trv7() {
 
   // The work's folder cleaned away: the other is answered anew all the same, and its decision waits for a follow-up's draft.
   rmSync(join(proj, `.sova/spec/drafts/${RV_DRAFT}`), { recursive: true, force: true });
-  r = await turn(o, `${rv({ op: "shown", differences: [finds[0]] })} ${rv({ op: "answer", answers: [{ difference: finds[0], choice: "accept", text: "Leave it", released: true }] })}`);
+  r = await turn(o, `${rv({ op: "shown", questions: [{ difference: finds[0] }] })} ${rv({ op: "answer", answers: [{ difference: finds[0], choice: "accept", text: "Leave it", released: true }] })}`);
   const last = rvLines().flatMap((l) => (l.kind === "answer" ? l.items : [])).filter((x) => x.find === finds[0]).at(-1);
   R.check(!r[0]?.message.isError && /draft is gone, so its decision has no place yet/.test(rvText(r[1])) && last?.step === "released" && last.choice === "accept", `trv7: with the draft gone the user's answer is still taken (${r.map(rvShort).join(" | ")})`);
 }

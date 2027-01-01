@@ -262,7 +262,7 @@ test("one card for a work: a second one of the chat's is refused while the first
 test("with alignments on the card is where the user answers: the ops for a reply are refused", async () => {
   const w = await card();
   await w.put();
-  await assert.rejects(w.chat.call({ op: "shown", differences: [w.ids[0]!] }), /has a card of differences/);
+  await assert.rejects(w.chat.call({ op: "shown", questions: [{ difference: w.ids[0]! }] }), /has a card of differences/);
   await w.put((d) => { answers("change")(d); });
   await assert.rejects(w.chat.call({ op: "sent", differences: [w.ids[0]!], to: "ag_1" }), /align's fix/);
 });

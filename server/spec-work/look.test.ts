@@ -159,7 +159,7 @@ test("answered in an earlier round, or answered and then asked again: it is the 
       await w.eve.call({ op: "take" });
       await refused(w.eve.report(await w.eve.begin(TOTAL), { mistaken: [{ difference: w.a, why: "None." }] }), /their answer stands/);
       await w.eve.reviews(TOTAL, { result: "differs", still: [w.a] });
-    } else await w.chat.call({ op: "shown", differences: [w.a] });
+    } else await w.chat.call({ op: "shown", questions: [{ difference: w.a }] });
     await refused(w.look(), /their answer stands/);
     assert.equal((await w.finding()).state, after === "a failed fix" ? "still" : "asked", after);
   }

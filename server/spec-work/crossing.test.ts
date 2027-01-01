@@ -97,7 +97,7 @@ for (let seed = 1; seed <= RUNS; seed++) test(`crossing calls, throw ${seed}`, a
     if (!find) continue;
     for (let round = 0; round < 1 + roll(2); round++) {
       if (round) {
-        await chat.call({ op: "shown", differences: [find] });
+        await chat.call({ op: "shown", questions: [{ difference: find }] });
         await chat.call({ op: "answer", answers: [{ difference: find, choice: "change", text: "Not yet", released: true }] });
       }
       await chat.call({ op: "sent", differences: [find], to: "ben" });

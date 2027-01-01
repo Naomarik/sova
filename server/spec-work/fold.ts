@@ -185,7 +185,7 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
     const at = { seq: line.seq, at: line.at };
     switch (item.step) {
       case "asked":
-        r.asked = { ...at, source: item.source };
+        r.asked = { ...at, source: item.source, ...(item.ask ? { ask: item.ask } : {}) };
         delete r.answer;
         delete r.dropped;
         break;

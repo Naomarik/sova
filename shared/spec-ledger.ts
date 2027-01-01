@@ -165,6 +165,8 @@ export interface AnswerItem extends FindingRound {
   text?: string;
   /** dropped: why. */
   why?: string;
+  /** asked, with cards off: the question as the chat put it to the user, in words that may be published. */
+  ask?: string;
   source: AnswerSource;
 }
 export interface MarkCounts { matches: number; differs: number; unchecked: number; open: number }
@@ -286,7 +288,7 @@ export type ReviewOp =
   | { op: "second_look"; difference: string }
   | { op: "write_open" }
   | { op: "sent"; differences: string[]; to: string }
-  | { op: "shown"; differences: string[] }
+  | { op: "shown"; questions: { difference: string; ask?: string }[] }
   | { op: "answer"; answers: { difference: string; choice: "accept" | "change"; text: string; released?: boolean }[]; message?: string }
   | { op: "question_answered"; question: string }
   // the chat or the review's coordinator
@@ -366,7 +368,7 @@ export interface RoundStanding {
   /** The review that found it, or after a settled one the question asked again. */
   began: { seq: number; at: string };
   /** It was put to the user. reply: with cards off, the message that showed it, once it is there. */
-  asked?: { seq: number; at: string; source: AnswerSource; reply?: { session: string; entry: string } };
+  asked?: { seq: number; at: string; source: AnswerSource; ask?: string; reply?: { session: string; entry: string } };
   dropped?: { seq: number; at: string; why?: string };
   answer?: { seq: number; at: string; choice: "accept" | "change"; text?: string; decision?: string; released: boolean; source: AnswerSource; releasedSeq?: number };
   sent?: { seq: number; at: string; to: string; name: string };

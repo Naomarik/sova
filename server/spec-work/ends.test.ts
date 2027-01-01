@@ -61,7 +61,7 @@ test("settled once, asked again and mended again: the review that said settled d
   await w.ann.call({ op: "take" });
   await w.ann.reviews("A1", { settled: [a!] });
   await w.ann.all();
-  await w.chat.call({ op: "shown", differences: [a!] });
+  await w.chat.call({ op: "shown", questions: [{ difference: a! }] });
   await w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "Not yet right", released: true }] });
   await w.mends(a!, TOTAL);
   assert.equal(await w.state(a!), "changed");
@@ -138,7 +138,7 @@ test("accepted on a promise the work removes afterwards: no decision can go ther
   await w.ann.call({ op: "take" });
   const [a] = await w.ann.reviews(TOTAL, { result: "differs", found: [differs()] });
   await w.ann.all();
-  await w.chat.call({ op: "shown", differences: [a!] });
+  await w.chat.call({ op: "shown", questions: [{ difference: a! }] });
   await w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "Fine" }] });
   w.s.says("total", null);
   assert.match(await w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "Fine", released: true }] }), /no decision is recorded/);

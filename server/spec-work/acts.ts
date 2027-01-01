@@ -147,20 +147,23 @@ export async function sent(caller: LedgerCaller, call: Of<"sent">): Promise<stri
 const noCard = (d: Desk) => { if (d.f.card) refuse(`This work has a card of differences (${d.f.card.card}): ask and record answers there.`); };
 
 export async function shown(caller: LedgerCaller, call: Of<"shown">): Promise<string> {
-  if (!call.differences.length) refuse("Name at least one difference.");
+  const asks = new Map(call.questions.map((q) => [q.difference.trim(), q.ask?.trim() ?? ""]));
+  if (!asks.size) refuse("Name at least one difference.");
+  if (asks.size !== call.questions.length) refuse("One difference is asked about twice.");
+  for (const [id, ask] of asks) if (ask && (QUOTE.test(ask) || RECORD_ID.test(ask) || decisionTextProblem("ask", ask))) refuse(`The question about ${id} can end up in the published spec: put it on one line, in your own words, with no quotation marks, ids or home paths, or leave ask out.`);
   return Desk.at(caller, await placeOf(caller, call, true), async (d) => {
     noCard(d);
     const items = new Map<WorkId, AnswerItem[]>();
-    for (const id of new Set(call.differences)) {
+    for (const [id, ask] of asks) {
       const k = theDifference(d, id), r = roundOf(k.x);
       if (isChoice(k.x)) refuse(`${id} is a choice left to you: list it under Choices made, it asks nothing.`);
       const over = settled(d.state(k));
-      if (!over && r.asked && !r.answer && !r.dropped) continue;
-      items.set(k.work, [...(items.get(k.work) ?? []), { find: id, round: r.n, step: "asked", source: { from: "reply", session: caller.session } }]);
+      if (!over && r.asked && !r.answer && !r.dropped && (!ask || ask === r.asked.ask)) continue;
+      items.set(k.work, [...(items.get(k.work) ?? []), { find: id, round: r.n, step: "asked", ...(ask ? { ask } : {}), source: { from: "reply", session: caller.session } }]);
     }
     for (const [w, them] of items) if (w === d.place.work) d.add({ kind: "answer", items: them }); else d.addTo(w, { kind: "answer", items: them });
-    return `Saved: your reply puts ${call.differences.join(", ")} to the user. Record each answer with answer once they gave it.`;
-  }, { reach: reachOf(caller, call.differences) });
+    return `Saved: your reply puts ${[...asks.keys()].join(", ")} to the user. Record each answer with answer once they gave it.`;
+  }, { reach: reachOf(caller, [...asks.keys()]) });
 }
 
 /** The user's own message: typed by them in this chat, never one another session, a chat queue or the Overseer sent. */
@@ -198,10 +201,15 @@ export async function answer(caller: LedgerCaller, call: Of<"answer">, branch: (
     return ["Saved.", ...after.map((words) => words())].join("\n");
   }, { reach: reachOf(caller, call.answers.map((a) => a.difference)) });
 }
-/** The draft tool's own call for an accepted difference, with the id this record waits for. */
+/** Somebody's own words stand between these. An apostrophe is no quotation mark. */
+const QUOTE = /["“”„‟«»‹›‘]/;
+const RECORD_ID = /\b[a-z]+_[0-9a-f]{8}-/i;
+/** One argument of a shell command, whatever is in it. */
+const arg = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
+/** The draft tool's own call for an accepted difference, with the id this record waits for. What it writes is published, so
+ * it holds the chat's question and fixed words: nothing of a reviewer's, and nothing the user said. */
 function decisionCommand(at: { root: string; draft: string }, k: Known): string {
-  const { home, agreed, built } = k.x.finding, given = roundOf(k.x).answer!, asked = `Agreed: ${agreed} Built: ${built} Is that fine?`;
-  // What may not stand in a published spec is left out of the question, and the answer is still recorded.
-  const decision = { id: given.decision, at: given.at, target: home, statement: given.text, ask: decisionTextProblem("ask", asked.replace(/\s+/g, " ")) ? "Is what was built here fine?" : asked, basis: "stated", recordedBy: "the chat" };
-  return `node "$core/sova-spec-draft.mjs" decision ${at.draft} --id '${home}' --from-align '${JSON.stringify({ spec: home, decision }).replace(/'/g, "\\u0027")}' --root '${at.root}' --json --write`;
+  const { home } = k.x.finding, { answer, asked } = roundOf(k.x);
+  const decision = { id: answer!.decision, at: answer!.at, target: home, statement: "Keep what was built.", ask: asked?.ask ?? "Is what was built here fine?", basis: "stated", recordedBy: "the chat" };
+  return `node "$core/sova-spec-draft.mjs" decision ${arg(at.draft)} --id ${arg(home!)} --from-align ${arg(JSON.stringify({ spec: home, decision }))} --root ${arg(at.root)} --json --write`;
 }

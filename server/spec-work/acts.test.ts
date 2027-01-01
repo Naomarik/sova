@@ -97,8 +97,8 @@ test("a fix is recorded by who has it, the chat for one it makes itself, and by 
 
 test("with alignments off: put to the user, answered, released, each once; an accept waits for its decision on the record", async () => {
   const w = shop(["total"]), [a, b] = await w.found({ line: "A1" }, {});
-  await w.chat.call({ op: "shown", differences: [a!, b!] });
-  await w.chat.call({ op: "shown", differences: [a!] });
+  await w.chat.call({ op: "shown", questions: [{ difference: a! }, { difference: b! }] });
+  await w.chat.call({ op: "shown", questions: [{ difference: a! }] });
   assert.deepEqual([await w.state(a!), await w.state(b!), w.lines().filter((l) => l.kind === "answer").length], ["asked", "asked", 1]);
   const answers = [{ difference: a!, choice: "accept" as const, text: "Fine, it's enough" }, { difference: b!, choice: "change" as const, text: "Numbers too" }];
   const wait = await w.chat.call({ op: "answer", answers });
@@ -110,12 +110,27 @@ test("with alignments off: put to the user, answered, released, each once; an ac
   assert.equal(await w.chat.call({ op: "answer", answers: free }), said, "with the same decision, word for word");
   assert.equal(w.lines().length, had);
   assert.deepEqual([await w.state(a!), await w.state(b!)], ["accepted", "to-change"]);
-  assert.match(said, /decision prices-\d+ --id '§shop\/total' --from-align '\{"spec":"§shop\/total".*it\\u0027s enough/);
+  assert.match(said, /decision 'prices-\d+' --id '§shop\/total' --from-align '\{"spec":"§shop\/total".*"statement":"Keep what was built\.","ask":"Is what was built here fine\?"/);
+  assert.doesNotMatch(said, /enough|Numbers|Words only/, "neither the user's words nor the reviewer's are in what gets published");
   assert.equal(said.match(/dec_[0-9a-f-]{36}/g)!.length, 1);
   await refused(w.chat.call({ op: "sent", differences: [a!], to: "ag_1" }), /nothing to change/);
   w.s.record("total", { decisions: [{ id: /dec_[0-9a-f-]{36}/.exec(said)![0] }] });
   assert.equal(await w.state(a!), "settled-accepted");
   await refused(w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "No" }] }), /is settled: accepted. To ask again/);
+});
+
+test("the question goes into the spec as the chat put it to the user, and never one with somebody's words, an id or a path in it", async () => {
+  const w = shop(["total"]), [a] = await w.found({}), ask = (q: string) => w.chat.call({ op: "shown", questions: [{ difference: a!, ask: q }] });
+  for (const q of ['Is "words only" fine?', "Is “words only” fine?", "Is «words only» fine?", "Keep the total\nas it is?", "As in ~/notes?", `Is ${a} fine?`, "As al_7 said?"]) await refused(ask(q), /published spec/);
+  await refused(w.chat.call({ op: "shown", questions: [{ difference: a! }, { difference: a! }] }), /twice/);
+  assert.equal(w.lines().some((l) => l.kind === "answer"), false, "nothing was saved");
+  const say = async () => (await w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "Fine", released: true }] })).match(/"ask":"([^"]*)"/)![1];
+  await ask("Is the total in words alone fine?");
+  await ask("Is the total in words alone fine?");
+  await w.chat.call({ op: "shown", questions: [{ difference: a! }] });
+  assert.equal(w.lines().filter((l) => l.kind === "answer").length, 1, "said again, it is on record already");
+  await ask("Can the total stay in words?");
+  assert.equal(await say(), "Can the total stay in words?");
 });
 
 test("another answer takes the place of the one before it, and the old one's release releases nothing", async () => {
@@ -141,9 +156,9 @@ test("an accepted difference on an area's heading needs no decision: its release
 
 test("with alignments off and the landed work's draft cleaned away: asked, answered and given all the same; the decision waits for a follow-up's draft", async () => {
   const w = shop(["total", "tax"]), [a, b] = await w.found({ line: "A1" }, {}), say = (more: object = {}) => w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "Keep it", released: true }], ...more });
-  await w.chat.call({ op: "shown", differences: [a!] });
+  await w.chat.call({ op: "shown", questions: [{ difference: a!, ask: "Is one total enough?" }] });
   w.s.removes();
-  await w.chat.call({ op: "shown", differences: [b!] });
+  await w.chat.call({ op: "shown", questions: [{ difference: b! }] });
   const kept = async (id: string) => ((await standing({ root: w.s.root, draft: w.s.draft, work: w.s.work }, { needed: true })) as Standing).findings.find((f) => f.id === id)!.state;
   const gone = await say();
   assert.match(gone, /accepted\. This work's draft is gone, so its decision has no place yet: begin a follow-up draft, then make this same call again with that draft's name/);
@@ -155,7 +170,7 @@ test("with alignments off and the landed work's draft cleaned away: asked, answe
   // Another chat can't, and a difference nobody has on record is none.
   const other = new Hands(w.s.chat("other"), (who, call) => review(who, call, () => talk));
   await refused(other.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "No" }] }), /There is no draft/);
-  await refused(w.chat.call({ op: "shown", differences: ["find_nowhere"] }), /There is no draft/);
+  await refused(w.chat.call({ op: "shown", questions: [{ difference: "find_nowhere" }] }), /There is no draft/);
   // The follow-up begins from a spec that lists the one to change, and changes nothing of that promise yet: whoever has
   // it can record the fix before a word is reworded.
   const f = new Shop(["total", "fee"], { root: w.s.root, draft: `${w.s.draft}-next` }), t = f.words.get("total")!, rec = { code: ["src/total.ts"], openFindings: [b!] };
@@ -163,7 +178,7 @@ test("with alignments off and the landed work's draft cleaned away: asked, answe
   Object.assign(t, { now: t.was, rec, recWas: rec });
   f.writes(); f.json();
   await refused(other.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "No" }] }), /is no difference of/);
-  assert.match(await say(), new RegExp(`decision ${f.draft} `), "with no draft named, the one that is there");
+  assert.match(await say(), new RegExp(`decision '${f.draft}' .*"ask":"Is one total enough\\?"`), "with no draft named, the one that is there, and the question as it was asked before the clean-up");
   assert.match(await w.ann.call({ op: "result", results: [{ id: TOTAL, result: "met", fixes: b! }] }), /Saved/);
   assert.equal(await kept(b!), "changed");
 });
@@ -187,7 +202,7 @@ test("an earlier work's question is ended by its number, its draft gone and its 
 
 test("a choice left to the chat is never put to the user", async () => {
   const w = shop(["total"]), [a] = await w.found({ kind: "choice" });
-  await refused(w.chat.call({ op: "shown", differences: [a!] }), /Choices made/);
+  await refused(w.chat.call({ op: "shown", questions: [{ difference: a! }] }), /Choices made/);
   await refused(w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "ok" }] }), /asks nothing/);
 });
 

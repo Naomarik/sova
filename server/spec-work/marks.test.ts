@@ -130,7 +130,7 @@ test("a mark, and what a reply asked, are tied to that reply once", async () => 
   await w.reviewer.all();
   await w.chat.call({ op: "write_open" });
   await completeMark(idOf(await w.prepare()));
-  await w.chat.call({ op: "shown", differences: [a!] });
+  await w.chat.call({ op: "shown", questions: [{ difference: a! }] });
   await linkReplies("someone-else", "e0");
   await linkReplies(w.id, "e1");
   await linkReplies(w.id, "e2");

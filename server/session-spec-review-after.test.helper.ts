@@ -24,7 +24,7 @@ export async function cardsOff(t: Target, restart: () => Promise<void>) {
   await work.shows(tab, "found, no reply yet", { block: null, entries: at(FOUND, FOUND, FOUND), dots: `${START} M○ L○` });
   assert.equal(await tab.root.getByRole("button", { name: "Open the Reply" }).count(), 0, "a way to a reply that isn't there");
   const REPLY = "Three places differ from what you agreed. 1. The hours: a keep, b change. 2. The delay: a keep, b change. 3. The radio: a keep, b change.";
-  await work.chat.say("Show me.", [rv({ op: "shown", differences: [hours, delay, radio] }), rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says(REPLY)]);
+  await work.chat.say("Show me.", [rv({ op: "shown", questions: [{ difference: hours }, { difference: delay }, { difference: radio }] }), rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says(REPLY)]);
   await work.shows(tab, "in the reply", { dots: `${START} M● L○ (D○ F○)`, chip: "Ready to land", block: "3 differences from what you agreed · optional", entries: at(NOT, NOT, NOT) });
   assert.match(await text(tab.optional), /Answer in the chat, tell it to go ahead, or land as it is\./);
   await until("the way to the reply comes by itself", async () => (await open().count()) === 1).catch(async (e: Error) => {
@@ -47,7 +47,7 @@ export async function cardsOff(t: Target, restart: () => Promise<void>) {
   const sent = (find: string) => () => rv({ op: "sent", differences: [find], to: work.last });
   await work.round({ n: "delay", find: delay, by: "Cleo", reviewer: "Tess", gives: sent(delay), still: true, needs: ["A2"], says: { A2: { result: "differs", still: [delay] } }, between: () => work.shows(tab, "being changed", { entries: at(RECORDED, "Being changed · Cleo", WAITS) }) });
   await work.shows(tab, "it still differs", { entries: at(RECORDED, STILL, WAITS) });
-  await work.chat.say("And?", [work.says_("delay", "built"), rv({ op: "shown", differences: [delay] }), rv({ op: "again" }), says("The delay still differs. Again: a keep, b change.")]);
+  await work.chat.say("And?", [work.says_("delay", "built"), rv({ op: "shown", questions: [{ difference: delay }] }), rv({ op: "again" }), says("The delay still differs. Again: a keep, b change.")]);
   await work.chat.say("b, go ahead.", [answers([delay, "change", true]), says("Once more.")]);
   await work.round({ n: "delay", find: delay, by: "Dan", reviewer: "Vera", gives: sent(delay), needs: ["A2"] });
   await work.chat.say("Done?", [rv({ op: "write_open" }), ...work.notes(["hours", "delay"]), work.done(), says("Marked done again. The radio waits for you.")]);

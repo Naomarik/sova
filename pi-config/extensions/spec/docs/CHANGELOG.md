@@ -1845,11 +1845,14 @@ hashes are not on master; they are listed only to map old references.
   look at a difference it thinks is none, and never sets one aside itself. Gone: the fixed sentence, the
   counts typed into the mark, the chat checking a small change itself, the reviewer's four
   steps (they are in the reviewer's own instructions, `subagents/review-brief.ts`). Each agreed line is written unwrapped.
-  1,500 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
+  1,493 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
 - The done mark looks for no `reports/check.md` any more (8e0d6073c). In its place it waits for a current review of each
   changed promise, each agreed line and the journey, in the record Sova keeps of the work, and for each promise's list of
-  open differences to be up to date. `checkRequiredDrafts` still says which drafts need it.
-- `WRITING.md`: `spec_review` is `begin`, compare, `report` with `matches`, `differs` or `unchecked`. 1,289 words (cap 1,290).
+  open differences to be up to date. A draft with an agreed list and its first wording needs it also when it changes no
+  promise. The mark covers the drafts it names, and one there since takes the branch from Ready to land. What is missing or
+  of the wrong kind is refused by name (5369b4025).
+- `WRITING.md`: `spec_review` is `begin`, compare, `report` with `matches`, `differs` or `unchecked`. Each record's `code` list
+  is complete before the review; labels may change after it. 1,290 words (cap 1,290).
 - The hand-out: a builder records its results and questions with `spec_review`; its report keeps Built, Chose and Not checked.
   A reviewer gets the list, the titles and its own rules, and no report file.
 - A change of End review reaches every running chat with spec on at its next turn, once.
@@ -1865,8 +1868,10 @@ hashes are not on master; they are listed only to map old references.
   in `map`) and show an `agreed` stamp there as older than the text. No wording of a promise does that any more. `check` refuses
   a list of another shape. `refresh`, `promote`, `land` and `merge-manifest` merge two sides' lists by their ids, so a list alone
   never clashes; a change to it alone takes `--doc-only` evidence and writes no check, and a kept check leaves it out, so it
-  stays good. The reader of the old fixed sentence, `core/open-difference.mjs`, is gone (d32ea78f7). `new` writes `work: "wk_<uuid>"` in `draft.json`. `reworded` names an agreed line whose quote marks don't pair up
-  on one line (`agreed-quote-unpaired`). Exit codes are unchanged.
+  stays good. The reader of the old fixed sentence, `core/open-difference.mjs`, is gone (d32ea78f7). `new` writes `work: "wk_<uuid>"` in `draft.json`. `reworded` names every quote mark in
+  the list that pairs with none (`agreed-quote-unpaired`), and a numbered line that a quote over several rows takes in
+  (`agreed-line-quoted`). In `core/agreed.mjs`, `isOpenDraft`, `listFaults` and `takenWords` are new, `checkRequiredDrafts` is
+  gone, and a list has `lone` and `taken` where a line had `loose`. Exit codes are unchanged.
 - §: `§tools.spec-agreed/open-findings`, `/list`, `/first-wording`, `§tools.spec/record-fields`, `/spec-map`, `/contents-view`,
   `/single-read`, `/kept-check`, `/draft-refresh`, `/agreed-promotion`. Numbers: the replay suite
   passes 25 of 25 with no expectation changed; no reading size was measured.
@@ -2182,4 +2187,5 @@ The tools are Node standard library only. Nothing is installed.
 32. **Open differences on a record** (branch `feat/promise-reviews`). Copy every `core/*.mjs` again together: older tools don't know
     `openFindings` and don't join two sides' lists by their ids. Nothing to migrate, and no new merge driver line. A reader of
     your own takes `open` for "differs from what was agreed" and stops looking for the old fixed sentence. Delete a copied or
-    linked `core/open-difference.mjs` and `.d.mts`: they are gone (d32ea78f7), and nothing imports them.
+    linked `core/open-difference.mjs` and `.d.mts`: they are gone (d32ea78f7), and nothing imports them. A host
+    that called `checkRequiredDrafts` asks `isOpenDraft` and looks for `agreed.md` and `first-wording/` itself.

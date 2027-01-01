@@ -86,8 +86,10 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
      reviews, the lists of open differences (`write_open`), notes, mark. Nothing found in the second reviews has to be
      edited, so it can't go round again.
    - **The mark** is refused until everything has a result for the version there now, whatever the result. Which drafts
-     need it: a listed one with both `agreed.md` and `first-wording/`, not official and not documentation-only, with spec
-     on. It never waits for the card's answers, and neither do readiness or Land.
+     need it: a listed one with both `agreed.md` and `first-wording/` that isn't official, with spec on, also when it
+     changes no promise. A lost list or `draft.json`, a file where a folder belongs, and a list nobody could go through
+     line by line (`listFaults` in `core/agreed.mjs`) are refused by name. The mark covers the drafts it names: one
+     there since that needs its review takes the branch from Ready to land. It never waits for the card's answers, and neither do readiness or Land.
    - **The card.** One per piece of work, each question tied to its recorded difference. Answers are acted on once all are
      given or on the user's go-ahead. A change is recorded on the card only as sent (`fix`); the fixer records the fix and
      the reviewer the review. A difference that is still there reopens its question for a second round.

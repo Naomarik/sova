@@ -180,6 +180,9 @@ waits for your answer, and a promise nobody can take. For the last two, **Answer
 end of the chat, where you answer. A worker's question stays until it is answered or the worker no longer
 needs it.
 
+When a draft's own file, `draft.json`, is missing or can't be read, its block says so and shows no steps, and
+what is on record of the work made there stands on a line of its own. Put the file back and the rest returns.
+
 After the worktree is gone, the chat still shows the list you agreed, the promises, who signed each one off,
 and each difference with every round and how it ended. That comes from a record Sova keeps of each piece of
 work, on this computer only: it is never in the repository or a shared link, and the same chat opened on
@@ -351,7 +354,10 @@ between promises.
 
 Sova refuses to mark the branch done until every promise, every agreed line and the journey has a result for
 the version that is there now. "Differs" and "couldn't check" are results too, so a difference never holds
-the mark. If no reviewer can start, the agent says the work was not reviewed, and why, and the branch isn't
+the mark. It also refuses a list that can't be gone through line by line: one with no numbered line, a number
+given twice, or a line that was deleted instead of struck through. A mark covers the work that was there when it
+was given. When another draft that needs its review is there later, the branch no longer reads Ready to land, and
+its row names that draft. If no reviewer can start, the agent says the work was not reviewed, and why, and the branch isn't
 marked done.
 
 **Only after the check has reported**, the chat fixes what only misses an agreed line and can simply be fixed:

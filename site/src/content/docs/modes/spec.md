@@ -134,7 +134,9 @@ that the words stayed the same. A review neither promotes a draft nor blocks lan
 4. Notes on activity that is missing and lookups that failed.
 
 When the work has [a list of what you agreed](#keeping-what-you-agreed), its block opens with one sentence
-on how far the work has got, in place of the counts. Under it is a line of steps: agreed list, promises
+on how far the work has got, in place of the counts. Once all is reviewed it can read "Reviewed: all 3 match.
+1 difference from what you agreed is open.": the promises say what was built, and what was built isn't all you
+agreed. Under it is a line of steps: agreed list, promises
 written, divided, built, end check, marked done, landed. When differences were put to you, two more stand
 apart from the rest, in another colour: **Differences** and **Fixes**. They are optional. They come after
 Landed, or before it when you settled the differences before you landed anything. A step with nothing on
@@ -164,7 +166,7 @@ sections that fold, in this order:
 - **End check**: a progress bar while the review runs ("31 of 43 reviewed"), then how many match, differ and
   couldn't be checked. Opened, it shows each group of promises with its reviewer, the lines you agreed, the
   links between groups and the whole journey, what the chat said wasn't checked, and a summary when the
-  reviewers wrote one.
+  reviewers wrote one. An agreed line or the journey whose review is out of date reads **To review again**.
 
 Looking at the differences is optional. While one is unanswered and the branch hasn't landed, a
 plain block marked **optional** near the top of the tab says how many there are, and **Review in Chat**

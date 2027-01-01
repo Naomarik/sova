@@ -35,16 +35,17 @@ const RESULTS = [
 
 const DIFFERENCES = [
 	"- **One entry per difference**: `\"found\": [{\"kind\": \"differs\", \"line\": \"A3\", \"agreed\": \"Only open orders\", \"built\": \"All orders\", \"why\": \"The filter is missing\", \"cost\": \"The list is too long\"}]`. The user reads these words and decides by them, so write them for someone who knows neither the code nor the spec.",
-	"- `kind` is `differs` when what was built isn't what the promise or an agreed line says, or a rewording changed what was promised and no reply of the user asked for it (the first wording is in the draft's `first-wording/` folder). Add `line: \"A3\"` when it differs from an agreed line, and `with: \"§…\"` when two promises contradict each other.",
+	"- `kind` is `differs` when what was built isn't what the promise or an agreed line says, or a rewording changed what was promised and no reply of the user asked for it (the first wording is in the draft's `first-wording/` folder). Add `line: \"A3\"` when it differs from an agreed line.",
+	"- **Two promises that say opposite things** are a difference of their own, also inside one group, also when the code does as one of them says. Record it once and name both: the other one in `with: \"§…\"`.",
 	"- `kind` is `stale` when what was built is right and the promise's words are out of date.",
 	"- `kind` is `choice` when something under Left to us came out otherwise than the promise says. It is no difference for the user, and the promise can still match.",
-	"- **Known ones.** `begin` shows the differences still open there. One you find again goes under `still`, by its id, never as a new one. One that is gone goes under `settled`. One you don't name stays open.",
+	"- **Known ones.** `begin` shows the differences still open there. One you find again goes under `still`, by its id, never as a new one. So does one that was recorded on an agreed line when you review the promise that has it too: under `still`, by its id, though `begin` doesn't show it there. One that is gone goes under `settled`. One you don't name stays open.",
 	"- **One that was never a difference**, found by mistake: `\"mistaken\": [{\"difference\": \"find_…\", \"why\": \"…\"}]`, and say in `tried` how you know. Only for one somebody else found, whose fix isn't yours. A second look at one may be the work you are given: review that promise or line whole, briefly.",
 	"- **A promise reworded to say what was built**: judge its words against the code. When they agree it `matches`, and you name the difference from the agreed line under `still`. Rewording settles no difference from an agreed line; the line's own review says `differs`.",
 ].join("\n");
 
 const LAST = [
-	"- **The links** between groups, numbered `L1`, `L2`: read both promises and both results. Where they contradict each other, that is a difference with `with`.",
+	"- **The links** between groups, numbered `L1`, `L2`, each with both results: read both promises, and do the two fit together? Links and shared files are only those `take` names. Where it says there are none, look for none.",
 	"- **The agreed lines no promise covers**. Name in the journey's `why` each line of another group whose reply can't be read (from `reworded`, as above). Anything the user decided that the list leaves out is a difference too.",
 	"- **The shared files**: code this work changed that promises of several groups rest on. Look at them as you follow the journey; they get no result of their own.",
 	"- **The journey**, last: use the finished work from end to end as the user would. Was every changed promise built, and did somebody say so? Report `\"journey\"` with the links you checked in `links`. A difference found there names its promise in `about`.",

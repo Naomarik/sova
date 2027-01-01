@@ -1954,6 +1954,11 @@ hashes are not on master; they are listed only to map old references.
 - A reviewer reads the replies its agreed lines cite before it gives any of them a result, and `take` says so (9d6625f4b).
   `reworded` gives the agreed list, with its replies and whether they could be read, before the promises: on a large draft they
   came last, where a reviewer that kept the start of the answer never saw them. Only the order changed.
+- A difference from an agreed line stays one where the promise's review has it too: `report` takes it under `still` also where
+  `begin` didn't show it, as long as this work found it, it is open and it has no fix in its present round. Naming it changes
+  nothing of it. Before, it was refused and recorded a second time, and the card asked about one thing twice.
+- Two promises that say opposite things are a difference for every reviewer, also inside one group. The last part says it when no
+  link crosses the groups and when they share no changed code, where a reviewer looked for them elsewhere.
 - §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/review-division`, `/reports`,
   `§app.subagents-pane/spec-tab-review`, `§chat.worktrees/ready-to-land`. Numbers: none measured; no ranking or reading
   command changed.

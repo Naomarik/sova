@@ -34,6 +34,9 @@ for (let seed = 1; seed <= RUNS; seed++) test(`crossing calls, throw ${seed}`, a
   const reports = async ({ by, v, shown }: (typeof versions)[number], k = roll(4)) => {
     const parts = { still: [] as string[], settled: [] as string[], mistaken: [] as { difference: string; why: string }[] };
     for (const f of shown) if (!roll(6)) parts.mistaken.push({ difference: f, why: "It is there." }); else parts[k === 3 || roll(2) ? "settled" : "still"].push(f);
+    // One that begin didn't show, named all the same: taken where it is an open one from an agreed line, refused otherwise.
+    const other = finds().filter((f) => !shown.includes(f));
+    if (other.length && !roll(3)) parts.still.push(one(other));
     return tried(by.report(v, k === 0 ? { result: "differs", found: [differs()], ...parts } : { result: parts.still.length ? "differs" : "matches", ...parts }));
   };
   await chat.call({ op: "plan" });

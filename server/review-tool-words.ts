@@ -73,7 +73,7 @@ const FIELDS = {
     ),
     "New differences, one entry each, in words the user understands without the code or the spec.",
   ),
-  still: list(text(), "Ids of differences you were shown and found again."),
+  still: list(text(), "Ids of differences you were shown and found again, and of an open one from an agreed line, found in this work and not fixed since, when this one differs by it too."),
   settled: list(text(), "Ids of differences you were shown that are gone."),
   mistaken: list(shape({ difference: text(), why: text() }, ["difference", "why"]), "Differences you were shown that never were one, with why. Not one you found or fixed yourself."),
   difference: text("Its id: find_…"),

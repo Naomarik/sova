@@ -272,12 +272,14 @@ async function assignment(d: Desk, plan: LineOf<"plan">, a: FoldedAssign, part?:
   if (promises.length) body.push("# The promises", ...promises.map((id) => `${text(id)}\n`));
   const links = plan.links.map((l, i) => ({ l, n: `L${i + 1}` })), across = crossed(plan), crosses = links.filter(({ l }) => across.some(([x, y]) => x === l[0] && y === l[1]));
   if (last) {
-    if (crosses.length) {
+    // What there is none of is said too, else it is looked for.
+    if (!crosses.length) body.push("# The links that cross groups", "No link crosses the groups. There is none to look for.", "");
+    else {
       body.push("# The links that cross groups", "For each: do the two fit together? Name the ones you checked in links when you report the journey.",
         ...crosses.map(({ l: [x, y], n }) => `${n}: ${x} (${said(x)}) depends on ${y} (${said(y)})`), "", ...[...new Set(crosses.flatMap(({ l }) => l))].map((id) => `${text(id)}\n`));
     }
     const shared = await sharedFiles(d, plan);
-    if (shared.length) body.push("# Changed code that more than one group's promises list", "Something to look at on the way; none of it needs a result.", ...shared);
+    body.push("# Changed code that more than one group's promises list", ...(shared.length ? ["Something to look at on the way; none of it needs a result.", ...shared] : ["No changed code file is listed by promises of more than one group. There is none to look for."]), "");
   } else {
     const near = links.filter(({ l: [x, y] }) => promises.includes(x) !== promises.includes(y));
     if (near.length) body.push("# What they are linked with elsewhere", ...near.map(({ l: [x, y] }) => `${x} depends on ${y}`), "", ...[...new Set(near.flatMap(({ l }) => l).filter((id) => !promises.includes(id)))].map((id) => `${text(id)}\n`));
@@ -487,13 +489,22 @@ async function saves(o: Saving): Promise<string> {
   if (verdict !== "unchecked" && (now.version.files !== b.version.files || now.version.unreadable)) refuse("Code you read for it changed since you began. Begin again and compare what is there now.");
   if (verdict === "unchecked" && now.version.commit !== b.version.commit) refuse("The commit changed since you began. Begin again.");
   const saw = new Map(b.saw.map((s) => [s.find, s])), who = new Set([caller.session, ...(caller.took ?? [])]);
+  const ofLine = (k: Known | undefined): boolean => !!o.d && k?.work === work && !!k.x.finding.line && !isChoice(k.x);
   const at = (id: string): FindingRound => {
     const s = saw.get(id), k = o.known(id), rd = k && roundOf(k.x);
-    if (!s || !k) return refuse(`${id} isn't one begin showed you for ${nameOf(subject)}.`);
+    if (!s || !k) return refuse(`${id} isn't one begin showed you for ${nameOf(subject)}${ofLine(k) ? `: say that in the review of ${k!.x.finding.line}` : ""}.`);
     if (rd!.n !== s.round || rd!.fixed?.seq !== s.fix || rd!.ended?.settled) return refuse(`${id} moved on since you began. Begin again.`);
     return { find: id, round: s.round };
   };
-  const stillThere = still.map(at), settledNow = gone.map(at), mistaken = never.map((m) => ({ ...at(m.find), why: m.why }));
+  // A difference from an agreed line is one, also where the promise's review has it too. Named where begin didn't show it, nothing
+  // of it may change by that: so never one that was fixed in the round it is in.
+  const named = (id: string): FindingRound => {
+    if (saw.has(id)) return at(id);
+    const k = o.known(id), rd = k && roundOf(k.x), mine = ofLine(k), over = mine && settled(o.d!.state(k!));
+    if (mine && !over && !rd!.fixed) return { find: id, round: rd!.n };
+    return refuse(`${id} isn't one begin showed you for ${nameOf(subject)}. still takes those, and one that differs from an agreed line, was found in this work, is open and wasn't fixed since${over ? ": this one is settled" : mine ? `: this one was fixed, and the review of ${k!.x.finding.line} says whether it is still there` : ""}.`);
+  };
+  const stillThere = still.map(named), settledNow = gone.map(at), mistaken = never.map((m) => ({ ...at(m.find), why: m.why }));
   for (const { find } of mistaken) {
     const k = o.known(find)!, r = roundOf(k.x);
     if (!o.d || b.assign === undefined) refuse("Only a reviewer who was given this can say that a difference never was one.");

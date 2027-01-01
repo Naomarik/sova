@@ -218,7 +218,8 @@ export type LedgerFact =
       why?: string;
       tried: Tried[];
       found: Finding[];
-      /** Shown and still there. With a fix in that round: the round ends there and the next begins. */
+      /** Still there: shown, or one from an agreed line that begin didn't show, which then had no fix in its round. With a fix in
+       * that round: the round ends there and the next begins. */
       still: FindingRound[];
       /** Shown and found settled: that round ends. */
       settled: FindingRound[];

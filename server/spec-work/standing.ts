@@ -1,6 +1,6 @@
 // What a record says of a draft as it is now: for each promise, agreed line and the journey whether the version there now
 // was reviewed, and beside it how far each difference is. Two facts, never one for the other. Reading writes nothing.
-import type { FindingId, FindingState, FindingStanding, GroupStanding, KeptDraft, LedgerLine, MarkCounts, OfficialStanding, PlanGroup, PlanLine, ReviewStanding, ReviewState, SnapshotRow, Standing, Subject, SubjectStanding, SubjectVersion, WorkId } from "../../shared/spec-ledger";
+import type { FindingId, FindingRound, FindingState, FindingStanding, GroupStanding, KeptDraft, LedgerLine, MarkCounts, OfficialStanding, PlanGroup, PlanLine, ReviewStanding, ReviewState, SnapshotRow, Standing, Subject, SubjectStanding, SubjectVersion, WorkId } from "../../shared/spec-ledger";
 import { JOURNEY } from "../../shared/spec-ledger";
 import type { ReviewedCode } from "../session-spec-code";
 import { listFaults, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
@@ -356,7 +356,8 @@ export async function owedAnew(reviewed: Reviewed, all: readonly Named[], work: 
   for (const s of reviewed.all()) {
     const r = (await reviewed.of(s)).review;
     if (!r) continue;
-    const saw = new Map(r.begin.saw.map((x) => [x.find, x]));
+    // One it named though begin didn't show it is as it was then: in that round, with no fix in it.
+    const saw = new Map<string, FindingRound & { fix?: number }>([...r.line.still, ...r.begin.saw].map((x) => [x.find, x]));
     // By its round and that round's fix, both of the difference's own record: another work's lines are counted apart.
     const later = (k: Named | undefined) => { const seen = k && saw.get(k.x.finding.id); return !!k?.x.rounds.some((y) => y.fixed && here(k.own, y.fixed.work) && (!seen || y.n > seen.round || (y.n === seen.round && y.fixed.seq !== seen.fix))); };
     // A review names only what wasn't ended when it was made: one that ended as a mistake did so since.

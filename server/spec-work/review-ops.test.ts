@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, chmodSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import type { HEntry } from "../../shared/harness";
 import type { LedgerCaller, LedgerLine, Standing } from "../../shared/spec-ledger";
 import { checkLines } from "../../src/lib/spec-work";
 import { progressOf } from "../session-spec-record";
@@ -291,6 +292,7 @@ test("the last reviewer reads the links that cross groups and the agreed lines n
   await w.seat("r1").all();
   const end = w.seat("end", "last"), said = await end.call({ op: "take" });
   assert.match(said, /L1: §shop\/p-al \(matches\) depends on §shop\/p-aa \(matches\)/);
+  assert.doesNotMatch(said, /No link crosses/);
   assert.match(said, /- A1\n- A2\n- the journey/);
   await refused(end.call({ op: "begin", id: "journey" }), /The journey comes last.*A1, A2/);
   await end.reviews("A1");
@@ -301,6 +303,102 @@ test("the last reviewer reads the links that cross groups and the agreed lines n
   await end.reviews("journey", { links: ["L1"] });
   const s = await w.now(), f = s.findings.find((x) => x.id === clash)!;
   assert.deepEqual([f.home, f.with, f.line, s.links], [pid(names[0]!), pid(names[1]!), "A2", { of: [[pid(names[11]!), pid(names[0]!)]], checked: 1 }]);
+});
+
+test("a difference recorded on an agreed line first is named on its promise by its id: one difference, and naming it changes nothing of it", async () => {
+  const w = shop(["total", "tax"]);
+  await w.chat.call({ op: "plan" });
+  await w.alone.call({ op: "take" });
+  const [a] = await w.alone.reviews("A1", { result: "differs", found: [differs()] }), was = (await w.now()).findings[0]!;
+  const v = await w.alone.begin(TOTAL);
+  // To end it, or to call it none, is for a review that was shown it.
+  await refused(w.alone.report(v, { settled: [a!] }), /isn't one begin showed you for §shop\/total.*A1/s);
+  await refused(w.alone.report(v, { mistaken: [{ difference: a!, why: "It is there." }] }), /isn't one begin showed you for §shop\/total.*A1/s);
+  const said = await w.alone.report(v, { still: [a!] }), had = w.lines().length;
+  assert.match(said, /Saved: §shop\/total matches/);
+  assert.equal(await w.alone.report(v, { still: [a!] }), said, "the same call again");
+  assert.equal(w.lines().length, had);
+  const now = await w.now();
+  assert.deepEqual(now.findings, [was], "one difference, as it was: its round, its state and where it is kept");
+  assert.deepEqual(now.subjects.find((x) => x.subject === TOTAL)!.reviews[0]!.still, [{ find: a!, round: 1 }]);
+  await w.alone.all();
+  assert.deepEqual([(await w.now()).missing, (await w.now()).findings.length], [[], 1]);
+});
+
+test("under still goes what begin showed, or what differs from an agreed line, was found in this work, is open and wasn't fixed since; nothing else", async () => {
+  const w = shop(["total", "tax"]), fixes = (find: string, round: number) => store.locked([w.s.work], () => store.append(w.s.work, { kind: "result", root: w.s.root, items: [{ promise: TOTAL, said: "met", fixes: { find, round } }] }, { role: "worker", session: "fixer", name: "Ben" }, { draft: "" }));
+  const no = async (find: string, why = /still takes those, and one that differs from an agreed line, was found in this work, is open and wasn't fixed since\./) => { const v = await w.chat.begin(TAX, { draft: w.s.draft }); await refused(w.chat.report(v, { still: [find] }), /isn't one begin showed you for §shop\/tax/); await refused(w.chat.report(v, { still: [find] }), why); };
+  const line = async () => (await w.now()).findings.find((f) => f.id === a)!;
+  await w.chat.call({ op: "plan" });
+  await w.alone.call({ op: "take" });
+  const [own] = await w.alone.reviews(TOTAL, { result: "differs", found: [differs()] });
+  const [a, choice] = await w.alone.reviews("A1", { result: "differs", found: [differs(), differs({ kind: "choice" })] });
+  await no("find_none"); await no(own!); await no(choice!);
+  // Another work's, which this draft doesn't list.
+  const other = shop(["fee"]);
+  await other.chat.call({ op: "plan" });
+  await other.alone.call({ op: "take" });
+  const [theirs] = await other.alone.reviews("A1", { result: "differs", found: [differs()] });
+  await no(theirs!);
+  await w.alone.all();
+  await fixes(a!, 1);
+  await no(a!, /this one was fixed, and the review of A1 says whether it is still there/);
+  // The line's own review says that it is still there: a new round with no fix in it yet, and it can be named again.
+  w.s.code("total", 2); w.s.code("tax", 2);
+  await w.chat.call({ op: "again" });
+  await w.alone.call({ op: "take" });
+  await w.alone.reviews("A1", { result: "differs", still: [a!] });
+  const second = await line();
+  assert.equal(second.round, 2);
+  await w.alone.reviews(TAX, { still: [a!] });
+  assert.deepEqual(await line(), second);
+  await w.alone.all();
+  assert.deepEqual((await w.now()).missing, [], "the fix of the round before asks for no other review of the promise that names it");
+  // A fix in this round does, once: that review needn't speak of it, for the line's own ends it.
+  await fixes(a!, 2);
+  w.s.code("total", 3);
+  assert.ok((await w.now()).missing.some((m) => m.subject === TAX), "what it names was fixed since");
+  await w.chat.call({ op: "again" });
+  await w.alone.call({ op: "take" });
+  await w.alone.reviews(TAX);
+  await w.alone.reviews("A1", { settled: [a!] });
+  await no(a!, /this one is settled/);
+  await w.alone.all();
+  assert.deepEqual((await w.now()).missing, []);
+});
+
+test("named under still where begin didn't show it, an accepted one that isn't on its promise yet and one to be changed stay as they are: round, answer and state, and still one question", async () => {
+  const typed = [{ kind: "user", id: "aaaa1111", blocks: [] }] as unknown as HEntry[];
+  for (const [choice, state] of [["accept", "accepted"], ["change", "to-change"]] as const) {
+    const w = shop(["total", "tax"]), chat = new Hands(w.chat.who, (who, call) => review(who, call, () => typed));
+    await chat.call({ op: "plan" });
+    await w.alone.call({ op: "take" });
+    const [a] = await w.alone.reviews("A1", { result: "differs", found: [differs({ about: TOTAL })] });
+    await chat.call({ op: "shown", questions: [{ difference: a! }] });
+    await chat.call({ op: "answer", answers: [{ difference: a!, choice, text: "As I said", released: true }] });
+    const was = (await w.now()).findings, asked = () => w.lines().filter((l) => l.kind === "answer").length, had = asked();
+    assert.deepEqual([was.length, was[0]!.state, was[0]!.round, was[0]!.rounds[0]!.answer?.choice], [1, state, 1, choice]);
+    assert.match(await w.alone.report(await w.alone.begin(TAX), { still: [a!] }), /Saved: §shop\/tax matches/);
+    assert.deepEqual([(await w.now()).findings, asked()], [was, had], choice);
+  }
+});
+
+test("a second look at a difference that its promise names too can be finished: the line's review ends it, and the promise's then names nothing", async () => {
+  const w = shop(["total"]);
+  await w.chat.call({ op: "plan" });
+  await w.alone.call({ op: "take" });
+  const [a] = await w.alone.reviews("A1", { result: "differs", found: [differs()] });
+  await w.alone.reviews(TOTAL, { still: [a!] });
+  await w.alone.all();
+  await w.chat.call({ op: "second_look", difference: a! });
+  const eve = w.seat("eve", "alone"), given = await eve.call({ op: "take" });
+  assert.match(given, /a second look/);
+  await eve.reviews("A1", { mistaken: [{ difference: a!, why: "The numbers are there." }] });
+  await refused(eve.reviews(TOTAL, { still: [a!] }), /isn't one begin showed you.*settled/s);
+  await eve.reviews(TOTAL);
+  await eve.all();
+  const end = await w.now();
+  assert.deepEqual([end.findings.map((f) => f.state), end.missing], [["settled-mistake"], []]);
 });
 
 test("a fix: whoever has it records it, the subject is reviewed again by someone else, and only that round ends", async () => {
@@ -335,6 +433,24 @@ test("a fix: whoever has it records it, the subject is reviewed again by someone
   assert.deepEqual(s.findings.map((f) => [f.id === a, f.state, f.round]), [[true, "settled-before", 1], [false, "found", 1]]);
   assert.deepEqual(await w.alone.all(), [["A1"], ["journey"]], "the line whose review named it too, though it is settled; then the journey, last");
   assert.deepEqual((await w.now()).missing, []);
+});
+
+test("the last part says that no link crosses the groups and that they share no changed code, so nobody looks for them", async () => {
+  const LINKS = /No link crosses the groups\. There is none to look for\./, FILES = /No changed code file is listed by promises of more than one group\. There is none to look for\./;
+  const one = shop(["total", "tax"]);
+  await one.chat.call({ op: "plan" });
+  assert.doesNotMatch(await one.alone.call({ op: "take" }), /No link crosses|No changed code/, "only the last part has them");
+  for (const s of [TAX, TOTAL, "A1", "A2"]) await one.alone.reviews(s);
+  const last = await one.alone.call({ op: "take" });
+  assert.match(last, LINKS); assert.match(last, FILES);
+  // Groups of a team, in a repository that says which files changed.
+  const names = many(12), w = shop(names, { lines: ["one"] }), git = (...a: string[]) => execFileSync("git", ["-c", "user.name=f", "-c", "user.email=f@example.invalid", ...a], { cwd: w.s.root, stdio: "ignore" });
+  git("init", "-q", "-b", "main"); git("add", "src"); git("commit", "-qm", "one"); w.s.code(names[0]!, 2);
+  await w.chat.call({ op: "plan" });
+  await w.seat("lead", "coordinator").call({ op: "settle", move: [{ ids: [pid(names[11]!)], to: "alone" }] });
+  await w.seat("r1").all();
+  const given = await w.seat("end", "last").call({ op: "take" });
+  assert.match(given, LINKS); assert.match(given, FILES);
 });
 
 test("a fixer can't say its own fix is settled; a fix that came after begin asks for a new begin; with nothing changed nothing is settled", async () => {

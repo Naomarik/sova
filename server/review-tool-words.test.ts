@@ -83,6 +83,18 @@ test("every reviewer reads the replies its agreed lines cite before it gives one
   for (const duty of ["alone", "last"] as const) assert.match(reviewRules(duty), /\*\*The agreed lines no promise covers\*\*\. Name in the journey's `why` each line of another group whose reply can't be read \(from `reworded`, as above\)\. Anything the user decided that the list leaves out is a difference too\./);
 });
 
+test("two promises that say opposite things are a difference for every reviewer, also in one group; links and shared files are only those take names; a difference on a line has one id", () => {
+  for (const duty of ["alone", "reviewer", "last"] as const) {
+    const rules = reviewRules(duty), own = rules.split("\n").filter((l) => l.includes("**Two promises that say opposite things**"));
+    assert.equal(own.length, 1, duty);
+    assert.match(own[0]!, /are a difference of their own, also inside one group, also when the code does as one of them says\. Record it once and name both: the other one in `with: "§…"`/);
+    assert.ok(duty === "reviewer" || rules.indexOf(own[0]!) < rules.indexOf("**The last part**"), `${duty}: not under the last part`);
+    assert.match(rules, /recorded on an agreed line.*under `still`, by its id/);
+  }
+  for (const duty of ["alone", "last"] as const) assert.match(reviewRules(duty), /Links and shared files are only those `take` names/);
+  assert.doesNotMatch(reviewRules("reviewer"), /shared files/);
+});
+
 test("the operations the chat's procedures name are the chat's, with the fields they name", () => {
   const agreed = read("spec/AGREED.md"), writing = read("spec/WRITING.md");
   for (const op of ["plan", "status", "again", "write_open", "answer", "question_answered"] as const) {

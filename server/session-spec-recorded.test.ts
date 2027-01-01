@@ -11,9 +11,12 @@ import type { AnswerItem, LedgerFact, LineBy } from '../shared/spec-ledger';
 import { rowWords } from '../src/lib/session-spec';
 import { newerWork } from '../src/lib/spec-work';
 import { liveSessionSpec, readSessionSpec } from './session-spec';
+import { ReviewedCode } from './session-spec-code';
 import { completeMark, prepareMark, saveSnapshot, undoMark } from './spec-work';
 import { store } from './spec-work/works';
 import { review } from './spec-work/tool';
+import { wordsOnly } from './spec-comparison';
+import { SPEC_HISTORY } from './harness/state-kinds';
 import { differs, Hands, pid, Shop } from './spec-work/work.test.helper';
 
 const shops: Shop[] = [];
@@ -642,6 +645,23 @@ test('a mark on the record counts in a chat that went back to before it, and in 
   assert.deepEqual([(await says())[0], (await it.work()).steps?.differences], [undefined, false], 'taken back stays taken back');
   it.marks(2, undefined, 'done', { path: it.s.root });
   assert.equal((await says())[0], 'aaaaaaa', 'one that asked for no review is the chat\u2019s own word');
+});
+test('marked done before marks asked for a review: its older reviews go on saying how each promise stands, also once its work has a record, until words or the mark change', async () => {
+  const it = chat(['total', 'tax']), code = new ReviewedCode();
+  for (const [i, id] of [TOTAL, TAX].entries()) {
+    const files = [`src/${i ? 'tax' : 'total'}.ts`], now = (await liveSessionSpec.compare(it.s.root, it.s.draft, id))!;
+    it.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', id: `c${i}`, name: 'spec_review', arguments: {} }] } }, { type: 'custom', customType: SPEC_HISTORY.type, timestamp: new Date(T0 + i).toISOString(), data: { root: it.s.root, id, title: 'T', callId: `c${i}`, draft: it.s.draft, at: T0 + i, kind: 'review', outcome: 'updated', reason: 'r', files, digest: await code.digest(it.s.root, files), revision: now.revision, words: wordsOnly(id, now.after) } });
+  }
+  const says = async () => Promise.all([it.words(), it.words(TAX)]);
+  it.marks(1);
+  assert.deepEqual(await says(), ['Matches', 'Matches']);
+  await it.add({ kind: 'card', session: it.id, card: 'al_1', made: '2027-01-01T09:00:00.000Z' });
+  assert.deepEqual(await says(), ['Matches', 'Matches'], 'a record, and no mark on it');
+  it.s.says('tax', 'The tax is not shown.');
+  assert.deepEqual((await says())[0], 'Matches');
+  assert.notEqual((await says())[1], 'Matches', 'its words are others now');
+  it.marks(2, undefined, 'undone');
+  assert.deepEqual((await says())[0], 'Needs checking', 'taken back: the ordinary rule');
 });
 test('a mark of another project\u2019s branch of the same name, or one that covers other work, ticks nothing here', async () => {
   const it = await begun(), says = async () => { const v = await it.view(), w = v.groups[0]!.works![0]!; return [v.groups[0]!.mark?.commit, w.earlierMark, w.review?.state]; };

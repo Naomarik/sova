@@ -34,8 +34,8 @@ function work(tree = true) {
   const reviewer = new Hands({ ...s.seat(`${id}-r`), chat: id }, review), lead = new Hands(s.chat(id), review);
   return {
     s, root, main, git, at, lead, reviewer, needs: () => draftNeed(root, "mine"),
-    lands() {
-      for (const p of [pid("total"), pid("tax")]) assert.equal(tool("evidence", "mine", "--id", p, "--by", "chat", "--verification", "looked", "--note").exit, 0);
+    lands(of = ["total", "tax"]) {
+      for (const p of of.map(pid)) assert.equal(tool("evidence", "mine", "--id", p, "--by", "chat", "--verification", "looked", "--note").exit, 0);
       assert.equal(tool("land", "--commit", "HEAD", "--by", "chat", "--verification", "looked").exit, 0);
     },
     refreshes: () => tool("refresh", "mine") as { exit: number; kept?: string[] },
@@ -177,6 +177,29 @@ test("a catch-up merge in between keeps them too; once the default branch has th
   assert.equal(await w.needs(), false, "the default branch says it now");
   assert.equal(w.refreshes().kept, undefined);
   assert.deepEqual(changed(w), []);
+});
+
+test("one promise landed and one official in this folder alone, in one draft: refreshed, the landed one rests with its review, and the other is the draft's own change and is asked for", async () => {
+  const w = work();
+  await w.lead.call({ op: "plan" });
+  await w.reviewer.all();
+  w.lands(); w.commits();
+  w.git("merge", "-q", "feat/one"); await w.recorded();
+  const file = join(w.s.dir, "spec/claims/shop/total.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("in words and numbers", "in blue"));
+  w.lands(["total"]); w.commits();
+  assert.equal(await w.needs(), true, "before the refresh too");
+  assert.deepEqual(w.refreshes().kept, [pid("total")]);
+  assert.deepEqual(changed(w), [pid("total")]);
+  assert.equal(await w.needs(), true);
+  const no = await w.mark();
+  assert.match("refused" in no ? no.refused : "", /^The review isn't complete: \u00a7shop\/total: its words changed since its review, the journey as a whole: [^.]*\. This branch's own spec already has mine/);
+  await w.lead.call({ op: "again" });
+  assert.deepEqual((await w.reviewer.all()).flat(), [pid("total"), "journey"], "the landed one is given to nobody");
+  const got = await w.mark();
+  assert.ok("id" in got, JSON.stringify(got));
+  w.git("merge", "-q", "feat/one");
+  assert.equal(await w.needs(), false, "the default branch says both now");
 });
 
 // The cases the rule was read against before it was built, each by its number there.

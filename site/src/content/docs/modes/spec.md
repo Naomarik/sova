@@ -165,8 +165,8 @@ sections that fold, in this order:
   **Since the Draft Began** and **As It Is Now**, and what each report says about it.
 - **Team**: how the work was divided, what each worker finished, and its report to read whole.
 - **End check**: a progress bar from when the review begins until nothing is missing ("31 of 43 reviewed"), also
-  when new work took the done mark back, and none once the work is marked done or landed. Then how many promises match the
-  code, differ and couldn't be checked. Opened, it shows each group of promises with its reviewer and whether that
+  when new work took the done mark back, and none once the work is marked done or landed. Then how many promises match
+  the code, differ and couldn't be checked. Opened, it shows each group of promises with its reviewer and whether that
   one is running, between turns or ended, the lines you agreed, the
   links between groups and the whole journey, what the chat said wasn't checked, and a summary when the
   reviewers wrote one. An agreed line or the journey whose review is out of date reads **To review again**.
@@ -449,7 +449,8 @@ Land asks for a review. The done mark does, with spec mode and **End review** on
 has both an agreed list and its first wording and hasn't landed yet. It has landed when Sova recorded its
 landing and no promise changed since, or when the default branch's own spec says what the draft says. Making
 it official in its own branch is no landing, so it is still reviewed first. A line you agree after a done
-mark is reviewed before the next one, also when the work landed in between. Drafts without both,
+mark is reviewed before the next one, also when the work landed in between. So is a change made after the
+landing for one of the work's differences, in code alone too; other later commits ask for no review. Drafts without both,
 documentation-only drafts, work exempt from drafts, chats with spec off and **End review** off are marked
 done as before. The agreed list, the first wording of the promises and the workers' reports (the division
 among them) are kept beside the draft and never land: only the official spec does, with the decisions and

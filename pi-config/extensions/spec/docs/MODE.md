@@ -91,7 +91,9 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
      default branch's own committed spec says what the draft says (`server/spec-work/landed.ts`). The default branch is
      the one the project lands onto, by one rule (`landsOn` in `core/layout.mjs`): the merge queue's target, else the
      `merge.target` the main checkout has committed, else `origin`'s HEAD, `master`, `main`. Official in its own
-     branch, or a receipt alone, is no landing, and the refusal says so. The worktree tool asks the same before it merges
+     branch, or a receipt alone, is no landing, and the refusal says so. Once a change for one of its
+     differences was given out or made since, landed work goes by the rules from before the landing again, until the
+     journey was reviewed after it: by what is on record, never because code changed. The worktree tool asks the same before it merges
      into a branch that isn't the default one, and merges nothing while a review is owed or nobody can tell. A lost list or `draft.json`, a file where a folder belongs, and a list nobody could go through
      line by line (`listFaults` in `core/agreed.mjs`) are refused by name. The mark covers the drafts it names: one
      there since that needs its review takes the branch from Ready to land. It never waits for the card's answers, and neither do readiness or Land.

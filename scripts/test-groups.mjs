@@ -319,7 +319,6 @@ export const GROUPS = [
       "server/session-spec-run-browser.integration.test.ts",
       "server/session-spec-run-more-browser.integration.test.ts",
       "server/session-spec-run-optional-browser.integration.test.ts",
-      "server/session-spec-run-optional-more-browser.integration.test.ts",
       "server/session-spec-run-cleanup-browser.integration.test.ts",
       "server/session-spec-run-others-browser.integration.test.ts",
       "server/session-spec-run-shell-browser.integration.test.ts",

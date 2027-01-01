@@ -1843,9 +1843,12 @@ hashes are not on master; they are listed only to map old references.
   second reviews, the lists of open differences, notes, mark. One card per piece of work; each question names its recorded
   difference, and one that is still there after a fix is a reopened question, not a new one. The chat can ask once for a second
   look at a difference it thinks is none, and never sets one aside itself. Gone: the fixed sentence, the
-  counts typed into the mark, `reports/check.md` as the gate, the chat checking a small change itself, the reviewer's four
+  counts typed into the mark, the chat checking a small change itself, the reviewer's four
   steps (they are in the reviewer's own instructions, `subagents/review-brief.ts`). Each agreed line is written unwrapped.
-  1,499 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
+  1,500 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
+- The done mark looks for no `reports/check.md` any more (8e0d6073c). In its place it waits for a current review of each
+  changed promise, each agreed line and the journey, in the record Sova keeps of the work, and for each promise's list of
+  open differences to be up to date. `checkRequiredDrafts` still says which drafts need it.
 - `WRITING.md`: `spec_review` is `begin`, compare, `report` with `matches`, `differs` or `unchecked`. 1,289 words (cap 1,290).
 - The hand-out: a builder records its results and questions with `spec_review`; its report keeps Built, Chose and Not checked.
   A reviewer gets the list, the titles and its own rules, and no report file.
@@ -1862,17 +1865,18 @@ hashes are not on master; they are listed only to map old references.
   in `map`) and show an `agreed` stamp there as older than the text. No wording of a promise does that any more. `check` refuses
   a list of another shape. `refresh`, `promote`, `land` and `merge-manifest` merge two sides' lists by their ids, so a list alone
   never clashes; a change to it alone takes `--doc-only` evidence and writes no check, and a kept check leaves it out, so it
-  stays good. `new` writes `work: "wk_<uuid>"` in `draft.json`. `reworded` names an agreed line whose quote marks don't pair up
+  stays good. The reader of the old fixed sentence, `core/open-difference.mjs`, is gone (d32ea78f7). `new` writes `work: "wk_<uuid>"` in `draft.json`. `reworded` names an agreed line whose quote marks don't pair up
   on one line (`agreed-quote-unpaired`). Exit codes are unchanged.
 - §: `§tools.spec-agreed/open-findings`, `/list`, `/first-wording`, `§tools.spec/record-fields`, `/spec-map`, `/contents-view`,
-  `/single-read`, `/kept-check`, `/draft-refresh`, `/agreed-promotion`. Numbers: none measured; the replay suite's result goes here
-  when it has run.
+  `/single-read`, `/kept-check`, `/draft-refresh`, `/agreed-promotion`. Numbers: the replay suite
+  passes 25 of 25 with no expectation changed; no reading size was measured.
 
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
-26. **The end check, kept-beside files and `spec_review`** (branch `feat/spec-agreed`). Copy every `core/*.mjs`
-    again, including the new `porcelain.mjs` and `open-difference.mjs`, and take `AGREED.md` and `WRITING.md`.
+26. **The end check, kept-beside files and `spec_review`** (branch `feat/spec-agreed`; 31 and 32 replace what it says of
+    `reports/check.md` and the fixed sentence). Copy every `core/*.mjs`
+    again, including the new `porcelain.mjs`, and take `AGREED.md` and `WRITING.md`.
     A host that counts uncommitted files from `git status --porcelain` needs `porcelain.mjs`'s filter to keep
     `agreed.md`, `first-wording/` and `reports/` out of every count; a host that enforces the done mark reads
     `checkRequiredDrafts` from `agreed.mjs` and only checks that `reports/check.md` exists and is non-empty.
@@ -2173,7 +2177,9 @@ The tools are Node standard library only. Nothing is installed.
     `spec_review` takes the ops they name (`plan`, `take`, `begin`, `report`, `again`, `write_open`, …) and `align` takes
     `finding` and `outcome`: Sova's server keeps the record they write to. Elsewhere keep the older two, or do the
     comparison without them. A chat handed the older text keeps it until its next compaction. Promises that carry the old
-    fixed sentence need nothing: it is ordinary text until they are next reworded.
+    fixed sentence need nothing: it is ordinary text until they are next reworded. A done mark of your own stops looking for
+    `reports/check.md`.
 32. **Open differences on a record** (branch `feat/promise-reviews`). Copy every `core/*.mjs` again together: older tools don't know
     `openFindings` and don't join two sides' lists by their ids. Nothing to migrate, and no new merge driver line. A reader of
-    your own takes `open` for "differs from what was agreed" and stops looking for the old fixed sentence.
+    your own takes `open` for "differs from what was agreed" and stops looking for the old fixed sentence. Delete a copied or
+    linked `core/open-difference.mjs` and `.d.mts`: they are gone (d32ea78f7), and nothing imports them.

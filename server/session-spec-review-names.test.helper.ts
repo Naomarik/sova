@@ -261,12 +261,27 @@ export async function onMaster(t: Target, restart: () => Promise<void>) {
   await work.shows(tab, "official by its own landing", LANDED);
   const clean = async (when: string) => assert.doesNotMatch(await text(tab.root), /Draft conflict|review again|Already current|since its check/i, when);
   await clean("official");
+  // What its row and its end check say opened, now and after later work: what it landed with.
+  const inside = async () => {
+    const row = tab.row("route"), head = row.locator("button[aria-expanded]").first();
+    if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
+    await row.locator("[data-sign-off]").first().waitFor();
+    const said = { row: await text(row), check: await text(await tab.unfold("check")) };
+    await tab.shot("C6-on-master-opened");
+    // Folded again: opened, a row may say that its draft is already current.
+    await head.click();
+    return said;
+  };
+  const before = await inside();
+  assert.match(before.row, /Matches/);
+  assert.match(before.check, /2 promises match the code.*The whole journey: Matches/);
   chat.refusals.push(/Nothing was marked|tracks no worktrees/);
   await chat.say("Mark it.", [{ call: "worktree", args: { action: "done" } }, says("There is nothing to mark here.")]);
   await work.shows(tab, "the mark refused", LANDED);
   await chat.say("One more thing there.", [bash(`cd ${JSON.stringify(t.project)} && echo 'export const v = 9;' > src/route.ts && git add src && ${commit("Later work")}`), says("Done.")]);
   await tab.refresh();
   await work.shows(tab, "after later work on the same code", LANDED);
+  assert.deepEqual(await inside(), before, "later work changed what is said inside");
   await clean("after later work");
   await label(t, work, {});
   await tab.shot("C3-on-master");

@@ -312,7 +312,8 @@ Taking over work that is already built: run the check before changing any code, 
 
 Sova gives each worker that has spec the whole agreed list and the full text of the promises its brief
 names, or of every promise the draft changes when the brief names none. A line you agreed outranks
-the brief. The chat's answer says what was handed over.
+the brief. The chat's answer says what was handed over. When a worker starts outside the worktree that holds the
+list, it says that nothing was, and names the folder to give.
 
 If the list or one of its promises changes while a worker runs, a worker that can edit files gets the
 new text at its next step; the chat tells the others. When more changed than fits in one note, the rest is

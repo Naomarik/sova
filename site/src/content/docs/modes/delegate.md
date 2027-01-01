@@ -68,9 +68,9 @@ planning has a fallback, Opus 5.6, and only while it runs on Fable.
 | Work kind | Claude (Claude Code) | OpenAI | DeepSeek (Ollama Cloud) |
 |---|---|---|---|
 | Planning & specs | Fable 5.2 · high where [your plan includes it](/docs/subagent-profiles/#planning-on-fable), else Opus 5.6 · high | GPT-6.2 Sol · xhigh | DeepSeek V4.1 Flash · max |
-| Investigation | Opus 5.6 · medium | GPT-6.2 Sol · low | DeepSeek V4.1 Flash · low |
+| Investigation | Opus 5.6 · medium | GPT-6.2 Sol · low | DeepSeek V4.1 Flash · high |
 | Routine implementation | Opus 5.6 · medium | GPT-6.2 Sol · medium | DeepSeek V4.1 Flash · high |
-| Complex implementation | Opus 5.6 · high | GPT-6.2 Sol · high | DeepSeek V4.1 Flash · high |
+| Complex implementation | Opus 5.6 · high | GPT-6.2 Sol · high | DeepSeek V4.1 Flash · max |
 
 ## Teams
 

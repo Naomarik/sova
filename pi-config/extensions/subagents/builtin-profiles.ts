@@ -104,7 +104,7 @@ export function builtinHelpers(id: BuiltinProfileId, accounts?: Pick<ConnectedAc
 	const flash = (effort: string) => pi("ollama-cloud/deepseek-v4.1-flash", effort);
 	return {
 		id, name,
-		delegate: { planning: route(flash("max")), investigation: route(flash("low")), routine: route(flash("high")), complex: route(flash("high")) },
+		delegate: { planning: route(flash("max")), investigation: route(flash("high")), routine: route(flash("high")), complex: route(flash("max")) },
 		teams: teams(flash("high"), flash("low")),
 		members: null,
 		specWriter: null,

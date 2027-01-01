@@ -194,7 +194,7 @@ export async function shown(caller: LedgerCaller, call: Of<"shown">): Promise<st
   const asks = new Map(call.questions.map((q) => [q.difference.trim(), q.ask?.trim() ?? ""]));
   if (!asks.size) refuse("Name at least one difference.");
   if (asks.size !== call.questions.length) refuse("One difference is asked about twice.");
-  for (const [id, ask] of asks) if (ask && (QUOTE.test(ask) || RECORD_ID.test(ask) || decisionTextProblem("ask", ask))) refuse(`The question about ${id} can end up in the published spec: put it on one line, in your own words, with no quotation marks, ids or home paths, or leave ask out.`);
+  for (const [id, ask] of asks) if (ask && (QUOTE.test(ask) || RECORD_ID.test(ask) || decisionTextProblem("ask", ask))) refuse(`The question about ${id} can end up in the published spec: put it on one line, in your own words, with no quotation marks or backticks (an apostrophe only inside a word), ids or home paths, or leave ask out.`);
   return Desk.at(caller, await placeOf(caller, call, true), async (d) => {
     noCard(d);
     const items = new Map<WorkId, AnswerItem[]>();
@@ -250,8 +250,8 @@ function elsewhere(d: Desk, { x, work }: Known): string {
   const got = store.read(work), its = got && "header" in got ? got.header.draft : "";
   return `accepted, and it waits: ${d.place.draft} doesn't have ${x.finding.home}, so its decision has no place there. Make this same call again with ${its}, or a follow-up's draft that has the promise, and you get the command that records it. Where no spec has that promise any more, call write_open first.`;
 }
-/** Somebody's own words stand between these. An apostrophe is no quotation mark. */
-const QUOTE = /["“”„‟«»‹›‘]/;
+/** Somebody's own words can stand between these. An apostrophe inside a word is no quotation mark. */
+const QUOTE = /["“”„‟«»‹›‘`]|(?<!\p{L})['’]|['’](?!\p{L})/u;
 const RECORD_ID = /\b[a-z]+_[0-9a-f]{8}-/i;
 /** One argument of a shell command, whatever is in it. */
 const arg = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;

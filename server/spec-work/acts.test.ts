@@ -214,7 +214,8 @@ test("with alignments off: put to the user, answered, released, each once; an ac
 
 test("the question goes into the spec as the chat put it to the user, and never one with somebody's words, an id or a path in it", async () => {
   const w = shop(["total"]), [a] = await w.found({}), ask = (q: string) => w.chat.call({ op: "shown", questions: [{ difference: a!, ask: q }] });
-  for (const q of ['Is "words only" fine?', "Is “words only” fine?", "Is «words only» fine?", "Keep the total\nas it is?", "As in ~/notes?", `Is ${a} fine?`, "As al_7 said?"]) await refused(ask(q), /published spec/);
+  for (const q of ['Is "words only" fine?', "Is “words only” fine?", "Is «words only» fine?", "Keep the total\nas it is?", "As in ~/notes?", `Is ${a} fine?`, "As al_7 said?",
+    "Is 'words only' fine?", "Is ’words only’ fine?", "Is `words only` fine?", "'Words only', is that fine?", "Keep the customers' total?"]) await refused(ask(q), /published spec/);
   await refused(w.chat.call({ op: "shown", questions: [{ difference: a! }, { difference: a! }] }), /twice/);
   assert.equal(w.lines().some((l) => l.kind === "answer"), false, "nothing was saved");
   const say = async () => (await w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "Fine", released: true }] })).match(/"ask":"([^"]*)"/)![1];
@@ -222,8 +223,8 @@ test("the question goes into the spec as the chat put it to the user, and never 
   await ask("Is the total in words alone fine?");
   await w.chat.call({ op: "shown", questions: [{ difference: a! }] });
   assert.equal(w.lines().filter((l) => l.kind === "answer").length, 1, "said again, it is on record already");
-  await ask("Can the total stay in words?");
-  assert.equal(await say(), "Can the total stay in words?");
+  await ask("Can the customer's total stay in words, or don’t they read it?");
+  assert.equal(await say(), "Can the customer'\\''s total stay in words, or don’t they read it?", "an apostrophe inside a word is none");
 });
 
 test("another answer takes the place of the one before it, and the old one's release releases nothing", async () => {

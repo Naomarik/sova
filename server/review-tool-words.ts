@@ -84,7 +84,7 @@ const FIELDS = {
   reviewer: text("Its ag_NN, or a name only one has."),
   differences: list(text(), "Ids: find_…"),
   to: text("Its ag_NN, or \"me\"."),
-  questions: list(shape({ difference: text(), ask: text("The question as you put it to the user, on one line. An accept publishes it in the spec: no quotation marks, ids or home paths. Left out, the spec gets a plain question.") }, ["difference"])),
+  questions: list(shape({ difference: text(), ask: text("The question as you put it to the user, on one line. An accept publishes it in the spec: no quotation marks, backticks, ids or home paths. Left out, the spec gets a plain question.") }, ["difference"])),
   answers: list(shape({ difference: text(), choice: one(["accept", "change"]), text: text("The answer, as they said it."), released: { type: "boolean", description: "It may be acted on." } }, ["difference", "choice", "text"])),
   message: text("The user's message, when it isn't their newest."),
   question: text("The question's number, as it was given: \"4.0\", or with its work, \"wk_…:4.0\"."),

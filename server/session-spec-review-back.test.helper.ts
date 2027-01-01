@@ -67,7 +67,9 @@ export async function filesGone(t: Target) {
       await work.shows(tab, what, { ...open, check: "Reviewed · 1 promise matches the code", bar: null, chip: "Not marked done" });
       assert.match(await text(tab.section("agreed")), /Kept with this chat/, "nothing says that this is the kept list");
     } else {
-      await work.shows(tab, what, { dots: "", sentence: LOST, rows: { depth: "Draft unavailable" }, chip: "Not marked done", bar: null, check: null });
+      // Whose the recorded promises are nobody can say, so none is listed as this draft's.
+      await work.shows(tab, what, { dots: "", sentence: LOST, rows: {}, chip: "Not marked done", bar: null, check: null });
+      assert.match(await text(tab.section("promises")), /^Promises Can't be read Can't be read: /, what);
       assert.deepEqual((await work.earlier(tab)).map((e) => e.dots), [open.dots], `${what}: what happened stays ticked, on its own line`);
     }
     assert.deepEqual(await lines(), agreed, `${what}: what was agreed went with it`);

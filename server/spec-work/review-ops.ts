@@ -260,6 +260,7 @@ async function assignment(d: Desk, plan: LineOf<"plan">, a: FoldedAssign, part?:
     ...subjects.map((s) => `- ${nameOf(s)}${s === JOURNEY ? "" : words.has(s) ? ` (${words.get(s)!.change === "added" ? "new" : words.get(s)!.change === "removed" ? "removed" : "changed"})` : ""}${left.includes(s) ? "" : ": has its result"}`),
   ];
   const open = d.shown(...left), owed = await d.owed();
+  if (left.some(isLine)) head.push(`Before you give an agreed line its result, run reworded ${d.place.draft} as your instructions say and read the replies it cites.`);
   if (job.why === "look") head.push(`The chat thinks ${job.find} is no difference. Look for yourself. If it never was one, name it in mistaken with why; if it is one, in still. Each result is of ${subjects.map(nameOf).join(" or ")} as a whole.`);
   if (open.length) head.push(`Differences still there:\n${open.map((k) => difference(k, d.state(k))).join("\n")}`);
   for (const s of left) {

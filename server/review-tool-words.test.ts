@@ -73,8 +73,14 @@ test("every call the briefs spell out is one that caller's form takes", () => {
   }
 });
 
-test("a last reviewer that can't read the replies a line cites says so, and never that the line matches", () => {
-  for (const duty of ["alone", "last"] as const) assert.match(reviewRules(duty), /When it can't read a chat, nobody knows what its replies say: report each of your lines that cites one `unchecked`, with why, never `matches`/);
+test("every reviewer reads the replies its agreed lines cite before it gives one a result, and never says that a line matches whose reply it can't read", () => {
+  for (const duty of ["alone", "reviewer", "last"] as const) {
+    const rules = reviewRules(duty), at = rules.indexOf("**The user's replies come first.**");
+    assert.match(rules, /\*\*The user's replies come first\.\*\* An agreed line cites them: read them before you give any line a result, since a result stands\. `node "\$core\/sova-spec-draft\.mjs" reworded <draft> --root <project root> --json` gives each cited message\. It has to be the user's own, typed after the choice was shown, and answer it; otherwise the line `differs`\. Where it can't be read, the line is `unchecked`, with why, never `matches`\./, duty);
+    assert.ok(at > 0 && at < rules.indexOf("**An agreed line** is judged") && (duty === "reviewer" || at < rules.indexOf("**The last part**")), `${duty}: with the results, not under the last part`);
+    assert.equal(rules.split(" reworded <draft>").length, 2, `${duty}: said once`);
+  }
+  for (const duty of ["alone", "last"] as const) assert.match(reviewRules(duty), /\*\*The agreed lines no promise covers\*\*\. Name in the journey's `why` each line of another group whose reply can't be read\. Anything the user decided that the list leaves out is a difference too\./);
 });
 
 test("the operations the chat's procedures name are the chat's, with the fields they name", () => {

@@ -29,6 +29,7 @@ const RESULTS = [
 	"- `matches`: what was built is what the promise or the line says.",
 	"- `differs`: it isn't. Name at least one difference, new under `found` or known under `still`.",
 	"- `unchecked`: you couldn't tell. Say in `why` what stopped you. It is an honest result: use it rather than guess.",
+	"- **The user's replies come first.** An agreed line cites them: read them before you give any line a result, since a result stands. `node \"$core/sova-spec-draft.mjs\" reworded <draft> --root <project root> --json` gives each cited message. It has to be the user's own, typed after the choice was shown, and answer it; otherwise the line `differs`. Where it can't be read, the line is `unchecked`, with why, never `matches`.",
 	"- **An agreed line** is judged by the user's own words. Where the chat read a wish its own way, it `matches` only if that reading was shown to the user and they then answered it. Only their own reply is an answer, also one that a decision cites; a promise, a plan or a decision that merely reads it so is none. Without one it `differs`, and the difference names the reading in its `why`.",
 ].join("\n");
 
@@ -44,7 +45,7 @@ const DIFFERENCES = [
 
 const LAST = [
 	"- **The links** between groups, numbered `L1`, `L2`: read both promises and both results. Where they contradict each other, that is a difference with `with`.",
-	"- **The agreed lines no promise covers**, and for every line whether the replies it cites say that: `node \"$core/sova-spec-draft.mjs\" reworded <draft> --root <project root> --json` gives each cited message. A cited message has to be the user's own, typed after the choice was shown, and answer it. When it can't read a chat, nobody knows what its replies say: report each of your lines that cites one `unchecked`, with why, never `matches`, and name such a line of another group in the journey's `why`. Anything they decided that the list leaves out is a difference too.",
+	"- **The agreed lines no promise covers**. Name in the journey's `why` each line of another group whose reply can't be read. Anything the user decided that the list leaves out is a difference too.",
 	"- **The shared files**: code this work changed that promises of several groups rest on. Look at them as you follow the journey; they get no result of their own.",
 	"- **The journey**, last: use the finished work from end to end as the user would. Was every changed promise built, and did somebody say so? Report `\"journey\"` with the links you checked in `links`. A difference found there names its promise in `about`.",
 ].join("\n");

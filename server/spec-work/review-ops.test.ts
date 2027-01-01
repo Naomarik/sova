@@ -243,6 +243,18 @@ test("a saved review of a reviewer that ended still counts", async () => {
   assert.equal(await w.state(TOTAL), "matches");
 });
 
+test("work with agreed lines says to read the replies they cite before one gets a result; with none left it doesn't", async () => {
+  const w = shop(["total", "tax"]), first = new RegExp(`Before you give an agreed line its result, run reworded ${w.s.draft} as your instructions say and read the replies it cites\\.`);
+  await w.chat.call({ op: "plan" });
+  assert.match((await w.alone.call({ op: "take" })).split("# The promises")[0]!, first);
+  await w.alone.reviews("A1");
+  assert.match(await w.alone.call({ op: "take" }), first);
+  await w.alone.reviews("A2");
+  assert.doesNotMatch(await w.alone.call({ op: "take" }), /reworded/, "its promises cite none");
+  for (const id of [TOTAL, TAX]) await w.alone.reviews(id);
+  assert.doesNotMatch(await w.alone.call({ op: "take" }), /reworded/, "nor does the journey");
+});
+
 test("large work: its coordinator settles the groups, at most six reviewers are at work, and the last part comes when every group is done", async () => {
   const names = many(75), w = shop(names, { lines: ["everything is in numbers"] });
   assert.match(await w.chat.call({ op: "plan" }), /Proposed, not settled: 8 groups/);

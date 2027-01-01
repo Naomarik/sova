@@ -57,6 +57,17 @@ test("made official on the default branch: landed at the turn's end once the spe
   assert.equal((await w.landed()).length, 1);
 });
 
+test("its spec committed in two steps: the landing is the commit that has all of it, and its time", async () => {
+  const w = await work();
+  w.land();
+  w.git("add", ".sova/spec/claims/shop/tax.md"); execFileSync("git", ["-c", "user.name=f", "-c", "user.email=f@example.invalid", "commit", "-qm", "half"], { cwd: w.root, env: { ...process.env, GIT_COMMITTER_DATE: "2027-01-01T01:00:00Z" } });
+  w.git("add", ...SPEC); w.git("commit", "-qm", "the rest");
+  const [commit, at] = w.git("log", "-1", "--format=%H %cI").split(" ");
+  w.s.code("total", 3); w.git("commit", "-qam", "later");
+  await w.turn();
+  assert.deepEqual((await w.landed()).map((l) => [l.commit, l.landedAt]), [[commit, at]]);
+});
+
 test("the draft changed after it, or the spec on the branch says something else: nothing landed", async () => {
   const a = await work();
   a.land(); a.git("add", ...SPEC); a.git("commit", "-qm", "spec");
@@ -128,7 +139,7 @@ test("a worktree the worktree tool merges: nothing before the merge, landed afte
   w.git("commit", "-q", "--allow-empty", "-m", "other"); w.git("merge", "-q", "--no-ff", "feat/one", "-m", "merge");
   await beforeRemoval(w.root);
   const [l, more] = await w.landed();
-  assert.deepEqual([Object.keys(l!.pins).sort(), l!.commit, more], [[pid("tax"), TOTAL], w.at("rev-parse", "HEAD"), undefined]);
+  assert.deepEqual([Object.keys(l!.pins).sort(), l!.commit, more], [[pid("tax"), TOTAL], w.git("rev-parse", "HEAD"), undefined], "the merge, not the branch's own commit");
 });
 
 test("a worktree merged in the turn is none of the chat's folders at its end: landed all the same", async () => {

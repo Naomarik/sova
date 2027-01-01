@@ -39,9 +39,15 @@ export async function landedByTool(held: HeldDraft, had: readonly LandedLine[]):
     const units = [...Object.keys(receiptClaims(r)!), ...held.promises.flatMap((p) => (r.ids.includes(p.id) ? p.changes : []))], files = [...new Set(upTo.flatMap((x) => x.files))];
     const says = (at: 0 | 1, now: ReadonlyMap<string, string>) => units.every((unit) => wrote[unit]?.[at] === (now.get(unit) ?? null));
     if (!says(0, new Map(files.flatMap((f) => [...claimUnits(f, own(f))])))) continue;
-    const there = await Promise.all(files.map(async (f) => { const text = await git("show", `refs/heads/${target}:./.sova/spec/${f}`); return [...claimUnits(f, text === undefined ? null : Buffer.from(text))]; }));
-    if (!says(1, new Map(there.flat()))) continue;
-    const [commit, landedAt, by] = (await git("log", "--reverse", "--ancestry-path", "--format=%H%x00%cI%x00%(trailers:key=Sova-Spec-Landing,valueonly,separator=%x20)", `${r.landing.commit}..refs/heads/${target}`, "--", ...r.files.map((f) => `.sova/spec/${f}`)))?.split("\n")[0]?.split("\0") ?? [];
+    const saysAt = async (at: string) => says(1, new Map((await Promise.all(files.map(async (f) => { const text = await git("show", `${at}:./.sova/spec/${f}`); return [...claimUnits(f, text === undefined ? null : Buffer.from(text))]; }))).flat()));
+    if (!await saysAt(`refs/heads/${target}`)) continue;
+    // When that branch came to say it: the first commit on its own line that has all of it and what was landed, a merge where it
+    // was merged. Git leaves such a merge out of a line asked for by file, so each is looked at.
+    const range = `${r.landing.commit}..refs/heads/${target}`, after = new Set((await git("rev-list", "--ancestry-path", range))?.split("\n"));
+    const line = (await git("log", "--first-parent", "--reverse", "--format=%H%x00%cI%x00%(trailers:key=Sova-Spec-Landing,valueonly,separator=%x20)", range))?.split("\n").map((l) => l.split("\0")) ?? [];
+    let first: string[] | undefined;
+    for (const at of line) if (at[0] && after.has(at[0]) && await saysAt(at[0])) { first = at; break; }
+    const [commit, landedAt, by] = first ?? [];
     if (!commit || by?.startsWith("merge-queue")) continue;
     const mine = r.ids.filter((id) => pins.has(id));
     out.push({ root, run: `land ${r.at}`, target, commit, ...(landedAt ? { landedAt } : {}), pins: Object.fromEntries(mine.map((id) => [id, pins.get(id)!])), open: Object.fromEntries(mine.map((id) => [id, r.openFindings?.[id]?.[1] ?? []])) });

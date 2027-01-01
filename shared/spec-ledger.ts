@@ -274,8 +274,8 @@ export type LineOf<K extends LedgerFact["kind"]> = Extract<LedgerLine, { kind: K
 
 // ── The review tool (`spec_review`) ──────────────────────────────────────────
 
-/** Every op also takes `draft` and `root`. Left out: the only listed draft, in the only one of the caller's folders that
- * holds it; with two, the call is refused and names them. `begin` and `intent` without `draft` are of the official promise.
+/** Every op also takes `draft` and `root`. Left out: the only listed draft in the caller's folders; of
+ * several, the only one that is this chat's (`ownDraft`). Else the call is refused and names them. `begin` and `intent` without `draft` are of the official promise.
  * A reviewer names neither (its seat does), nor does `report` (its version does). */
 export type ReviewOp =
   // reading

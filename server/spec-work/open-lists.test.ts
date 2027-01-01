@@ -141,3 +141,15 @@ test("a draft caught while its folder is being deleted loses no promise from wha
   await beforeRemoval(w.s.root);
   assert.deepEqual(await rows(), [`${TAX} rewritten`, `${TOTAL} removed`]);
 });
+
+test("the answer names an area's heading among the records it wrote, for it needs a note too; a promise alone is not called one", async () => {
+  const w = shop(["box.total", "box.tax"], { lines: ["it is quick"] }), HEAD = "\u00a7shop/box";
+  await w.found("box.total", {});
+  const first = await w.write();
+  assert.match(first, /Record your notes after this\.$/);
+  assert.doesNotMatch(first, /heading/);
+  await w.reviewer.reviews(pid("box.tax"));
+  const [b] = await w.reviewer.reviews("A1", { result: "differs", found: [differs()] });
+  assert.match(await w.write(), new RegExp(`${HEAD} \\(1 added\\)\\. Record your notes after this\\. ${HEAD} is an area's heading: it needs your note too, like any promise\\.$`));
+  assert.deepEqual(JSON.parse(readFileSync(join(w.s.dir, "spec/claims/shop/box.json"), "utf8"))[HEAD].openFindings, [b]);
+});

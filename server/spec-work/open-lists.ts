@@ -41,11 +41,13 @@ export async function writeOpen(caller: LedgerCaller, call: Extract<ReviewCall, 
     const did = await writeOpenLists(d.place.root, d.place.draft, await wantedLists(d.place));
     if ("refused" in did) return refuse(did.refused);
     if (Object.keys(did.added).length || Object.keys(did.removed).length) d.add({ kind: "open-written", root: d.place.root, ...did });
-    return did;
+    const { open, areaOf } = d.held, heads = new Set([...open.keys()].filter((id) => areaOf(id) !== id).map(areaOf));
+    return { ...did, heads };
   });
   const moved = [...new Set([...Object.keys(got.added), ...Object.keys(got.removed)])].sort();
   if (!moved.length) return "Every list of open differences is as it should be. Nothing changed.";
+  const heads = moved.filter((id) => got.heads.has(id));
   // Its records are other versions now.
   await Desk.at(caller, place, async () => {});
-  return `Written on ${moved.length === 1 ? "one record" : `${moved.length} records`}: ${some(moved.map((id) => `${id} (${[...(got.added[id]?.length ? [`${got.added[id]!.length} added`] : []), ...(got.removed[id]?.length ? [`${got.removed[id]!.length} taken off`] : [])].join(", ")})`), 40)}. Record your notes after this.`;
+  return `Written on ${moved.length === 1 ? "one record" : `${moved.length} records`}: ${some(moved.map((id) => `${id} (${[...(got.added[id]?.length ? [`${got.added[id]!.length} added`] : []), ...(got.removed[id]?.length ? [`${got.removed[id]!.length} taken off`] : [])].join(", ")})`), 40)}. Record your notes after this.${heads.length ? ` ${heads.join(" and ")} ${heads.length === 1 ? "is an area's heading: it needs" : "are areas' headings: each needs"} your note too, like any promise.` : ""}`;
 }

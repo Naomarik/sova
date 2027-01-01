@@ -811,7 +811,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     const review = st?.plan ? progressOf(st, key, { needed: false, gone: true, summary: false }) : undefined;
     return { ...wire, ...(mark.commit ? { mark } : {}), ...(landed ? { landed: { ...landed, ...(landed.target ? { target: cleanText(landed.target) } : {}) } } : {}),
       ...(st?.completed ? { was: { ...wire.was, check: true, checkAt: st.completed.at } } : {}), ...(copy.was.check && !review ? { review: olderCheck({ state: 'not-kept' }) } : {}), ...(review ? { review: cleanAll(review, cleanText) } : {}),
-      ...(found ? { differing: found.list } : {}), ...(steps ? { steps } : {}) };
+      ...(found ? { differing: { ...found.list, list: found.list.list.map(d => { const title = copy.rows?.find(r => r.id === d.id)?.title; return title ? { ...d, title: cleanWords(title) } : d; }) } } : {}), ...(steps ? { steps } : {}) };
   };
   if (part) {
     const side = (at: Known) => at.side;

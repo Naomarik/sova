@@ -282,6 +282,7 @@ export interface SpecDifferenceEntry {
   key: string; // opaque, the same for as long as the difference is known
   q?: string; // its question on the card
   id?: string; // the promise, or the area's heading
+  title?: string; // the promise's, in earlier work: as that work's copy has it
   line?: string; // the agreed line
   row?: string;
   state: SpecDifferenceState;

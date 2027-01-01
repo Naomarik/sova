@@ -121,6 +121,7 @@ export async function reusedName(t: Target, restart: () => Promise<void>) {
     assert.equal(rest.length, 0, `${when}: one line`);
     assert.deepEqual([line!.closed, line!.dots], [LINE, was.dots], when);
     for (const has of [/The clock/, /The stove/, new RegExp(RECORDED.replace(/[.']/g, ".")), new RegExp(RIGHT), /the clock is in numbers too/]) assert.match(line!.words, has, when);
+    assert.doesNotMatch(line!.words, /\u00a7/, `${when}: each promise by its title`);
   };
   await next.shows(tab, "the follow-up has none of its own", { dots: "A● P● B○ C○ M○ L○", entries: {}, block: null, left: null, sentence: "1 promise written.", rows: { shade: "Needs checking" } });
   await above(tab, "beside a follow-up");

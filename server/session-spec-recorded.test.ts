@@ -463,6 +463,7 @@ test('a follow-up that reuses the name: the first work keeps its own two steps a
     const now = await it.work(), [old] = now.earlier!;
     assert.deepEqual([now.steps, now.differing, now.landed, now.source], [undefined, undefined, undefined, there ? 'files' : 'kept'], 'the follow-up\u2019s own');
     assert.deepEqual([old!.steps, old!.differing!.list.map(d => d.state), old!.landed?.commit, old!.was.check, old!.mark?.commit, old!.review?.promises], [before.steps, ['settled-changed'], 'aaaaaaa', true, 'aaaaaaa', { matches: 2, differs: 0, unchecked: 0, settled: true }]);
+    assert.equal(differencePlace(old!.differing!.list[0]!, () => undefined), 'total', 'its promise by the title it had, whether or not the follow-up changes it');
     const part = await readSessionSpec(it.path, it.deps(), { part: 'differing', work: old!.key });
     assert.ok(part.read === 'ok' && part.part === 'differing');
     assert.deepEqual([part.differences[0]!.topic, part.differences[0]!.rounds.map(r => [r.answer?.text, r.fixed?.worker, r.reviewed?.settled])], ['Topic 1', [['With numbers', 'Ben', true]]]);
@@ -487,7 +488,7 @@ test('a follow-up of the same name with differences of its own: neither work has
       const now = await it.work(), [before] = now.earlier!, name = `cards ${cards}, ${there ? 'there' : 'gone'}`;
       assert.deepEqual([now.differing!.list.map(d => [d.id, d.state, d.round]), now.steps], [[[TAX, 'asked', 1]], { differences: false, fixes: false, first: false }], name);
       const { row: _, ...entry } = before!.differing!.list[0]!, { row: __, ...had } = was.differing!.list[0]!;
-      assert.deepEqual([entry, before!.steps, before!.differing!.jump, before!.differing!.cards.length], [had, was.steps, was.differing!.jump, cards ? 1 : 0], name);
+      assert.deepEqual([entry, before!.steps, before!.differing!.jump, before!.differing!.cards.length], [{ ...had, title: 'total' }, was.steps, was.differing!.jump, cards ? 1 : 0], name);
       const part = await readSessionSpec(it.path, it.deps(), { part: 'differing', work: before!.key });
       assert.ok(part.read === 'ok' && part.part === 'differing');
       assert.deepEqual(part.differences.map(d => d.rounds.map(r => r.answer?.text)), first.rounds.map(r => (r[3] as unknown[][]).map(x => x[1])), name);

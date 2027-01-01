@@ -87,7 +87,7 @@ export function differenceState(entry: SpecDifferenceEntry, words?: SpecDifferen
 /** What it differs from, and where it is kept: the agreed line, then the promise or the area's heading. One with neither is the
     journey's, in an area with no heading yet. */
 export const differencePlace = (d: SpecDifferenceEntry, titleOf: (id: string) => string | undefined): string =>
-  dots(d.line && agreedLine(d.line), d.id && (titleOf(d.id) ?? d.id)) || (d.older ? "" : JOURNEY_WORDS);
+  dots(d.line && agreedLine(d.line), d.id && (d.title ?? titleOf(d.id) ?? d.id)) || (d.older ? "" : JOURNEY_WORDS);
 /** What a round of an opened difference says of itself: its answer, its fix and the review after it. */
 export function roundLines(round: Round, stamp: (at: string) => string): string[] {
   const answer = answerOf(round), { fixed, reviewed } = round;

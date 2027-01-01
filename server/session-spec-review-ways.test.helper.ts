@@ -66,7 +66,14 @@ export async function takenOver(t: Target) {
   // The first chat's card still takes its answers, and the second says it at once.
   await one.chat.say("al_1: 1a. Go ahead with that.", [one.align(one.decide("q1", "accept"), { op: "status", to: "implementing" }), () => one.recorded("q1"), says("It stays.")]);
   await tabs[1].refresh();
-  for (const [i, w] of ([one, two] as const).entries()) { const got = Object.values((await w.shows(tabs[i]!, `answered in the first, chat ${i + 1}`, { rows: { guests: "Matches", knot: ROW } })).entries); assert.deepEqual(got.map((x) => x.replace(/^.*(Accepted|Not answered).*$/, "$1")), ["Accepted", NOT]); }
+  for (const [i, w] of ([one, two] as const).entries()) {
+    const when = `answered in the first, chat ${i + 1}`;
+    await w.shows(tabs[i]!, when, { rows: { guests: "Matches", knot: ROW } });
+    // The section's words come with a read of their own, after the rows.
+    let got: string[] = [];
+    const want = ["Accepted", NOT], far = async () => (got = Object.values((await w.now(tabs[i]!)).entries).map((x) => x.replace(/^.*(Accepted|Not answered).*$/, "$1")));
+    await until(when, async () => String(await far()) === String(want)).catch(() => assert.deepEqual(got, want, when));
+  }
   for (const tab of tabs) await tab.close();
 }
 

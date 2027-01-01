@@ -112,7 +112,7 @@ export async function unserved(t: Target, restart: () => Promise<void>) {
   await chat.say("Merge it.", [{ call: "worktree", args: { action: "merge", path: work.tree } }, says("Merged.")]);
   assert.notEqual(git(home, "rev-parse", "master"), before, "nothing was merged");
   // Its own landing made the drafts official on the branch; once that is on the default branch, they have landed.
-  const merged = await work.shows(tab, "merged by the chat", { chip: "Landed", dots: `${START} M● L● (D○ F○)`, block: null, left: "1 not answered. You can still answer it.", rows: { radio: "Landed", berth: "Landed · Left open" },
+  const merged = await work.shows(tab, "merged by the chat", { chip: "Landed", dots: `${START} M● L● (D○ F○)`, block: null, left: "1 not answered. You can still answer it.", rows: { radio: "Landed", berth: "Landed · Left open" }, entries: { "The berth": "Left open" },
     sentence: `${OFFICIAL} 1 difference from what you agreed is still open, and its promise says so.` });
   await tab.shot("D4-unserved-merged");
   await label(here, work, { berth: 1 });

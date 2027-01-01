@@ -29,8 +29,8 @@ export async function takenBack(t: Target) {
   await work.shows(tab, "taken back", open);
   const record = readFileSync(work.recordFile, "utf8"), words = () => tab.page.locator("#transcript").innerText();
   await call(t, "POST", `/api/chat/action?path=${encodeURIComponent(work.chat.path)}&wait=20000`, { type: "rewind", entryId: back });
-  await until("the chat went back", async () => !/I took the mark back/.test(await words()));
-  assert.match(await words(), /Marked done\./, "the chat still says that it marked it");
+  // The thread is blank for a moment while it is drawn anew.
+  await until("the chat went back, and still says that it marked it", async () => { const now = await words(); return /Marked done\./.test(now) && !/I took the mark back/.test(now); });
   await tab.refresh();
   await work.shows(tab, "gone back to before that", open);
   await tab.shot("C1-taken-back");

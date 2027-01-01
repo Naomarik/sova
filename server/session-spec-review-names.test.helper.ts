@@ -200,6 +200,8 @@ export async function earlierAnswered(t: Target, restart: () => Promise<void>) {
   await next.shows(tab, "the later work has nothing of it", { ...NONE, dots: "A● P● B○ C○ M○ L○", sentence: "1 promise written.", rows: { shade: "Needs checking" } });
   await above(tab, "left open", "Differences: 2 left open", { "The clock": RECORDED, "The stove": LEFT, "The horn": LEFT });
   await tab.shot("C1-earlier-open");
+  // Each difference names its promise by the title that work kept, also one the later work doesn't change.
+  assert.doesNotMatch((await next.earlier(tab))[0]!.words, /§app\.boat/, "a difference of the earlier work names its promise by its id");
 
   // The server goes and comes back under the open page, its line opened.
   await new Promise((r) => setTimeout(r, 4_000));

@@ -8,7 +8,7 @@ import type { LedgerCaller, Standing } from "../../shared/spec-ledger";
 import type { Git } from "../../pi-config/extensions/worktrees/git.ts";
 import { stateRoot } from "../state-root";
 import { removeTree } from "../worktree-remove";
-import { beforeRemoval, keptDraft, saveSnapshot, standing, wantedLists, worksOf } from "./index";
+import { beforeRemoval, keptDraft, prepareMark, saveSnapshot, standing, wantedLists, worksOf } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -25,7 +25,7 @@ function shop(names: string[], o: ConstructorParameters<typeof Shop>[1] = {}) {
     s, id, chat, reviewer,
     async found(name: string, ...more: Parameters<typeof differs>[0][]) { await chat.call({ op: "plan" }); await reviewer.call({ op: "take" }); return reviewer.reviews(pid(name), { result: "differs", found: more.map((m) => differs(m)) }); },
     write: () => chat.call({ op: "write_open" }),
-    list: (name: string) => (JSON.parse(readFileSync(join(s.dir, `spec/claims/shop/${name.split(".")[0]}.json`), "utf8")) as Record<string, { openFindings?: string[] }>)[name.startsWith("§") ? name : pid(name)]?.openFindings,
+    list: (name: string) => (JSON.parse(readFileSync(join(s.dir, `spec/claims/shop/${name.split("/").at(-1)!.split(".")[0]}.json`), "utf8")) as Record<string, { openFindings?: string[] }>)[name.startsWith("§") ? name : pid(name)]?.openFindings,
     now: async () => (await standing({ root: s.root, draft: s.draft, work: s.work }, { needed: true })) as Standing,
     fix: (find: string, at: string) => store.locked([s.work], () => store.append(s.work, { kind: "result", root: s.root, items: [{ promise: at, said: "met", fixes: { find, round: 1 } }] }, { role: "worker", session: "fixer", name: "Ben" }, { draft: "" })),
   };
@@ -55,12 +55,12 @@ test("writing the lists puts no review out of date, and the mark's own question 
   await w.reviewer.all();
   await w.write();
   assert.deepEqual((await w.now()).missing, []);
-  const want = (await wantedLists(w.s))({ base: {}, now: { [TOTAL]: [a!] }, records: new Set([TOTAL]) });
+  const want = (await wantedLists(w.s))({ base: {}, now: { [TOTAL]: [a!] }, records: new Set([TOTAL]) }).lists;
   assert.deepEqual(want, { [TOTAL]: [a] });
 });
 
 test("an id nobody here knows stays, wherever it stands; one written by hand that is known, and isn't open there, goes", async () => {
-  const w = shop(["total", "tax"]), [a] = await w.found("total", {}), want = await wantedLists(w.s), records = new Set([TOTAL, TAX]);
+  const w = shop(["total", "tax"]), [a] = await w.found("total", {}), wanted = await wantedLists(w.s), want = (r: Parameters<typeof wanted>[0]) => wanted(r).lists, records = new Set([TOTAL, TAX]);
   assert.deepEqual(want({ base: { [TAX]: [FAR] }, now: {}, records }), { [TAX]: [FAR], [TOTAL]: [a] });
   assert.deepEqual(want({ base: {}, now: { [TAX]: [FAR, a!] }, records }), { [TAX]: [FAR], [TOTAL]: [a] });
 });
@@ -68,7 +68,7 @@ test("an id nobody here knows stays, wherever it stands; one written by hand tha
 test("a difference on a promise the draft removes goes to its area's heading", async () => {
   const w = shop(["shop.total"]), [a] = await w.found("shop.total", {});
   w.s.says("shop.total", null);
-  assert.deepEqual((await wantedLists(w.s))({ base: { [pid("shop.total")]: [FAR] }, now: {}, records: new Set(["§shop/shop"]) }), { "§shop/shop": [FAR, a].sort() });
+  assert.deepEqual((await wantedLists(w.s))({ base: { [pid("shop.total")]: [FAR] }, now: {}, records: new Set(["§shop/shop"]) }).lists, { "§shop/shop": [FAR, a].sort() });
 });
 
 test("one an earlier work left open stays in every draft but the one that has what settled it", async () => {
@@ -79,8 +79,8 @@ test("one an earlier work left open stays in every draft but the one that has wh
   await later.reviewer.call({ op: "take" });
   later.s.code("total", 2);
   await later.reviewer.reviews(TOTAL, { settled: [a!] });
-  assert.deepEqual((await wantedLists(later.s))({ base, now: base, records }), {});
-  assert.deepEqual((await wantedLists(other.s))({ base, now: base, records }), base);
+  assert.deepEqual((await wantedLists(later.s))({ base, now: base, records }).lists, {});
+  assert.deepEqual((await wantedLists(other.s))({ base, now: base, records }).lists, base);
 });
 
 test("an accept settles in the draft that has its decision, there and in the work it was found in", async () => {
@@ -92,7 +92,7 @@ test("an accept settles in the draft that has its decision, there and in the wor
   later.s.writes();
   later.s.json();
   await later.chat.call({ op: "plan" });
-  assert.deepEqual((await wantedLists(later.s))({ base, now: base, records: new Set([TOTAL]) }), {});
+  assert.deepEqual((await wantedLists(later.s))({ base, now: base, records: new Set([TOTAL]) }).lists, {});
   assert.equal((await first.now()).findings[0]!.state, "settled-accepted");
 });
 
@@ -170,4 +170,25 @@ test("the answer names an area's heading among the records it wrote, for it need
   const [b] = await w.reviewer.reviews("A1", { result: "differs", found: [differs()] });
   assert.match(await w.write(), new RegExp(`${HEAD} \\(1 added\\)\\. Record your notes after this\\. ${HEAD} is an area's heading: it needs your note too, like any promise\\.$`));
   assert.deepEqual(JSON.parse(readFileSync(join(w.s.dir, "spec/claims/shop/box.json"), "utf8"))[HEAD].openFindings, [b]);
+});
+
+test("where no heading is there for it, the lists and the mark name the one to add, and no promise gets the difference; once added it is there", async () => {
+  const w = shop(["total", "tax"], { lines: ["it is quick"] }), HEAD = "\u00a7shop/shop", add = () => { w.s.put(`${w.s.dir}/spec/claims/shop/shop.md`, `# ${HEAD} — Shop\n`); w.s.put(`${w.s.dir}/spec/claims/shop/shop.json`, JSON.stringify({ [HEAD]: { kind: "behavior", code: [] } })); };
+  await w.found("total", {});
+  await w.reviewer.reviews(TAX);
+  const [b] = await w.reviewer.reviews("A1", { result: "differs", found: [differs()] });
+  await w.reviewer.all();
+  const named = new RegExp(`Add ${HEAD} to the draft first`);
+  await assert.rejects(w.write(), named);
+  assert.deepEqual([w.list("total"), w.list("tax")], [undefined, undefined], "nothing was written");
+  const mark = await prepareMark({ root: w.s.root, branch: "feat/x", commit: "c", by: w.chat.who, drafts: [w.s.draft] });
+  assert.match("refused" in mark ? mark.refused : "", named);
+  add();
+  await w.write();
+  assert.deepEqual([w.list(HEAD), w.list("tax")], [[b], undefined]);
+});
+
+test("a promise the draft removes that stands alone: its open difference waits for the heading too, also one nobody here knows", async () => {
+  const w = shop(["total", "tax"]), { lists, lacks } = (await wantedLists(w.s))({ base: { [pid("gone")]: [FAR] }, now: {}, records: new Set([TOTAL, TAX]) });
+  assert.deepEqual([lists, lacks], [{}, ["\u00a7shop/shop"]]);
 });

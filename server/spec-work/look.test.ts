@@ -44,7 +44,7 @@ test("the chat asks once; another reviewer takes it before anything else, and wi
   assert.equal(await w.eve.report(v, said), first);
   const f = await w.finding();
   assert.deepEqual([f.state, f.open, f.listed, f.rounds[0]!.ended?.mistaken, f.rounds[0]!.ended?.why, f.rounds[0]!.ended?.by.name], ["settled-mistake", false, false, true, "The numbers are on the next page.", "Eve"]);
-  assert.deepEqual((await wantedLists(w.s))({ base: {}, now: { [TOTAL]: [w.a] }, records: new Set([TOTAL]) }), {});
+  assert.deepEqual((await wantedLists(w.s))({ base: {}, now: { [TOTAL]: [w.a] }, records: new Set([TOTAL]) }).lists, {});
   assert.deepEqual((await w.now()).missing.map((m) => m.subject), ["journey"]);
   assert.match(await w.chat.call({ op: "status" }), /Found by mistake .*\n- find_\S+ on §shop\/total: The numbers are on the next page\./);
   await refused(w.look(), /settled already/);

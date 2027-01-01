@@ -8,7 +8,7 @@ import { nameOf, some } from "./answers";
 import { Desk, Refused } from "./desk";
 import { fold, lastOf } from "./fold";
 import { draftIdentity, holds } from "./held";
-import { wantedLists } from "./open-lists";
+import { headingNeeded, wantedLists } from "./open-lists";
 import { ledgerOf } from "./review-ops";
 import { markChanges, standingOf } from "./standing";
 import { isUnread, LedgerBroken, unusable } from "./store";
@@ -61,7 +61,8 @@ async function listsLeft(d: Desk): Promise<Standing["missing"]> {
   const lists = readOpenLists(d.place.root, d.place.draft);
   if ("why" in lists) return [{ why: `its lists of open differences can't be read: ${lists.why}` }];
   const branch = (await approvedAt(d.place.root))(), then = branch ? `and it can't be while ${branch} is approved for landing: mark it done again once it has landed` : "call write_open, then note it";
-  const want = (await wantedLists(d.place))(lists), key = (l: readonly string[] | undefined) => [...(l ?? [])].sort().join();
+  const { lists: want, lacks } = (await wantedLists(d.place))(lists), key = (l: readonly string[] | undefined) => [...(l ?? [])].sort().join();
+  if (lacks.length) return [{ why: branch ? `an open difference is on no list yet, ${then}` : headingNeeded(lacks) }];
   return [...new Set([...Object.keys(want), ...Object.keys(lists.now)])].filter((id) => key(want[id]) !== key(lists.now[id])).sort()
     .map((subject) => ({ subject, why: `its list of open differences isn't up to date${branch ? ", " : ": "}${then}` }));
 }

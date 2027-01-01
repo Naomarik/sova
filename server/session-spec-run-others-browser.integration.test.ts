@@ -8,9 +8,9 @@ import { runHarness } from "./session-spec-run-harness.test.helper";
 
 const h = runHarness();
 
-test("a card marked with a draft nobody has still shows its differences, and claims nothing of the work", { timeout: 90_000 }, () => misspelled(h.t));
-test("a team's member that stops needs the reader until the chat answers its coordinator", { timeout: 150_000 }, () => teamStops(h.t));
-test("a list, a report and a check only a worker wrote are in the tab alone: no share, relayed request or agent has a word", { timeout: 90_000 }, () => onlyHere(h.t));
+test("a card marked with a draft nobody has is refused, and nothing is said of it", { timeout: 90_000 }, () => misspelled(h.t));
+test("a team's member that stops needs the reader until its question is recorded as answered", { timeout: 150_000 }, () => teamStops(h.t));
+test("a list, a report and a question only a worker wrote are in the tab alone: no share, relayed request or agent has a word", { timeout: 90_000 }, () => onlyHere(h.t));
 test("an answer the chat put on a promise by shell still reads Landed, with its draft and once that is gone", { timeout: 150_000 }, () => landedByShell(h.t));
 test("a promise a worker edits after it landed isn't Landed, once the worktree is gone either", { timeout: 120_000 }, () => editedLate(h.t));
 test("stopped workers go by their names on record, but where two would read the same or a path is all there is", { timeout: 150_000 }, () => namedWorkers(h.t));

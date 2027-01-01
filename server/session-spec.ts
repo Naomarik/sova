@@ -977,7 +977,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const asked = (group: Group, at: string, st: WorkRecord['st']) => {
     // What only the chat can be told isn't asked in a worker's own tab.
     const open = (st?.questions ?? []).filter(q => q.kind === 'nobody' ? !isWorker : !isWorker || q.by.session === session);
-    for (const need of questionNeeds(open, { work: at, group: group.wire.key, key, row: id => group.rows.get(id)?.wire.key, titleOf, place: askedAt })) {
+    for (const need of questionNeeds(open, { work: at, group: group.wire.key, key, row: id => group.rows.get(id)?.wire.key, titleOf, place: askedAt, worker: by => labels.get(by.session ?? '') })) {
       needs.push({ ...need, ...(need.name ? { name: cleanText(need.name) } : {}), ...(need.text ? { text: cut(cleanText(need.text), 300) } : {}) });
     }
   };

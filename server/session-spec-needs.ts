@@ -82,11 +82,11 @@ export function teamQuestions(own: readonly HEntry[]): { worker: string; rowId: 
 }
 /** What a work's record has asked and nobody answered: a worker that stopped, and a promise nobody can take. It goes only
  * once that very question is recorded as answered or withdrawn. */
-export function questionNeeds(questions: readonly QuestionStanding[], at: { work: string; group: string; key: Key; row(id: string): string | undefined; titleOf(id: string): string | undefined; place(by: LineBy, from: string): SpecJump | undefined }): SpecNeed[] {
+export function questionNeeds(questions: readonly QuestionStanding[], at: { work: string; group: string; key: Key; row(id: string): string | undefined; titleOf(id: string): string | undefined; place(by: LineBy, from: string): SpecJump | undefined; /** Worker N, for one this chat links: what it is called is then said as everywhere else (nameWorkers). */ worker?(by: LineBy): string | undefined }): SpecNeed[] {
   return questions.map((q): SpecNeed => {
-    const id = q.promise, row = id && at.row(id), title = id && at.titleOf(id), jump = q.kind === 'stopped' ? at.place(q.by, q.at) : undefined;
+    const id = q.promise, row = id && at.row(id), title = id && at.titleOf(id), stopped = q.kind === 'stopped', jump = stopped ? at.place(q.by, q.at) : undefined, worker = stopped && at.worker?.(q.by);
     return { key: at.key('asked', at.work, q.id), kind: q.kind, ...(id ? { id } : {}), ...(!id && q.line ? { line: q.line } : {}), ...(title ? { title } : {}), ...(row ? { row } : {}), text: q.text, work: at.work, group: at.group,
-      ...(q.kind === 'stopped' ? { name: q.by.name ?? 'Worker' } : {}), ...(jump ? { jump } : {}) };
+      ...(worker ? { worker } : stopped ? { name: q.by.name ?? 'Worker' } : {}), ...(jump ? { jump } : {}) };
   });
 }
 

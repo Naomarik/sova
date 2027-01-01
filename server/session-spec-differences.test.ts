@@ -139,6 +139,12 @@ test('a question on record is an item with its own place, a promise nobody can t
     { key: 'asked/w1/4.0', kind: 'stopped', line: 'A3', text: 'Which printer?', work: 'w1', group: 'g1', name: 'Ann', jump: { rowId: 'e7' } },
     { key: 'asked/w1/5.0', kind: 'stopped', id: P, title: 'Export', row: 'r1', text: 'Which size?', work: 'w1', group: 'g1', name: 'Ann', jump: { rowId: 'e7' } },
     { key: 'asked/w1/6.0', kind: 'nobody', id: Q, text: 'No printer', work: 'w1', group: 'g1' }]);
+  // One the chat links goes by its Worker N until every item is named: then two of one name are told apart, and a name of nothing but a path isn't one.
+  const twins = ['s1', 's2'].map((session, i) => ({ id: `${i}.0`, kind: 'stopped' as const, line: 'A3', text: 'Which?', at: T(4), by: { ...by, session } }));
+  const linked = questionNeeds(twins, { ...at, worker: b => `Worker ${b.session!.slice(1)}` });
+  const named = (names: [string, string][]) => nameWorkers(linked, new Map(names), () => true).map(x => [x.worker, x.name]);
+  assert.deepEqual(named([['Worker 1', 'Ann'], ['Worker 2', 'Ben']]), [['Worker 1', 'Ann'], ['Worker 2', 'Ben']]);
+  assert.deepEqual(named([['Worker 1', 'Ann'], ['Worker 2', 'Ann']]), [['Worker 1', undefined], ['Worker 2', undefined]]);
   const note = entry('note', { noteType: 'team-question', content: '[Team question from coordinator (ag_02), team_01 \u2014 export]\nWhich printer?' }, T(5));
   assert.deepEqual(teamQuestions([user('hello'), note]), [{ worker: 'ag_02', rowId: note.id, at: T(5) }]);
 });

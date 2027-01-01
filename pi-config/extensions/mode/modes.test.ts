@@ -512,9 +512,9 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	assert.match(spec, /A branch isn't done or ready to land until each promise it changed has your note; say in your reply what you didn't verify\./);
 	assert.match(spec, /A draft its branch landed without lands with that branch's next Land\./, "left behind at a landing, it lands with the branch's next one");
 	assert.match(spec, /`cause: manifest-not-found` means no spec: start a draft\./, "a generic refusal is not permission to bootstrap a malformed spec");
-	assert.match(spec, /run `land --commit HEAD --by <who> --verification <text> --write` once before your last commit and commit the spec files it names\. A refusal is resolved, never forced\./, "where nothing lands branches, one land before the last commit");
+	assert.match(spec, /run `land --commit HEAD --by <who> --verification <text> --write` once after any review, before your last commit, and commit the spec files it names\. A refusal is resolved, never forced\./, "where nothing lands branches, one land before the last commit");
 	assert.match(spec, /You may commit drafts on your branch \(pull requests show them\); Land sets them aside as local files; the default branch gets only official spec\. Edit them there, uncommitted; merging it in is safe\./, "drafts are files of their branch until Land sets them aside; only the official spec lands");
-	assert.match(spec, /Where nothing lands branches \(no Git, or work on the default branch\), drafts stay uncommitted \(the main checkout's Git ignores them, even after a branch switch\); run `land --commit HEAD/, "on the default branch drafts stay uncommitted");
+	assert.match(spec, /Where nothing lands branches \(no Git, or work on the default branch\), drafts stay uncommitted \(the main checkout's Git ignores them, even after a switch\); run `land --commit HEAD/, "on the default branch drafts stay uncommitted");
 	assert.match(spec, /Write `"requires": \[\]` only after investigating; otherwise omit the key/);
 	// Mandatory: every behavior change is spec'd, and only a declared no-behavior change is exempt.
 	assert.match(short, /Every behavior change is spec'd\. Before your first edit that changes behavior, read `\$core\/\.\.\/WRITING\.md`, the writing procedure \(it also arrives once, with your first `\[spec census\]` note or an alignment's go-ahead\)\./, "the short part sends the agent to the procedure before it changes behavior");
@@ -561,7 +561,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	const words = short.split(/\s+/).length;
 	assert.ok(words <= 320, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
 	const procedureWords = writing.split(/\s+/).length;
-	assert.match(writing, /With spec on, use `spec_review` \(only then\): `begin` per §id and `draft`, compare, then `report`: `matches`, `differs` or `unchecked`\./);
+	assert.match(writing, /With spec on, use `spec_review`: `begin` per §id and `draft`, compare, then `report`: `matches`, `differs` or `unchecked`\./);
 	assert.match(writing, /Update only approved changes or card differences\. Stale\? Ask before rewriting\. Falls short of agreed behavior\? Surface it for decision, never silently weaken the promise\./);
 	assert.ok(procedureWords <= 1290, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
 	// A decision rewrites the promise it changes where it lives (§tools.spec/rewrite-in-place); with the kept check

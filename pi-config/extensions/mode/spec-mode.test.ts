@@ -148,9 +148,9 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done\. Don't suggest turning End review off\./);
 	assert.doesNotMatch(agreed, /not settled yet|check yourself|check\.md|unchecked`/, "no fixed sentence, no self-check, no report as the gate");
 	// The card of differences is optional: marked done with it open, acted on once it is finished, before or after a landing.
-	assert.match(agreed, /\*\*Mark done in the reply that shows the differences\.\*\* Sova counts; type no counts\. The card stays open and optional: the user may answer it, leave it, or land\. Sova never holds the mark, readiness or Land for card answers\./);
+	assert.match(agreed, /\*\*Mark done in the reply that shows the differences\.\*\* Sova counts; type no counts\. The card stays open and optional, and Sova never holds the mark, readiness or Land for its answers\./);
 	assert.match(agreed, /\*\*Act on answers only once the card is finished\*\*: all are answered, or the user says go ahead with what they answered\. Until then change no promise and send no fix, before or after a landing\./);
-	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\. Land answers nothing and is never recorded as accepted\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
+	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\. Land is never recorded as accepted\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
 	assert.doesNotMatch(agreed, /The chat waits|does not mark done until/, "nothing of the old order: the mark never waits for the card's answers");
 	assert.match(agreed, /one alignment for the work; later differences join it\./);
 	assert.match(agreed, /One question per difference from an agreed line, never for a choice left to us: its promise in `spec`, its `find_…` id in `finding`;.*options with `outcome` accept or change\./);

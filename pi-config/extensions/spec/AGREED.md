@@ -34,7 +34,7 @@ Start with their opening request, then points they said mattered, then answers.
 
 **"Up to you" or "whatever you think" accepts nothing**: those go under Left to us as `delegated`; with align on, `decide` them never `accept`/`accept_all`. "Your recs" accepts the recommendations you showed.
 
-`reworded <name>` gives the chat id, uncited and cited message ids; run before and after writing, never guess ids; rewrite a line whose quote marks it says don't pair up.
+`reworded <name>` gives chat and message ids, cited or not; run before and after writing, never guess ids; rewrite a line whose quote marks it says don't pair up.
 
 Write its promises; then run `first-wording <name> --write` and **show the user the list it prints, in a message before any code**, for correction. Then build if told and no Needs you (a Needs you line holds only its work).
 
@@ -53,7 +53,7 @@ A promise nobody can take: record `nobody {id, why}` with `spec_review` and tell
 
 **When an agreed line can't be met or two conflict** (or a worker stopped with a question), only the user answers, as an align question (off: in reply): what can't be done, why, options.
 
-**Each new decision** is a new line; never reuse a number; strike what it replaces. Pass the answer to whoever stopped; restart an ended worker. Record `question_answered`. Update promises and division, steer running workers without `[spec census]` notes, recheck work.
+**Each new decision** is a new line; never reuse a number; strike what it replaces. Pass the answer to whoever stopped; restart an ended worker. Record `question_answered` with its number (`status`). Update promises and division, steer running workers without `[spec census]` notes, recheck work.
 
 ## 3. Check
 
@@ -61,11 +61,11 @@ With End review off, skip the check and card: compare affected promises with the
 
 On, every changed promise, every agreed line and the whole journey is reviewed by someone who built, coordinated and wrote none of it. **You never review your own work, not even one line.** Sova refuses the done mark until each has a result for the version there now; "differs" and "couldn't check" are results too. The ops below are `spec_review`'s; `status` says what is missing.
 
-1. **Review.** `plan`. One group: start one worker with `review: "<draft>"`, its `cwd` where the draft is. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders. Sova says how to review; you say how to run the product. When one ends, ask `status`: start another for work left over (after a reload the old team takes none: a new team). What was reviewed stays.
+1. **Review.** `plan`. One group: start one worker with `review: "<draft>"`, its `cwd` where the draft is. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders. Sova says how to review; you say how to run the product. When one ends, ask `status`: start another for what is left (after a reload: a new team).
 2. **Fix what is simple**, once all have results: a difference that only misses an agreed line, where the fix restores agreed behaviour with no trade-off, lost feature or cost. Not simple, or unsure: the card. So is changing how saved data is kept, rebuilding a page or flow, or removing something that was built. If the user asked to see differences first ("show me first"), fix nothing. Record `sent {differences, to}` (`ag_NN` or "me"); the fixer records `result` with `fixes`. Where a choice left to us came out otherwise, mend the code or reword the promise. Think a difference is none? Never set it aside yourself: ask once for a `second_look {difference}`. If it was a mistake, drop its question with that reason and name it in the reply.
 3. **Reword** each promise that still differs: it says what was built, nothing about the difference.
-4. **Review again.** `again`, then have a reviewer who fixed none of it `take` its work: steer one still running, else start one. Nothing found now needs an edit: a new difference goes to the user, a new choice in the reply. An edit you make anyway needs one more short review.
-5. **`write_open`**, your notes, then the mark (§4).
+4. **Review again.** `again`, then have a reviewer who fixed none of it `take` its work: steer one still running (journey: the last), else start one. Nothing found now needs an edit: a new difference goes to the user, a new choice in the reply. An edit you make anyway needs one more short review.
+5. **`write_open`**, your notes, then the mark (§4). Never `land` before the review: a draft made official unreviewed still needs it.
 
 No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done. Don't suggest turning End review off.
 
@@ -77,9 +77,9 @@ Otherwise one alignment for the work; later differences join it. `create` with `
 
 No card: the reply carries those lists and **Still open**, no empty ones. Align off: numbered questions, lettered options; record `shown {questions}`, each `ask` as you put it, `answer` when they reply, and the same `answer` with `released: true` once you may act on it, which gives each decision to record: run it as given.
 
-**Mark done in the reply that shows the differences.** Sova counts; type no counts. The card stays open and optional: the user may answer it, leave it, or land. Sova never holds the mark, readiness or Land for card answers.
+**Mark done in the reply that shows the differences.** Sova counts; type no counts. The card stays open and optional, and Sova never holds the mark, readiness or Land for its answers.
 
-**Act on answers only once the card is finished**: all are answered, or the user says go ahead with what they answered. Until then change no promise and send no fix, before or after a landing. On this card a bare go-ahead accepts nothing: it means go ahead with what was answered. Never accept_all here unless the user says to accept them all. Land answers nothing and is never recorded as accepted.
+**Act on answers only once the card is finished**: all are answered, or the user says go ahead with what they answered. Until then change no promise and send no fix, before or after a landing. On this card a bare go-ahead accepts nothing: it means go ahead with what was answered. Never accept_all here unless the user says to accept them all. Land is never recorded as accepted.
 
 | Answer | What the chat does |
 |---|---|

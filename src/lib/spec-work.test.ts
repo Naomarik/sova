@@ -72,6 +72,14 @@ test("the sentence: one per row of the copy table, the first that holds", () => 
   is("What you agreed is kept with this chat.", { work: { source: "kept" }, group: { landingUnread: true } });
 });
 
+test("a draft whose own file is lost says that alone: no review is owed, and no branch's landing or mark is said to be its", () => {
+  const LOST = "This draft's own file is missing or can't be read, so its review can't be shown. Put draft.json back.";
+  for (const at of [{}, { mark: mark() }, { ctx: { endReview: "off" } }, { ctx: { landing: PLACE } }] as At[]) {
+    const v = seen({ rows: rows(2), ...at, work: { lost: true, earlierMark: true } });
+    assert.deepEqual([v.sentence, v.sections.map(s => s.key), v.reviewOff, v.note], [LOST, ["agreed", "promises"], false, undefined]);
+  }
+});
+
 test("the promises are official only once every changed one here landed, and nothing says all of it is met", () => {
   for (const mix of [[landed, landed], [landed, {}], [{}, {}], [landed, { landing: "unreadable" }], [landed, { ...matches, review: "differs" }]] as Partial<SpecDraftStatus>[][])
     for (const marked of [undefined, mark(), mark("a real phone")]) for (const source of ["files", "kept"] as const) for (const ctx of [{}, LANDED.ctx]) for (const review of [undefined, reviewed(2), reviewed(1, 1), progress(), owed]) {

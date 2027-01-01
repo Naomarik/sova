@@ -35,7 +35,6 @@ import { cut, draftPath, draftThere, iso, namedFirst, scrub, unlistedWork, type 
 import { type CardPlace, copiesWith, joined, liveRecords, olderSignOff, placeCards, recordEvents, recordOf, revisionOf } from './session-spec-works';
 import { pendingDraftIds } from './spec-draft-capture';
 import { draftIdentity, draftMade, ofDraft, trackedRoot, type WorkCopy } from './spec-kept';
-import { draftIdentity as whose } from './spec-work';
 import { targetOfCwd } from './targets';
 
 type Project = { id: string; name: string; root: string };
@@ -510,10 +509,9 @@ async function findWorks(groups: Map<string, Group>, own: SessionRecord, held: r
     }
     for (const work of works) {
       const files = work.wire.source === 'files';
-      work.needed = files && await o.needed(root, work.draft);
-      // Of one that is gone nobody can say any more; a division says that it was. With its draft.json alone gone or unusable
-      // the copy of this very draft still says which work it is; one that reads well speaks for itself, also when it names none.
-      const who = files ? whose(root, work.draft) : null, at = { root, draft: work.draft, work: who && !('why' in who) ? who.work : work.copy?.work };
+      work.needed = files && !work.wire.lost && await o.needed(root, work.draft);
+      // Of one that is gone nobody can say any more; a division says that it was.
+      const at = { root, draft: work.draft, work: files ? draftIdentity(draftPath(root, work.draft)).work : work.copy?.work };
       if (at.work) work.id = at.work;
       work.record = await recordOf(at, work.needed || !files, o.records);
       if (!files && work.record?.st && !work.record.st.plan) work.record = await recordOf(at, false, o.records);
@@ -749,7 +747,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     const made = madeOf(group, draft), record = group.unlisted.get(draft);
     group.works.push({ ...unlistedWork(group.root, draft, key, group.wire.key), ...(made === undefined ? {} : { made }), ...(record ? { record } : {}) });
   }
-  const places = [...groups.values()].flatMap(group => group.works.flatMap((w): CardPlace[] => [{ key: w.wire.key, draft: w.draft, work: w.id ?? w.record?.id, made: w.made, has: id => isIn(group, w, id) },
+  const places = [...groups.values()].flatMap(group => group.works.flatMap((w): CardPlace[] => [...(w.wire.lost ? [] : [{ key: w.wire.key, draft: w.draft, work: w.id ?? w.record?.id, made: w.made, has: (id: string) => isIn(group, w, id) }]),
     ...(w.earlier ?? []).map(e => ({ key: e.wire.key, draft: w.draft, work: e.copy.work, made: e.copy.made, has: (id: string) => !!e.copy.rows?.some(r => r.id === id) }))]));
   const { at: cardsAt, loose } = placeCards(cardsHere, places, cardIds);
   const official = isWorker ? [] : await deps.records.official(session, [...groups.values()].flatMap(g => g.worked && g.root ? [g.root] : []));
@@ -787,8 +785,8 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const foundBy = (work: Pick<WorkFacts, 'record'>, side: ChatSide, landed: boolean, lists: ReadonlyMap<string, readonly string[]>): Differing | undefined =>
     work.record?.st || side.cards.length ? differing(work.record?.st, side, { landed, lists: work.record?.st ? lists : new Map() }) : undefined;
   for (const group of groups.values()) for (const work of group.works) {
-    const mark = markOf(group), marked = !!mark && !earlierMark(mark, work.made, work.record), at = work.wire.key, st = work.record?.st, side = sideOf(group, cardsAt.get(at) ?? [], work);
-    const { landed, unread } = await landingOf(group, work.draft, work.record, work.made, undefined, marked ? mark : undefined);
+    const mark = markOf(group), marked = !!mark && !work.wire.lost && !earlierMark(mark, work.made, work.record), at = work.wire.key, st = work.record?.st, side = sideOf(group, cardsAt.get(at) ?? [], work);
+    const { landed, unread } = work.wire.lost ? { landed: undefined, unread: false } : await landingOf(group, work.draft, work.record, work.made, undefined, marked ? mark : undefined);
     // One found since a mark that no longer stands waits for the next.
     const owed: Owed = f => !!work.needed && !landed && !(marked && (!st?.mark?.ended || f.rounds[0]!.began.seq < st.mark.seq));
     const found = foundBy(work, side, !!landed, listsOf(group, work));
@@ -1035,6 +1033,7 @@ const NO_REVIEW: SpecReviewProgress = { state: 'owed', done: 0, of: 0, promises:
 /** `over`: marked done with nothing since that ended it, or landed. `promises`: how many the work changes. */
 function reviewOf(work: WorkFacts, o: { over: boolean; promises: number }): SpecReviewProgress | undefined {
   const { record, copy, wire, check } = work, st = record?.st, gone = wire.source === 'kept';
+  if (wire.lost) return;
   if (record?.unread) return { ...NO_REVIEW, state: 'unreadable', unread: { why: record.unread.why } };
   const written = check.state === 'present' || (check.state === 'unreadable' && !!check.tooLong);
   if (st?.plan) return progressOf(st, key, { needed: !!work.needed, gone, summary: written });

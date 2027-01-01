@@ -101,6 +101,7 @@ export interface SpecWork {
   key: string;
   draft: string;
   source: 'files' | 'kept'; // kept: the draft is gone, this is what the chat's own record holds
+  lost?: true; // source files: its draft.json is missing or can't be read, so nobody can say which work it is: no steps, no review, nothing of another's
   keptAt?: string; // when the chat's copy of the list was saved, where `agreed` is that copy: source kept, and files whose agreed.md is gone or blank
   agreed: SpecAgreed;
   was?: SpecWas; // absent: the chat saved no copy of this draft. Present, even empty: its list was kept too

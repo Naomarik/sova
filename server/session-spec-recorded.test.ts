@@ -474,7 +474,7 @@ test('a follow-up of the same name with differences of its own: neither work has
   }
 });
 
-test('a draft.json gone, emptied, cut short or unreadable takes no step away, and never makes an earlier work of the name speak for the draft there', async () => {
+test('a draft.json gone, emptied, cut short or unreadable: the block says so and claims nothing, and what is on record of work made there has a line of its own, as it was', async () => {
   const it = chat(['total', 'tax']), file = join(it.s.dir, 'draft.json'), list = join(it.s.dir, 'agreed.md');
   // As a chat writes it: its list names it.
   const names = () => writeFileSync(list, readFileSync(list, 'utf8').replace(/in chat \S+\./, `in chat ${it.id}.`));
@@ -485,41 +485,28 @@ test('a draft.json gone, emptied, cut short or unreadable takes no step away, an
   await it.ann.all();
   await result(it, [{ promise: TOTAL, said: 'met' }, { promise: TAX, said: 'met' }]);
   await saveSnapshot(it.chat.who, 'turn-end');
-  const says = async () => { const w = await it.work(); return { source: w.source, review: [w.review?.state, w.review?.done, w.review?.promises], results: w.results, check: w.was?.check, lines: w.agreed.state === 'ok' && w.agreed.lines }; };
-  const before = await says(), had = readFileSync(file, 'utf8');
-  assert.deepEqual([before.review, before.results], [['done', 5, { matches: 2, differs: 0, unchecked: 0 }], { of: 2, any: 2, whole: 2 }]);
-  const words = readFileSync(list, 'utf8'), line = '- A1. You said (bbbb2222): "the total is in numbers too".';
-  assert.ok(words.includes(line));
-  const grown = { 'a line more': `${words}- A3. You said (cccc3333): "in the morning".\n`, 'a line replaced': words.replace(line, `- ~~${line.slice(2)}~~ (replaced by A3)`) + '- A3. You said (cccc3333): "the total is in words".\n' };
-  for (const [what, lose] of Object.entries({ gone: () => rmSync(file), emptied: () => writeFileSync(file, ''), 'cut short': () => writeFileSync(file, had.slice(0, 40)), unreadable: () => chmodSync(file, 0) })) {
+  it.marks(1);
+  const own = async () => { const { source, lost, was, review, results, landed, steps, made, earlierMark } = await it.work(); return { source, lost, was, review, results, landed, steps, made, earlierMark }; };
+  const before = await it.work(), had = readFileSync(file, 'utf8'), first = readFileSync(list, 'utf8'), NOTHING = { source: 'files', lost: true, was: undefined, review: undefined, results: undefined, landed: undefined, steps: undefined, made: undefined, earlierMark: true };
+  assert.deepEqual([before.lost, before.review?.state, before.review?.done, before.was?.check, before.earlier], [undefined, 'done', 5, true, undefined]);
+  const losses = { gone: () => rmSync(file), emptied: () => writeFileSync(file, ''), 'cut short': () => writeFileSync(file, had.slice(0, 40)), unreadable: () => chmodSync(file, 0) };
+  for (const [what, lose] of Object.entries(losses)) {
     lose();
     try {
-      const now = await says();
-      assert.deepEqual([now.source, now.results, now.check, now.review[2]], [before.source, before.results, true, before.review[2]], what);
-      if (what === 'gone') assert.deepEqual(now, before, what);
-      // The list goes on meanwhile; a line struck through keeps its words.
-      for (const [how, text] of Object.entries(grown)) {
-        writeFileSync(list, text);
-        assert.deepEqual([(await says()).results, (await says()).check], [before.results, true], `${what}, ${how}`);
-      }
-    } finally { writeFileSync(list, words); rmSync(file, { force: true }); writeFileSync(file, had); }
-    assert.deepEqual(await says(), before, `${what}, and put back`);
+      assert.deepEqual(await own(), NOTHING, what);
+      const [old, ...more] = (await it.work()).earlier!;
+      assert.deepEqual([more, old!.review?.state, old!.review?.promises, old!.was.check, old!.mark?.commit, old!.made], [[], 'done', { matches: 2, differs: 0, unchecked: 0 }, true, before.was && 'aaaaaaa', before.made], what);
+    } finally { rmSync(file, { force: true }); writeFileSync(file, had); }
+    assert.deepEqual(await it.work(), before, `${what}, and put back`);
   }
-  // One that reads well and names no work is from before works had a record: nothing is made up for it.
-  const { work: _, ...older } = JSON.parse(had) as { work: string };
-  writeFileSync(file, JSON.stringify(older));
-  assert.equal((await says()).results, undefined, 'no id');
-  writeFileSync(file, had);
-  // Another draft of that name there, of which nothing is on record yet.
+  // Another draft of that name there, of which nothing is on record yet, its list its own or word for word the first one's: still nothing of the first is claimed for it.
   madeAgain(it, '2027-01-01T13:00:00.000Z');
   names();
-  const fresh = readFileSync(list, 'utf8'), struck = fresh.replace(/^- (A1\..*)$/m, '- ~~$1~~ (replaced by A2)') + '- A2. You said (dddd4444): "in grey".\n';
-  assert.notEqual(struck.indexOf('~~A1.'), -1);
-  for (const lose of [() => writeFileSync(file, ''), () => rmSync(file, { force: true })]) for (const text of [fresh, struck]) {
+  const words = readFileSync(list, 'utf8'), later = readFileSync(file, 'utf8');
+  for (const lose of Object.values(losses)) for (const text of [words, first]) {
     writeFileSync(list, text);
     lose();
-    const later = await it.work();
-    assert.deepEqual([later.source, later.review?.state === 'done', later.was, later.results?.any ?? 0, later.earlier], ['files', false, undefined, 0, undefined]);
+    try { assert.deepEqual([await own(), (await it.work()).earlier?.map(e => e.made)], [NOTHING, [before.made]]); } finally { rmSync(file, { force: true }); writeFileSync(file, later); }
   }
 });
 test('later work on a promise with a difference from earlier work: the row still says it, and the difference, its steps and how far it is stay the first work\u2019s', async () => {

@@ -158,8 +158,10 @@ test("only the list's file gone or blank: the block stays, with this chat's own 
     for (const part of order) {
       rmSync(join(c.dir(), part), { recursive: true });
       const { shown, view } = await c.tab(), work = view.groups[0]!.works![0]!;
-      const named = existsSync(join(c.dir(), 'draft.json')) || existsSync(join(c.dir(), 'agreed.md'));
-      assert.deepEqual([shown, work.made, work.was], [[named ? 'files: mine' : 'kept: mine'], new Date(t - 9000).toISOString(), { promises: true, firstWording: true }], part);
+      // With its draft.json gone first the folder's own block says so, and what was kept has a line beside it.
+      const own = existsSync(join(c.dir(), 'draft.json')), lost = !own && existsSync(join(c.dir(), 'agreed.md')), { made, was } = lost ? work.earlier![0]! : work;
+      assert.deepEqual([shown, work.lost, made, was], [[own || lost ? 'files: mine' : 'kept: mine'], lost || undefined, new Date(t - 9000).toISOString(), { promises: true, firstWording: true }], part);
+      if (lost) assert.deepEqual([work.made, work.was, work.review, work.landed, work.steps], [undefined, undefined, undefined, undefined, undefined], 'nothing of it is the folder\u2019s own');
     }
   }
 });
@@ -564,7 +566,9 @@ test('each earlier work of the name stays, oldest first, with what its own copy 
   c.turnEnds();
   for (const gone of [join(c.dir(), 'draft.json'), join(c.dir(), 'agreed.md'), c.dir(), c.cwd]) {
     rmSync(gone, { recursive: true });
-    assert.deepEqual(await seen(), [first, second], `without ${gone.slice(c.cwd.length)}`);
+    const now = await seen();
+    if (gone.endsWith('draft.json')) assert.deepEqual(now.splice(2).map(e => [e.words, e.landed?.at]), [['third', at(t - 1000)]], 'what was there last is one of them while nobody can say what the folder holds');
+    assert.deepEqual(now, [first, second], `without ${gone.slice(c.cwd.length)}`);
   }
 });
 
@@ -597,7 +601,7 @@ test('no earlier work without a copy of it, nor where the draft there does not s
   const lone = chat(), now = Date.now();
   lone.make(now - 9000, HERE, 'first'); lone.turnEnds(); lone.make(now - 1000, HERE, 'second');
   assert.equal((await earlierIn(lone)).length, 1);
-  rmSync(lone.dir(), { recursive: true }); put(join(lone.dir(), 'agreed.md'), list(HERE, 'undated'));
+  rmSync(lone.dir(), { recursive: true }); lone.make(now - 500, HERE, 'undated'); undate(lone.dir());
   assert.deepEqual((await lone.tab()).shown, ['files: undated']);
   assert.deepEqual(await earlierIn(lone), []);
 });

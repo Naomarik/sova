@@ -358,7 +358,7 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
         const one = createMemo<EarlierView>(last => earlier().find(e => e.work.key === key) ?? last!);
         return <Earlier id={`earlier:${p.list}:${key}`} view={one()} tab={tab} titleOf={titleOf} />;
       }}</For>
-      <Steps id={`steps:${p.list}`} view={view()} tab={tab} />
+      <Show when={!piece().work.lost}><Steps id={`steps:${p.list}`} view={view()} tab={tab} /></Show>
       <Show when={view().left}>{left => <Left left={left()} tab={tab} />}</Show>
       <Show when={view().reviewOff}><p class="spec-review-off text-caption">End review is off in Settings, so no review is needed.</p></Show>
       <Show when={!view().sections.some(x => x.key === "check") && view().note}>{line => <p class="spec-review-off text-caption" data-mark-note>{line()}</p>}</Show>

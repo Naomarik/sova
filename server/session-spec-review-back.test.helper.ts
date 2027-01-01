@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Reviewed, rv } from "./session-spec-review-work.test.helper";
 import { call, LiveChat, says, Tab, type Target, text, until } from "./session-spec-run.test.helper";
 
+const LOST = "This draft's own file is missing or can't be read, so its review can't be shown. Put draft.json back.";
 const START = "A● P● B● C●", MATCHES = "Reviewed: it matches.";
 /** One promise, built and reviewed: it matches. */
 async function whole(t: Target, name: string, promise: string) {
@@ -40,7 +41,8 @@ export async function takenBack(t: Target) {
 }
 
 /** Once all is reviewed the agreed list is deleted, then draft.json is deleted, emptied, cut short or not readable: the mark waits
- * until it is back and says so, and the tab goes on showing what was agreed and that it was built and reviewed. */
+ * until it is back and says so. Without the list the tab goes on with the kept one; without draft.json the block says that and
+ * claims nothing, and what is on record of the work made there has a line of its own, with its steps as they were. */
 export async function filesGone(t: Target) {
   const work = await whole(t, "files-gone", "depth"), tab = await Tab.open(t, work.chat.path), rows = { depth: "Matches" };
   await work.chat.say("Note it.", [rv({ op: "write_open" }), ...work.notes(work.names), says("Noted.")]);
@@ -65,10 +67,8 @@ export async function filesGone(t: Target) {
       await work.shows(tab, what, { ...open, check: "Reviewed · 1 matches", bar: null, chip: "Not marked done" });
       assert.match(await text(tab.section("agreed")), /Kept with this chat/, "nothing says that this is the kept list");
     } else {
-      // What was built and reviewed stays ticked, and the row says what can't be read. Where the file is there, how far the
-      // review is may be said in other words.
-      await work.shows(tab, what, { dots: open.dots, rows: { depth: "Draft unavailable" }, chip: "Not marked done", ...(existsSync(file) ? {} : { bar: null }) });
-      assert.doesNotMatch(await text(tab.root), /None on record yet/, `${what}: the review is on record`);
+      await work.shows(tab, what, { dots: "", sentence: LOST, rows: { depth: "Draft unavailable" }, chip: "Not marked done", bar: null, check: null });
+      assert.deepEqual((await work.earlier(tab)).map((e) => e.dots), [open.dots], `${what}: what happened stays ticked, on its own line`);
     }
     assert.deepEqual(await lines(), agreed, `${what}: what was agreed went with it`);
     await tab.shot(`C2-${what.replace(/\W/g, "-")}`);

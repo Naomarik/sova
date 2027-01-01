@@ -4,13 +4,13 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { canonical } from '../pi-config/extensions/worktrees/state.ts';
-import { AGREED_FILE, FIRST_WORDING_DIR, parseAgreed, REPORTS_DIR } from '../pi-config/extensions/spec/core/agreed.mjs';
+import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR } from '../pi-config/extensions/spec/core/agreed.mjs';
 import type { HEntry } from '../shared/harness';
 import type { SpecAgreedBlock, SpecDraftStatus, SpecPart, SpecPartName, SpecWork } from '../shared/session-spec';
 import { agreedBlocks, chatsOf, cut, draftPath, draftsWithList, draftThere, earlierWork, firstStates, keptInstead, keptWork, namedFirst, readPart, readWork, type WorkFacts } from './session-spec-work';
 import { compareVersion, type SpecMemo } from './spec-comparison';
 import { draftRows, type DraftRows } from './spec-draft-rows';
-import { areaOf } from './spec-work';
+import { areaOf, draftIdentity } from './spec-work';
 import { copyOf, draftMade, ofDraft, ownDraft, type WorkCopy } from './spec-kept';
 
 type Key = (...parts: string[]) => string;
@@ -36,31 +36,25 @@ export function worksAt(at: WorkRoot, kept: readonly WorkCopy[], session: string
   /** Those there now that aren't this chat's, or that nothing in their folder says are. */
   const refused = new Set<string>();
   const files = !at.readable ? [] : draftsWithList(at.root, new Set(copies.map(k => k.draft))).flatMap(draft => {
-    const made = draftMade(draftPath(at.root, draft)), named = copies.filter(k => k.draft === draft), last = named.at(-1), list = made === undefined ? readPart(at.root, draft, AGREED_FILE) : undefined;
+    const who = draftIdentity(at.root, draft), lost = !who || 'why' in who, made = draftMade(draftPath(at.root, draft)), named = copies.filter(k => k.draft === draft);
     // With neither its time nor its list, what is there could be another chat's: nothing of it is read, and the copy speaks.
-    if (list && keptInstead(list, last)) { refused.add(draft); return []; }
-    // Where it no longer says when it was made, the newest copy can be an earlier draft's of that name.
-    const copy = !list ? copyOf(named, made) : last && list.state === 'ok' && goesOn(last.list.text, list.text) ? last : undefined;
+    if (made === undefined && keptInstead(readPart(at.root, draft, AGREED_FILE), named.at(-1))) { refused.add(draft); return []; }
+    // Without its own file nobody can say which work it is: what was kept is of others, each with a line of its own.
+    const copy = lost ? undefined : named.find(k => who.work && k.work === who.work) ?? copyOf(named.filter(k => !k.work || !who.work), made);
     // A folder can hold many chats' drafts: another chat's costs its list alone, never its reports.
     if (!ownDraft({ tracked: at.tracked, chats: chatsOf(at.root, draft), session, made, copy: !!copy, touches: at.touched.get(draft) ?? [] })) { refused.add(draft); return []; }
     const work = readWork(at.root, draft, key, at.group, copy);
-    // A folder being deleted can lose its draft.json first: the copy still says when the draft was made.
-    return work.wire.agreed.state === 'none' ? [] : [{ ...work, made: made ?? copy?.made }];
+    return work.wire.agreed.state === 'none' ? [] : [{ ...work, ...(lost ? { wire: { ...work.wire, lost: true as const } } : {}), made: made ?? copy?.made }];
   });
   const newest = new Map(copies.map(k => [k.draft, k]));
   const gone = [...newest.values()].filter(k => !files.some(w => w.draft === k.draft) && (!at.readable || refused.has(k.draft) || !isThere(at.root, k)))
     .map(k => ({ ...keptWork(at.root, k.draft, k, key, at.group), made: k.made }));
   return [...files, ...gone].map(work => withEarlier(work, copies, key, at.group));
 }
-/** Whether `now` is the list `kept` was, as it goes on: a list only grows, so each line it had stands there word for word,
- * struck through once another replaced it. */
-const goesOn = (kept: string, now: string): boolean => {
-  const words = (list: string) => parseAgreed(list).lines.map(l => l.text.replaceAll('~~', '').replace(/\s*\(\s*replaced\b[^()]*\)\s*$/i, '')), has = new Set(words(now)), had = words(kept);
-  return kept === now || (had.length > 0 && had.every(l => has.has(l)));
-};
-/** The chat's copies of the drafts that had a work's folder and name before it. None where nobody can say when it was made. */
+/** The chat's copies of the drafts that had a work's folder and name before it. None where the draft doesn't say when it was
+ * made; all of them where its own file is lost, since none of them can be told from it. */
 function withEarlier(work: WorkFacts, copies: readonly WorkCopy[], key: Key, group: string): WorkFacts {
-  const { made } = work;
+  const made = work.wire.lost ? Infinity : work.made;
   const before = made === undefined ? [] : copies.filter(k => k.draft === work.draft && k !== work.copy && !ofDraft(k.made ?? k.at, made)).sort((a, b) => (a.made ?? 0) - (b.made ?? 0));
   if (!before.length) return work;
   const read = before.map(copy => earlierWork(copy, key, group));

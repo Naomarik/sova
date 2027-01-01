@@ -195,10 +195,12 @@ const begun = (r: SpecReviewProgress | undefined): boolean => !!r && (r.state ==
 const again = (r: SpecReviewProgress) => r.again > 0 && `${r.again} to review again`;
 const reviewedOf = (r: SpecReviewProgress) => `${r.done} of ${r.of} reviewed`;
 
-/** The first that holds: landed or only kept, reviewed, under review, then how far it has got before that. */
+const LOST = "This draft's own file is missing or can't be read, so its review can't be shown. Put draft.json back.";
+/** The first that holds: its own file lost, landed or only kept, reviewed, under review, then how far it has got before that. */
 function workSentence(work: SpecWork, ctx: WorkContext, n: number): string {
   const { rows, landingUnread: unread } = ctx.group, works = [work, ...(ctx.group.works ?? [])], { open } = tallyOf(work.differing), { review } = work, kept = work.source === "kept";
   // The promises match what was built; these differ from what was agreed. Wording that is merely out of date isn't from an agreed line.
+  if (work.lost) return LOST;
   const from = work.differing?.list.every(d => d.stale || !isOpen(d)) ? "" : " from what you agreed";
   const still = (one: string, many: string) => open > 0 && `${gaps(open)}${from} ${open === 1 ? one : many}`;
   if (ctx.landing || kept) {
@@ -295,7 +297,7 @@ export function workView(work: SpecWork, rows: readonly SessionSpecRow[], ctx: W
   const mark = markOf(work, ctx), { landed, review, differing } = work, settled = !!mark || !!landed, gone = goneParts(work), kept = work.source === "kept";
   const n = ctx.group.rows.filter(r => isChanged(r) && r.drafts.some(d => d.draft === work.draft)).length;
   const { unanswered, of } = tallyOf(differing), older = mark?.note && checkedLine(mark.note), note = mark?.note && (older ?? `Not checked: ${mark.note}`);
-  const reviewOff = ctx.endReview === "off" && !review && !work.was?.check && !differing?.list.length;
+  const reviewOff = ctx.endReview === "off" && !work.lost && !review && !work.was?.check && !differing?.list.length;
 
   const sections: Section[] = [];
   if (differing?.list.length) sections.push({ key: "differences", name: "Differences", meta: differencesMeta(work, settled) });

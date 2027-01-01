@@ -453,6 +453,17 @@ test("a change of what an agreed line says, made after the landing: that line is
   }
 });
 
+test("a change given out after the landing for a difference that is then found by mistake: nothing is asked for once the look at it is whole", async () => {
+  const w = await landedOpen();
+  await w.chat.call({ op: "sent", differences: [w.a], to: "ben" });
+  assert.equal(await w.asked(), true);
+  await w.chat.call({ op: "second_look", difference: w.a });
+  await w.ann.call({ op: "take" });
+  await w.ann.reviews(TOTAL, { mistaken: [{ difference: w.a, why: "The numbers are there" }] });
+  assert.equal(await w.state(w.a), "settled-mistake");
+  assert.equal(await w.mark(), "asks nothing");
+});
+
 test("a difference of landed work mended in a follow-up's draft: owed once, there", async () => {
   const { w, a, later, draft } = await followed(), need = (x: typeof w) => draftNeed(x.s.root, x.s.draft);
   await recordLanded(w.s.work, { root: w.s.root, run: "r1", target: "main", commit: "c", pins: Object.fromEntries(holds(w.s.root, w.s.draft)!.promises.map((p) => [p.id, p.pin!])), open: { [TOTAL]: [a] } });

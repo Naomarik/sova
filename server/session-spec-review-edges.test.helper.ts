@@ -111,7 +111,7 @@ export async function uncovered(t: Target, restart: () => Promise<void>) {
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(["horn"]), noteOf(work, HEAD), work.done(), says("Marked done again.")]);
   await work.shows(tab, "mended twice", { entries: at(RIGHT, RECORDED, NOT), chip: "Ready to land" });
   await work.lands(tab);
-  const last = await work.shows(tab, "landed", { entries: at(RIGHT, RECORDED, LEFT), rows: { horn: "Landed" }, sentence: `${OFFICIAL} 1 difference from what you agreed is still open, and its promise says so. 1 changed and reviewed again.` });
+  const last = await work.shows(tab, "landed", { chip: "Landed", entries: at(RIGHT, RECORDED, LEFT), rows: { horn: "Landed" }, sentence: `${OFFICIAL} 1 difference from what you agreed is still open, and its promise says so. 1 changed and reviewed again.` });
   await label(t, work, { [HEAD]: had + 1 }, [HEAD, "horn"]);
   await tab.close();
   await work.again(last, restart);

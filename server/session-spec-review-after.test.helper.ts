@@ -57,7 +57,7 @@ export async function cardsOff(t: Target, restart: () => Promise<void>) {
   await work.shows(tab, "landed", { chip: "Landed", block: null, entries: END, rows: { hours: "Landed", delay: "Landed", radio: `Landed · ${WAITING}` }, sentence: `${OFFICIAL} 1 difference from what you agreed is still open, and its promise says so. 1 changed and reviewed again.` });
   await label(t, work, { radio: 1 });
   work.remove();
-  const last = await work.shows(tab, "its worktree gone", { entries: END, sentence: `${OFFICIAL}${KEPT} 1 difference from what you agreed is still open, and its promise says so. 1 changed and reviewed again.` });
+  const last = await work.shows(tab, "its worktree gone", { chip: "Landed · cleaned up", entries: END, sentence: `${OFFICIAL}${KEPT} 1 difference from what you agreed is still open, and its promise says so. 1 changed and reviewed again.` });
   await tab.close();
   // The way to the reply that showed them stays, also in the chat opened again.
   await work.again(last, restart, async (again) => { await again.lands(again.root.getByRole("button", { name: "Open the Reply" }).first(), /still differs|Three places differ/); });
@@ -92,7 +92,7 @@ export async function landedThenChanged(t: Target, restart: () => Promise<void>)
   await label(t, work, { gear: 1 });
   await tab.shot("81-landed-then-changed");
   work.remove();
-  const last = await work.shows(tab, "its worktree gone", { ...end, sentence: end.sentence.replace(OFFICIAL, OFFICIAL + KEPT) });
+  const last = await work.shows(tab, "its worktree gone", { ...end, chip: "Landed · cleaned up", sentence: end.sentence.replace(OFFICIAL, OFFICIAL + KEPT) });
   await tab.close();
   await work.again(last, restart);
 }

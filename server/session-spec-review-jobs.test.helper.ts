@@ -48,7 +48,7 @@ export async function small(t: Target, restart: () => Promise<void>) {
   await work.shows(tab, "landed", { dots: "A● P● B● C● M● L●", sentence: OFFICIAL, chip: "Landed", rows: every("Landed"), bar: null, left: null });
   await label(t, work, {});
   work.remove();
-  const last = await work.shows(tab, "its worktree gone", { dots: "A● P● B● C● M● L●", sentence: OFFICIAL + KEPT, rows: every("Landed"), bar: null });
+  const last = await work.shows(tab, "its worktree gone", { chip: "Landed · cleaned up", dots: "A● P● B● C● M● L●", sentence: OFFICIAL + KEPT, rows: every("Landed"), bar: null });
   assert.equal((await work.signed(tab, "chart")).length, 1, "who signed it off is still there");
   await tab.close();
   await work.again(last, restart);

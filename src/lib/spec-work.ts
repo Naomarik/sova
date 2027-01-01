@@ -136,7 +136,7 @@ export const holders = (row: SessionSpecRow): string[] => [...new Set(row.drafts
 /** What an agreed list adds to a row: who has it, what they recorded of it until a review speaks for it, and how its
     wording moved. */
 export function rowFacts(row: SessionSpecRow, titleOf: (id: string) => string | undefined = () => undefined): RowFact[] {
-  const names = holders(row), out: RowFact[] = [], open = row.drafts.filter(d => (d.review ?? "never") === "never" && d.landing !== "landed");
+  const names = holders(row), out: RowFact[] = [], open = row.drafts.filter(d => (d.review ?? "never") === "never" && !d.reviewed && d.landing !== "landed");
   if (names.length) out.push({ key: "who", text: names.length > 2 ? `${names[0]}, ${names[1]} and ${names.length - 2} more` : names.join(", ") });
   const results = open.flatMap(d => d.results ?? []).sort(byFar);
   for (const text of new Set(results.map(r => resultWords(r, titleOf)))) out.push({ key: "result", text });

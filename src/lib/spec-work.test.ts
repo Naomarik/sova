@@ -420,6 +420,8 @@ test("a row's words: who has it, what they recorded with their name, the least f
   assert.deepEqual(facts({ results: [{ name: "Dee", said: "stopped", on: "§pantry.alerts/quiet" }] })[1], "Stopped, asks about Quiet nights (Dee)");
   assert.deepEqual(facts({ reports: [who] }), ["Ada", "No result recorded"]);
   for (const review of ["matches", "differs", "unchecked", "words", "code"] as const) assert.deepEqual(facts({ review, results: [{ name: "Ada", said: "met" }], reports: [who] }), ["Ada"], review);
+  const gone: Partial<SpecDraftStatus> = { status: "unavailable", results: [{ name: "Ada", said: "met" }] };
+  assert.deepEqual([facts({ ...gone, reviewed: true }), facts(gone)], [["Ada"], ["Ada", "Met (Ada)"]], "its worktree gone: a builder's word comes back only where nobody reviewed it");
   assert.deepEqual(resultsOf({ results: [{ name: "Ada", said: "met" }, { name: "Ben", said: "partly" }] }).map(r => resultWords(r, () => undefined)), ["Met in part (Ben)", "Met (Ada)"], "the opened row still has them");
   assert.deepEqual(facts({ nobody: true, first: "reworded" }), ["Nobody can take it", "Reworded since first written"]);
   assert.deepEqual(facts({ nobody: true, ...landed }), ["Nobody can take it"], "until the question is ended, a landing or not");

@@ -83,7 +83,7 @@ export async function partsGone(t: Target): Promise<Left> {
     if (existsSync(`${work.dir}/draft.json`)) await nothingWent(tab, when);
   }
   work.remove();
-  const last = await work.shows(tab, "then the whole worktree", { dots, check, sentence: KEPT, entries: {}, chip: "", rows: { ferry: "Draft unavailable", canoe: "Draft unavailable" }, results: { ferry: "Met (Chat)", canoe: "Met (Chat)" } });
+  const last = await work.shows(tab, "then the whole worktree", { dots, check, sentence: KEPT, entries: {}, chip: "", rows: { ferry: "Draft unavailable", canoe: "Draft unavailable" }, results: {} });
   await tab.shot("51-parts-gone-cleaned-up");
   await tab.close();
   return { work, last };
@@ -96,7 +96,7 @@ export async function goneBeforeCheck(t: Target): Promise<Left> {
   assert.ok(work.recordFile, "known while its folder is there");
   work.remove();
   const { check: _, ...kept } = facts;
-  const last = await work.shows(tab, "gone before any review", { dots: "A● P● V● B● M○ L○", facts: { ...kept, promises: "2 promises · first wording not kept", divided: "Not kept" }, check: null, sentence: KEPT, entries: {}, chip: "", rows: { ferry: "Draft unavailable", canoe: "Draft unavailable" } });
+  const last = await work.shows(tab, "gone before any review", { dots: "A● P● V● B● M○ L○", facts: { ...kept, promises: "2 promises · first wording not kept", divided: "Not kept" }, check: null, sentence: KEPT, entries: {}, chip: "", rows: { ferry: "Draft unavailable", canoe: "Draft unavailable" }, results: { ferry: "Met (Chat)", canoe: "Met (Chat)" } });
   await tab.close();
   return { work, last };
 }

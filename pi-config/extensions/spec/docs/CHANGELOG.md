@@ -1914,6 +1914,8 @@ hashes are not on master; they are listed only to map old references.
   decision (4f1782506).
 - A record of reviews goes only when its draft is seen to be gone, never when a project or disk is away (dd8dfc02c).
 - A worker's note of changed promises stays within what one tool result carries; the rest is named with its file (2ca2c33c7).
+- Where a worktree the chat tracks holds an agreed list and a worker starts outside it, the answer says that nothing was
+  handed over and names the folder (004980454).
 - The texts: `AGREED.md` and `WRITING.md` put the review before `land` (bd823d176). A reviewer judges an agreed line by the
   user's own words, and only their own reply is an answer (ad50911b9, d122f90a5).
 - §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/stop-and-ask`, `/handout`, `/division`,

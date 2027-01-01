@@ -365,7 +365,6 @@ export const GROUPS = [
       "server/spec-draft-rows.ts",
       "server/spec-tools.ts",
       "server/spec-history.ts",
-      "server/spec-review.ts",
       "server/spec-comparison.ts",
       "server/spec-draft-capture.ts",
       "server/spec-coding-tool.ts",

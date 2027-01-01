@@ -72,9 +72,9 @@ test("the promise it was found on is no longer changed, or its line was replaced
   const [a] = await w.ann.reviews(BOX, { result: "differs", found: [differs()] }), [b] = await w.ann.reviews("A1", { result: "differs", found: [differs()] });
   await w.ann.all();
   // Both are mended by taking the change back, and the user takes the line back.
-  await w.mends(a!, BOX);
   await w.mends(b!, BOX);
   w.s.says("box.total", w.s.words.get("box.total")!.was);
+  await w.mends(a!, BOX);
   w.s.put(`${w.s.dir}/agreed.md`, 'Replies are message ids in chat 01a2b3c4-aaaa-7bbb-8ccc-000000000001.\n\n- A2. You said (bbbb2222): "the box.tax is in numbers too".\n');
   assert.deepEqual((await w.now()).subjects.map((x) => x.subject), [REST, "A2", "journey"]);
   await w.chat.call({ op: "again" });

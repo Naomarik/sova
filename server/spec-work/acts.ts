@@ -26,7 +26,9 @@ export async function result(caller: LedgerCaller, call: Of<"result">): Promise<
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
     const items = call.results.map((r): ResultItem => {
       const id = r.id?.trim() ?? "", line = r.line?.trim(), agreed = (x: string) => d.held.lines.some((l) => l.id === x), stopped = r.result === "stopped";
-      if (/^A\d+$/.test(id) ? !stopped || !agreed(id) : !d.held.promises.some((p) => p.id === id)) refuse(/^A\d+$/.test(id) ? (agreed(id) ? `A result is of a promise; only stopped can be about ${id} alone.` : `The agreed list has no line ${id} that stands.`) : `${d.place.draft} doesn't change ${id || "a promise with no id"}.`);
+      // A fix may have put the promise back to what it was: the work no longer changes it, and the fix is of it all the same.
+      const mends = r.fixes ? theDifference(d, r.fixes).x : undefined, back = !!mends && [mends.subject, mends.finding.home, mends.finding.about].includes(id);
+      if (/^A\d+$/.test(id) ? !stopped || !agreed(id) : !back && !d.held.promises.some((p) => p.id === id)) refuse(/^A\d+$/.test(id) ? (agreed(id) ? `A result is of a promise; only stopped can be about ${id} alone.` : `The agreed list has no line ${id} that stands.`) : `${d.place.draft} doesn't change ${id || "a promise with no id"}.`);
       if (line && !agreed(line)) refuse(`The agreed list has no line ${line} that stands.`);
       if (stopped && !r.question?.trim()) refuse(`Say in question what you ask about ${id}.`);
       if (!stopped && (r.question || line)) refuse("question and line go with stopped alone.");

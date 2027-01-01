@@ -1,5 +1,5 @@
 // The reviewed code files, as the Spec tab compares them: the same answer spec_review's own hashing gives
-// (implementationDigest, which stays what a review is saved with), for a tab whose promises name the same files over and
+// (the same digest those reviews were saved with), for a tab whose promises name the same files over and
 // over. In one reading each folder and file is looked at once; between readings a file's hash is kept while nothing
 // about the file moved. Reads only.
 import { createHash } from "node:crypto";
@@ -78,7 +78,7 @@ export class ReviewedCode {
     }
   }
 
-  /** implementationDigest's answer, refusals included. */
+  /** The digest an older review was saved with; refuses what it refused. */
   async digest(root: string, files: readonly string[]): Promise<string> {
     if (!files.length || files.length > MAX_FILES) throw refuse();
     const hash = createHash("sha256");

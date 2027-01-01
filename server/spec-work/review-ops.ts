@@ -123,7 +123,8 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
       if (look.held) letGo(d, [look.held], "ended");
       return give({ why: "look", find: look.line.find, round: look.line.round }, [look.line.subject]);
     }
-    const taken = new Map(others.flatMap((a) => openSubjects(d.f, a).map((s) => [s, a] as const)));
+    // A second look at a promise can be out beside its group: then the one that is at work on it has it.
+    const taken = new Map([...others].sort((a, b) => Number(working.has(a.line.to)) - Number(working.has(b.line.to))).flatMap((a) => openSubjects(d.f, a).map((s) => [s, a] as const)));
     if (seat.duty !== "last") {
       let idle: { g: string; subjects: Subject[]; again: boolean } | undefined;
       for (const g of plan.groups) {
@@ -140,7 +141,8 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
       }
       // Nothing else is free: what somebody holds who is in no turn. What they reported stays theirs.
       if (idle) {
-        letGo(d, new Set(idle.subjects.map((s) => taken.get(s)!)), "ended");
+        const { subjects } = idle;
+        letGo(d, others.filter((a) => openSubjects(d.f, a).some((s) => subjects.includes(s))), "ended");
         return give({ why: idle.again ? "again" : "group", g: idle.g }, idle.subjects);
       }
     }

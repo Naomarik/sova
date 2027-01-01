@@ -3463,8 +3463,9 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 
 /* One line at every width, the same 20px whatever it carries: the triggers' net height, so the
    composer doesn't move between idle and working or as the step changes. The margin is its own,
-   not the global `p` rule's. One live dot leads it while anything works (the turn or a subagent),
-   and nothing else in it pulses. Two forms, by the composer's width (below): wide says it in
+   not the global `p` rule's: with the composer's gap, 12px to whatever comes next, the
+   least that keeps a trigger's 44px tap area off that of a 44px button right below it. One live dot
+   leads it while anything works (the turn or a subagent), and nothing else in it pulses. Two forms, by the composer's width (below): wide says it in
    words, "● Working · running bash" and "◔ 1 of 5 subagents working ›"; narrow is the step's icon
    and the ring plus a count ("◔ 1/5"), the words visually hidden. Stopping and the rare states
    keep their words in both. In the wide form the detail is the part that gives way (ellipsis); in
@@ -3477,7 +3478,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   align-items: center;
   gap: var(--run-status-pad);
   height: calc(var(--control-sm) - 2 * var(--space-2));
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-1);
   font-size: var(--fs-caption);
   color: var(--color-ink-2);
   min-width: 0;
@@ -3595,6 +3596,9 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   background: var(--color-surface);
   padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
 }
+/* Over a foot, less: its 36px controls' 44px tap areas then end at the page's bottom edge (or the inset's
+   top), never past it. The archived bar and a Lookbook chat's box have no foot and keep the space above. */
+.composer:has(.composer-foot) { padding-bottom: calc(var(--space-1) + env(safe-area-inset-bottom, 0px)); }
 .composer-inner {
   display: flex;
   flex-direction: column;

@@ -6,7 +6,7 @@ import type { ReviewedCode } from "../session-spec-code";
 import { listFaults, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { some } from "./answers";
 import { crossing, planVersion } from "./division";
-import { acceptedIn, allOf, decisionAt, decisionsOn, fold, GONE, onHeading, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
+import { acceptedIn, allOf, decisionAt, decisionsOn, fold, GONE, LANDED, onHeading, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
 import { headingFor, type HeldDraft, type HeldLine, linesOf, officialPromise, sha } from "./held";
 import type { Ledger } from "./store";
 
@@ -196,7 +196,8 @@ export const goneFrom = (held: HeldDraft, { finding: { id, home } }: FoldedFindi
 /** `own`: the draft is of this very work. The decisions on this record's promises: as the draft has them now, as last seen in its other checkouts, and those that
  * landed. A difference whose promise isn't there any more stands where no decision goes. */
 export const decisionsWith = (f: Folded, held: HeldDraft | null, own: boolean): ReadonlySet<string> => {
-  if (!held) return f.decisions;
+  // Of work that landed, a decision written since and thrown away with the draft is on no record.
+  if (!held) return f.landed.length ? f.decided.get(LANDED) ?? new Set() : f.decisions;
   const gone = [...f.findings.values()].flatMap((x) => (goneFrom(held, x, own) ? [decisionAt(x.finding.home, GONE)] : []));
   return allOf([...[...f.decided].filter(([at]) => at !== held.root).map(([, d]) => d), decisionsOn(held.promises), new Set(gone)]);
 };

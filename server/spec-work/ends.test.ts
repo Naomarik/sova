@@ -10,7 +10,7 @@ import type { LedgerCaller, ReviewCall, Standing } from "../../shared/spec-ledge
 import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { draftSpecHash } from "../spec-drafts-state";
 import { headingFor, holds } from "./held";
-import { catchUp, recordLanded, setSessions, standing } from "./index";
+import { catchUp, recordLanded, saveSnapshot, setSessions, standing } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -365,6 +365,29 @@ test("accepted in a follow-up: settled while its draft has the decision, open ag
   assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined], "landed");
   later.s.removes();
   assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined], "for good");
+});
+
+test("accepted after its work landed, the decision written into that same draft: settled while the draft is there, open again once it is thrown away, and for good once it landed again", async () => {
+  for (const how of ["thrown away", "landed again", "never landed", "its promise removed, and landed"] as const) {
+    const w = shop(["total", "tax"]), lands = (run: string) => recordLanded(w.s.work, { root: w.s.root, run, target: "main", commit: "c", pins: Object.fromEntries(holds(w.s.root, w.s.draft)!.promises.map((p) => [p.id, p.pin!])), open: {} });
+    await w.chat.call({ op: "plan" });
+    await w.ann.call({ op: "take" });
+    const [a] = await w.ann.reviews(TOTAL, { result: "differs", found: [differs()] });
+    await w.ann.all();
+    if (how !== "never landed") await lands("r1");
+    await w.chat.call({ op: "shown", questions: [{ difference: a! }] });
+    if (how.includes("removed")) w.s.says("total", null);
+    const said = await w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "Fine", released: true }] });
+    if (!how.includes("removed")) {
+      assert.equal(await w.state(a!), "accepted", how);
+      w.s.record("total", { decisions: [{ id: /dec_[\w-]+/.exec(said)![0] }] });
+    }
+    await saveSnapshot(w.chat.who, "turn-end");
+    if (how.includes("again") || how.includes("removed")) await lands("r2");
+    assert.equal(await w.state(a!), "settled-accepted", `${how}: the draft is there`);
+    w.s.removes();
+    assert.equal(await w.state(a!), how === "thrown away" ? "accepted" : "settled-accepted", how);
+  }
 });
 
 test("an earlier work's fix recorded in a follow-up and sent again is saved once; given out anew, the same call is a new fix, whichever record is the longer", async () => {

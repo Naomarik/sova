@@ -559,7 +559,8 @@ test('a follow-up of the same name with differences of its own: neither work has
   for (const cards of [true, false]) {
     const it = await begun();
     await twoRounds(it, cards);
-    await it.lands({});
+    await saveSnapshot(it.s.chat(it.id), 'turn-end');
+    await it.lands(Object.fromEntries((await import('./spec-draft-rows')).draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])));
     const was = await it.work(), first = await differencesIn(it);
     assert.deepEqual(was.differing!.list.map(d => d.state), ['settled-accepted', 'left']);
     // From here on what the chat records is the second work's, whose reviewer is another.

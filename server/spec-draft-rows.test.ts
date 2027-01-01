@@ -294,11 +294,19 @@ test('the head of Promises never counts while a file of the draft can’t be rea
   const losses = { gone: () => rmSync(file), emptied: () => writeFileSync(file, ''), 'cut short': () => writeFileSync(file, had.slice(0, 40)), 'chmod 0': () => chmodSync(file, 0) };
   for (const [what, lose] of Object.entries(losses)) {
     lose();
-    assert.deepEqual(await head(), [1, "Can't be read"], what);
+    // What was recorded under its name can be another draft's then, so none of it is a row of this one.
+    assert.deepEqual(await head(), [0, "Can't be read"], what);
     rmSync(file, { force: true });
     writeFileSync(file, had);
   }
   assert.deepEqual(await head(), [1, '1'], 'put back');
+  const claims = join(p.dir, 'spec/claims/app/ship.md'), words = readFileSync(claims, 'utf8');
+  rmSync(claims);
+  symlinkSync('cart.md', claims);
+  assert.deepEqual(await head(), [1, "Can't be read"], "a promise's own file: its row stays");
+  rmSync(claims);
+  writeFileSync(claims, words);
+  assert.deepEqual(await head(), [1, '1']);
 });
 
 test('while a promise’s file can’t be read, a recorded text shows only when it is what the chat kept last, and the readable ones stay the draft’s own', async () => {

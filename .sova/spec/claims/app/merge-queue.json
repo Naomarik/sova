@@ -1850,7 +1850,11 @@
       "server/merge-queue/strict.test.ts",
       "server/merge-queue/queue-strict.test.ts",
       "server/merge-queue/scenarios-landed-words.integration.test.ts",
-      "server/spec-comparison.ts"
+      "server/spec-comparison.ts",
+      "server/spec-work/marks.ts",
+      "server/merge-queue/landed-works.ts",
+      "server/merge-queue/scenarios-landed-works.integration.test.ts",
+      "server/merge-queue/wire.integration.test.ts"
     ]
   },
   "§app.merge-queue/run-logs": {
@@ -2619,7 +2623,11 @@
       "src/lib/land-order.ts",
       "src/lib/land-order.test.ts",
       "server/merge-queue-strict-ui.integration.test.ts",
-      "server/merge-queue-ui.test.helper.ts"
+      "server/merge-queue-ui.test.helper.ts",
+      "src/lib/ready-mark-moves.browser.test.ts",
+      "shared/mark-line.ts",
+      "src/components/WorktreesModal.tsx",
+      "server/merge-queue-confirm-ui.integration.test.ts"
     ]
   },
   "§app/merge-queue": {

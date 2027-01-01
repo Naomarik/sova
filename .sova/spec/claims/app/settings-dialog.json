@@ -115,6 +115,7 @@
   "§app.settings-dialog/end-review": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§tools.spec-agreed/check",
       "§tools.spec-agreed/differences-card",
@@ -137,7 +138,6 @@
       "src/components/GeneralSettings.tsx",
       "pi-config/extensions/mode/end-review.ts",
       "server/end-review.ts",
-      "server/done-check-gate.test.ts",
       "server/modes/engine.ts",
       "server/modes/engine-hooks.test.ts",
       "server/settings-owners/stores/end-review.test.helper.ts",
@@ -164,7 +164,10 @@
       "server/modes/tests/fixtures/align-flag-off-master.json",
       "pi-config/extensions/mode/spec-mode.test.ts",
       "pi-config/extensions/mode/spec-guard.test.ts",
-      "server/session-spec.ts"
+      "server/session-spec.ts",
+      "server/spec-review-needed.ts",
+      "server/done-mark-review.test.ts",
+      "pi-config/extensions/mode/state.ts"
     ],
     "decisions": [
       {
@@ -177,7 +180,12 @@
         "reasonBy": "user",
         "recordedBy": "spec-writer"
       }
-    ]
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-31T21:02Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
+    }
   },
   "§app.settings-dialog/experimental": {
     "kind": "behavior",

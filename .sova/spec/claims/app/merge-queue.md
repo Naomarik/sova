@@ -718,28 +718,33 @@ own folder, so a failure at any step, the first included, has its log.
    in one docs commit atop the merge. By §chat.worktrees/drafts-never-land, include untracked drafts
    and tracked ones the branch added or changed since the merge base. Never land or change a draft
    the target tracks; remove one only if the branch removed it whole. Copy each draft's landing
-   marks from outside the tracked tree (§app.merge-queue/land) so `land` sees what already landed. What lands never carries the
-   branch's draft folders: right after the merge (or the thread's resolution), before setup and the
-   checks, and whether or not this step makes anything official (an approval without its specs, or
-   a branch with no drafts of its own, included), the tree has `.sova/spec/drafts/` exactly as the
-   target has it, with no draft folder the branch added and each draft the target had as the target
-   has it, less an old draft the branch removed whole; under One commit per branch the one commit is
-   the same. Land normally pinned a commit whose drafts are set aside already; this is what keeps
-   out the drafts of one that still carries them (a commit below the branch's tip). A release's entry lands its
-   commit as it is. A draft of the branch's own that doesn't fit sends the entry back to its chat by itself
-   (§app.merge-queue/send-back): a request saying what doesn't fit and that fixing it in the drafts
-   needs no commit. Once the chat answers Fixed with drafts only and the merge thread confirms they
-   only fit now, Sova re-pins the approval's drafts and puts the entry back in line at the newest
-   commit its Land covers (the newest checked fix, never the first Land's commit), with no new Land (§app.merge-queue/standing-approval). What it made official (the spec
-   commit, each draft's hash and the spec tool's promotion entries) is kept with the run, for the
-   landing to mark the branch's drafts with (§app.merge-queue/land, §app.merge-queue/publish).
-   For Session detail, keep a baseline and proposal fingerprint per draft and § promoted in this run
-   when readable, never a landing condition. Beside it, when it can be computed, keep one of the
-   baseline's and the proposal's words alone; the queue never reads it. Nothing reaches the branch's folder here.
-   The step is skipped, with its reason, for a project
+   marks from outside the tracked tree (§app.merge-queue/land) so `land` sees what already landed.
+   What lands never carries the branch's draft folders: right after the merge (or the thread's
+   resolution), before setup and the checks, and whether or not this step makes anything official
+   (an approval without its specs, or a branch with no drafts of its own, included), the tree has
+   `.sova/spec/drafts/` exactly as the target has it, with no draft folder the branch added and each
+   draft the target had as the target has it, less an old draft the branch removed whole; under One
+   commit per branch the one commit is the same. Land normally pinned a commit whose drafts are set
+   aside already; this is what keeps out the drafts of one that still carries them (a commit below
+   the branch's tip). A release's entry lands its commit as it is. A draft of the branch's own that
+   doesn't fit sends the entry back to its chat by itself (§app.merge-queue/send-back): a request
+   saying what doesn't fit and that fixing it in the drafts needs no commit. Once the chat answers
+   Fixed with drafts only and the merge thread confirms they only fit now, Sova re-pins the
+   approval's drafts and puts the entry back in line at the newest commit its Land covers (the
+   newest checked fix, never the first Land's commit), with no new Land
+   (§app.merge-queue/standing-approval). What it made official (the spec commit, each draft's hash
+   and the spec tool's promotion entries) is kept with the run, for the landing to mark the branch's
+   drafts with (§app.merge-queue/land, §app.merge-queue/publish). For Session detail, keep a
+   baseline and proposal fingerprint per draft and § promoted in this run when readable, with the
+   piece of work the draft is and the differences that stay open on it
+   (§tools.spec-agreed/open-findings), never a landing condition. Beside it, when it can be
+   computed, keep one of the baseline's and the proposal's words alone; the queue never reads any of
+   it. Only a run that landed says what landed: Sova copies it into that work's own record
+   (§tools.spec-agreed/review-record), and does so at its next start where it was stopped before.
+   Nothing reaches the branch's folder here. The step is skipped, with its reason, for a project
    with no spec, an approval without its specs, or a branch with no drafts of its own ("no spec
-   drafts of the branch's own"). A dry run (§app.project-setup/trial) runs this step too, on its
-   own commit with the branch's drafts as they stand when it starts, and keeps nothing it made.
+   drafts of the branch's own"). A dry run (§app.project-setup/trial) runs this step too, on its own
+   commit with the branch's drafts as they stand when it starts, and keeps nothing it made.
 6. **Checks.** The checks run on that commit, in order (§app.merge-queue/checks), with the review
    (§app.merge-queue/review) alongside them.
 7. **Reruns.** A red check is rerun to place the blame (§app.merge-queue/blame), always fresh: a
@@ -2394,57 +2399,53 @@ The tabs' rows:
   (§app.merge-queue/resolve-copy), none of the branches Sova cuts for its own work, by their exact
   shape (`sova/conform-<6 hex>-a` or `-b`, `sova/settings-<YYYYMMDD-HHMM>`,
   `sova/release-revert-rl_…`; any other `sova/…` branch, a coding session's `sova/<name>-<6 hex>`
-  included, is listed like any other, §app.project-overseer/coding-worktrees), a head that isn't a temporary commit, and no standing approval (in
-  line, checking, with its chat or waiting for the user) and no landing at that commit (a row with only
-  drafts left is listed whatever its head's subject says, and though it landed at that commit; a branch removed from the queue shows here again;
-  the list is read at most every 15 seconds, so that row may take that long to appear). Land on a
-  row whose chip says it is blocked for something its chat can fix approves it as **Approved ·
+  included, is listed like any other, §app.project-overseer/coding-worktrees), a head that isn't a
+  temporary commit, and no standing approval (in line, checking, with its chat or waiting for the
+  user) and no landing at that commit (a row with only drafts left is listed whatever its head's
+  subject says, and though it landed at that commit; a branch removed from the queue shows here
+  again; the list is read at most every 15 seconds, so that row may take that long to appear). Land
+  on a row whose chip says it is blocked for something its chat can fix approves it as **Approved ·
   waiting for a fix** (§app.merge-queue/approve). A setup branch's row also shows its dry run state
   for its head, its why and its actions: Run Dry Run, Stop Dry Run, or Fix with Fix in New Chat
-  (§app.merge-queue/dry-runs, §app.merge-queue/fix).
-  Each shows its chat and branch, then its chip, commit and "{n} commits ahead · +{a} −{d} ·
-  {when}",
-  and **Land** with the same menu as the modal's (Land in Strict Order, Land Without Review, Land
-  Without Its Specs…, then, last after a separator, Discard Branch…, §app.merge-queue/discard-branch); every Ready to
-  land row shows the ▾, one with only drafts left included.
-  {when} is when the branch last changed, its head commit's committer date, said relative to now
-  ("2h ago", "yesterday", "3d ago", then the day, "Nov 2", after a week), with the full date and
-  time
-  as its hover and for a screen reader. The chip is the readiness reading
-  (§chat.worktrees/readiness)
-  that the row's chat holds for the branch's worktree (a worker's chat: its own, then its top
-  chat's),
-  with its reason as its hover: **Ready to land** (success, the only green chip), **Not marked done**
-  (neutral: its code facts hold but its chat hasn't marked it done, §chat.worktrees/ready-to-land;
-  Ready to merge and Waiting for your OK no longer appear here), **Marked done · can't land yet**
-  (warn) and **Marked done · checking its docs** (info) for a marked branch something still holds
-  (§chat.worktrees/marked-held), never In progress or Not marked done for it, **Landing specs** (info, or warn when it can't land them), **In progress** (neutral),
-  **Conflicts with {target}** or **Stale** (warn), **Drafts to land** (info). A branch
-  with
-  no known chat shows a neutral **No chat**; one whose chat holds no reading of it (the chat works
-  in
-  it without tracking it, or isn't among the chats Sova lists) a neutral **No reading**. The chip
-  reports the branch's true state and the list doesn't wait on it. This list is wider than Ready
-  (§chat.worktrees/ready-to-land): a row of real work stays on it, with Land and its menu, whatever the
-  chip says, and only having nothing left takes a branch off it and out of every count that reads it. A
-  row with only drafts left says "{n} spec drafts" where the commits would be, and its menu has no Land
-  Without Its Specs….
-  Under its facts each row of real work shows the chat's say-so and the code facts apart, as the
-  Worktrees rows do (§chat.composer/worktrees-control): "Chat: marked done at {sha7}" or "Chat: not
-  marked done", "Not checked: {line}" when the mark carries one, the Code line, the one "Not ready:
-  …" line when it isn't Ready to land (for a marked, held one, what holds it as a sentence), the
-  caution line of the chat's failing check reading where it holds nothing (§chat.worktrees/check-caution),
-  which Land's confirm repeats, and the quiet note of the chat's other work.
-  **Marked first.** The list shows the branches whose chat marked them done first, with no heading
-  (those that read Ready to land, then the marked ones something still holds up), then the rest
-  under a list-group heading, **Not marked done**, with its count; each part keeps the list's order. With none unmarked the heading doesn't show. The tab's count still counts every
-  row.
+  (§app.merge-queue/dry-runs, §app.merge-queue/fix). Each shows its chat and branch, then its chip,
+  commit and "{n} commits ahead · +{a} −{d} · {when}", and **Land** with the same menu as the
+  modal's (Land in Strict Order, Land Without Review, Land Without Its Specs…, then, last after a
+  separator, Discard Branch…, §app.merge-queue/discard-branch); every Ready to land row shows the ▾,
+  one with only drafts left included. {when} is when the branch last changed, its head commit's
+  committer date, said relative to now ("2h ago", "yesterday", "3d ago", then the day, "Nov 2",
+  after a week), with the full date and time as its hover and for a screen reader. The chip is the
+  readiness reading (§chat.worktrees/readiness) that the row's chat holds for the branch's worktree
+  (a worker's chat: its own, then its top chat's), with its reason as its hover: **Ready to land**
+  (success, the only green chip), **Not marked done** (neutral: its code facts hold but its chat
+  hasn't marked it done, §chat.worktrees/ready-to-land; Ready to merge and Waiting for your OK no
+  longer appear here), **Marked done · can't land yet** (warn) and **Marked done · checking its
+  docs** (info) for a marked branch something still holds (§chat.worktrees/marked-held), never In
+  progress or Not marked done for it, **Landing specs** (info, or warn when it can't land them),
+  **In progress** (neutral), **Conflicts with {target}** or **Stale** (warn), **Drafts to land**
+  (info). A branch with no known chat shows a neutral **No chat**; one whose chat holds no reading
+  of it (the chat works in it without tracking it, or isn't among the chats Sova lists) a neutral
+  **No reading**. The chip reports the branch's true state and the list doesn't wait on it. This
+  list is wider than Ready (§chat.worktrees/ready-to-land): a row of real work stays on it, with
+  Land and its menu, whatever the chip says, and only having nothing left takes a branch off it and
+  out of every count that reads it. A row with only drafts left says "{n} spec drafts" where the
+  commits would be, and its menu has no Land Without Its Specs…. Under its facts each row of real
+  work shows the chat's say-so and the code facts apart, as the Worktrees rows do
+  (§chat.composer/worktrees-control): "Chat: marked done at {sha7}" or "Chat: not marked done", what
+  the review had come to, when the mark needed one ("Reviewed when marked: …",
+  §chat.worktrees/ready-to-land), "Not checked: {line}" when the mark carries one, the Code line,
+  the one "Not ready: …" line when it isn't Ready to land (for a marked, held one, what holds it as
+  a sentence), the caution line of the chat's failing check reading where it holds nothing
+  (§chat.worktrees/check-caution), which Land's confirm repeats, and the quiet note of the chat's
+  other work. **Marked first.** The list shows the branches whose chat marked them done first, with
+  no heading (those that read Ready to land, then the marked ones something still holds up), then
+  the rest under a list-group heading, **Not marked done**, with its count; each part keeps the
+  list's order. With none unmarked the heading doesn't show. The tab's count still counts every row.
   Land here asks once as the modal's does, its confirmation right-aligned under the row
-  (§chat.composer/land-confirm), and only Land {n} Commits queues the branch. Its toast says what the
-  queue did with it, as Needs you's does: queued and its place in line, or approved and waiting for a
-  fix, and why (§design.copy-deck/merge-queue).
-  Land there names no chat: the queue records the branch's owner by the same rule the row shows
-  (§app.merge-queue/owner), so the chat the row shows is the one the queue records and tells.
+  (§chat.composer/land-confirm), and only Land {n} Commits queues the branch. Its toast says what
+  the queue did with it, as Needs you's does: queued and its place in line, or approved and waiting
+  for a fix, and why (§design.copy-deck/merge-queue). Land there names no chat: the queue records
+  the branch's owner by the same rule the row shows (§app.merge-queue/owner), so the chat the row
+  shows is the one the queue records and tells.
 - **Needs you**: entries waiting for the user's decision (§app.merge-queue/needs-user), in full
   words, each with Remove from Queue. No row here has a text box: a decision answered in words
   links to the branch's chat, where the user answers in its message box (§chat.merge-queue/decision).

@@ -101,15 +101,15 @@
   },
   "§teams.defaults/coordinator-assigns": {
     "by": "the user (Land)",
-    "at": "2026-12-30T08:02:35.523Z",
-    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
-    "recordSha": "dc9c53777c8e69ef662cdfafaa6c0c19bbee836c5263a533d42026c1047321c5",
-    "wordsSha256": "5b4c469156d7a4bdca220a7cb218a8ed76c2721f18238ff25881adfe498b3525",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "191b10b3d587f58949b615a8717c2a75756b7da241bfb471194c9870126c73f8",
+    "wordsSha256": "caa4dcde47fc02f5dbe15af216acc3054e63d6a4c6424c56eef22ff74ff79d5f",
     "files": [
       {
         "path": "pi-config/extensions/subagents/agreed-handout.ts",
         "state": "present",
-        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+        "sha256": "6c71da2481fe401946fee4857b2da40c8f4282b7349b08aa9edaa2b82fce9c0b"
       },
       {
         "path": "pi-config/extensions/subagents/briefing.ts",
@@ -119,12 +119,17 @@
       {
         "path": "pi-config/extensions/subagents/index.test.ts",
         "state": "present",
-        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+        "sha256": "a4c1206c405faced6c3db1c0394ebf07d9ead7ec907826128e50bcf8a543c85d"
       },
       {
         "path": "pi-config/extensions/subagents/index.ts",
         "state": "present",
-        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+        "sha256": "e4ebb86acafd4f0da5ce50ffa52bbef94853f161f41f46dbd2cc8925baa13e36"
+      },
+      {
+        "path": "pi-config/extensions/subagents/review-brief.ts",
+        "state": "present",
+        "sha256": "eebe30128ed6b2571c36b5f74f606a8e5066fdf8fb844cc69b9dc5e87b7f57fc"
       },
       {
         "path": "pi-config/extensions/subagents/teams.test.ts",
@@ -134,12 +139,12 @@
       {
         "path": "pi-config/extensions/subagents/teams.ts",
         "state": "present",
-        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+        "sha256": "0f578af1c0f8a436eaa01e741cbf4581985644e62a2d5f130242a26e398fe58e"
       },
       {
         "path": "pi-config/extensions/subagents/tests/agent-team-tools.json",
         "state": "present",
-        "sha256": "0b559103a51dc0494451e1a1f62e789408eed4f0e06e151f185682b35f5553cd"
+        "sha256": "736427fe256563ef080bddcedc11aa9f0ab9d7cb943bf07b5f7f72084d6efcc0"
       },
       {
         "path": "server/settings-proof/handoff-team-member.test.helper.ts",
@@ -152,7 +157,7 @@
         "sha256": "170cf401923ee5b470b0a353bb22034d17d5e523c93705d2eb347b9fda394f18"
       }
     ],
-    "note": "At 68c573fd5 re-read teams.ts coordinationLines/coordinatorTask, teams.test.ts pinned T2 assertion, index.test/teams.test: coordinator reads given objective/files/plan/roster and looks only for brief needs, asks team_ask on missing/conflicting facts, All-at-once holds only answer-dependent members, One-at-a-time briefs in order, brief recorded as assignment, legacy off unchanged, agreed-list division before briefs; 68 sets the brief line to Copy every limit, decision and turned-down idea under 'From the chat:', word for word, never summarised, keep user-marked as theirs and mark nothing else; dec_a7b53ab5 recorded; draft matches; matches."
+    "note": "By the result of a reviewer who didn't build it: matches at e3871b1e0; the reviewer read only the code that changed under it, on top of an earlier matching review. Its words are unchanged since. 1 of its listed files changed since; the spec writer read those changes up to 0cf4e9f41 and found nothing that makes its words untrue."
   },
   "§teams.defaults/file": {
     "by": "the user (Land)",

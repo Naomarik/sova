@@ -415,7 +415,9 @@
       "§app.subagents-pane/spec-tab-team",
       "§app.subagents-pane/spec-tab-differences",
       "§app.subagents-pane/spec-tab-kept",
-      "§tools.spec-agreed/differences-card"
+      "§tools.spec-agreed/differences-card",
+      "§app.subagents-pane/spec-tab-review",
+      "§tools.spec-agreed/review-record"
     ],
     "code": [
       "docs/commands.md",
@@ -446,9 +448,6 @@
       "server/spec-draft-capture.ts",
       "server/spec-history.ts",
       "server/spec-landing.ts",
-      "server/spec-review.integration.test.ts",
-      "server/spec-review.test.ts",
-      "server/spec-review.ts",
       "server/spec-tools.ts",
       "shared/session-spec.ts",
       "src/components/SessionPane.tsx",
@@ -475,13 +474,27 @@
       "server/session-spec-work-browser.integration.test.ts",
       "server/session-spec-work-states.test.helper.ts",
       "server/session-spec-run-acts.test.helper.ts",
-      "src/lib/spec-work.test.ts"
+      "src/lib/spec-work.test.ts",
+      "server/session-spec-works.ts",
+      "server/session-spec-recorded.test.ts",
+      "server/spec-draft-capture.test.ts",
+      "src/components/SessionSpecParts.tsx",
+      "src/components/SessionSpecReview.tsx",
+      "server/spec-work/receipts.ts",
+      "server/spec-work/receipts.integration.test.ts",
+      "server/session-spec-record.ts",
+      "server/spec-work/standing.ts",
+      "server/session-spec-work-looks-more-browser.integration.test.ts",
+      "server/session-spec-work-looks.test.helper.ts",
+      "server/spec-work/fold.ts",
+      "server/spec-work/rests.ts"
     ],
     "authority": "accepted",
+    "evidence": "reviewed",
     "agreed": {
-      "by": "user",
-      "at": "2026-12-29T12:48Z",
-      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#4c29f4b0"
+      "by": "the user",
+      "at": "2026-12-31T21:01Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
     },
     "decisions": [
       {
@@ -572,7 +585,9 @@
       "src/lib/spec-prose.ts",
       "server/session-spec-run-shell-browser.integration.test.ts",
       "server/session-spec-run-shell.test.helper.ts",
-      "server/session-spec-reused.test.ts"
+      "server/session-spec-reused.test.ts",
+      "server/session-spec-work-looks-more-browser.integration.test.ts",
+      "server/session-spec-work-looks.test.helper.ts"
     ],
     "decisions": [
       {
@@ -590,20 +605,23 @@
       }
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-30T09:21Z",
-      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#cf156000"
+      "by": "the user",
+      "at": "2026-12-31T21:02Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
     }
   },
   "§app.subagents-pane/spec-tab-differences": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§tools.spec-agreed/differences-card",
       "§tools.spec-agreed/check",
       "§chat.alignment/document",
       "§app.settings-dialog/end-review",
-      "§app.subagents-pane/spec-tab-work"
+      "§app.subagents-pane/spec-tab-work",
+      "§tools.spec-agreed/open-findings",
+      "§tools.spec-agreed/review-record"
     ],
     "code": [
       "shared/session-spec.ts",
@@ -617,7 +635,6 @@
       "server/session-spec-needs.ts",
       "src/lib/general-draft.ts",
       "shared/mark-line.ts",
-      "pi-config/extensions/spec/core/open-difference.mjs",
       "pi-config/extensions/mode/align.ts",
       "pi-config/extensions/mode/end-review.ts",
       "server/session-spec-work.ts",
@@ -647,11 +664,37 @@
       "server/session-share-privacy.test.ts",
       "server/session-spec-run-optional-browser.integration.test.ts",
       "server/session-spec-run-cleanup-browser.integration.test.ts",
-      "server/session-spec-run-optional-more-browser.integration.test.ts",
       "server/session-spec-run-optional.test.helper.ts",
       "server/session-spec-run-cleanup.test.helper.ts",
       "server/session-spec-reused.test.ts",
-      "server/modes/engine-hooks.test.ts"
+      "server/modes/engine-hooks.test.ts",
+      "server/session-spec-record.ts",
+      "server/session-spec-record.test.ts",
+      "src/components/SessionSpecParts.tsx",
+      "src/lib/spec-record.test.helper.ts",
+      "server/session-spec-review-run-browser.integration.test.ts",
+      "server/session-spec-review-jobs-browser.integration.test.ts",
+      "server/session-spec-review-rounds-browser.integration.test.ts",
+      "server/session-spec-review-more-browser.integration.test.ts",
+      "server/session-spec-review-after-browser.integration.test.ts",
+      "server/session-spec-review-edges-browser.integration.test.ts",
+      "server/session-spec-review-ways-browser.integration.test.ts",
+      "server/session-spec-review-run.test.helper.ts",
+      "server/session-spec-review-jobs.test.helper.ts",
+      "server/session-spec-review-rounds.test.helper.ts",
+      "server/session-spec-review-more.test.helper.ts",
+      "server/session-spec-review-after.test.helper.ts",
+      "server/session-spec-review-edges.test.helper.ts",
+      "server/session-spec-review-ways.test.helper.ts",
+      "server/session-spec-review-work.test.helper.ts",
+      "server/session-spec-recorded.test.ts",
+      "server/session-spec-work-looks-more-browser.integration.test.ts",
+      "server/session-spec-work-looks.test.helper.ts",
+      "server/session-spec-review-old-browser.integration.test.ts",
+      "server/session-spec-review-old.test.helper.ts",
+      "server/session-spec-review-names-browser.integration.test.ts",
+      "server/session-spec-review-names.test.helper.ts",
+      "server/spec-work/card.ts"
     ],
     "decisions": [
       {
@@ -679,21 +722,59 @@
         "at": "2026-12-30T22:23:41.417Z",
         "recordedByModel": "claude-opus-5-6",
         "statement": "Accept as built"
+      },
+      {
+        "id": "dec_407a89fa-0ed1-44e5-973f-2f785a706a91",
+        "ask": "What should the tab say about older differences that have no proper record?",
+        "chosenOption": "Say it isn't known",
+        "recommendation": "Say it isn't known",
+        "rationale": "It makes no false claim and costs you nothing. Any older difference you care about can still be checked when you return to that work.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-31T20:57:36.292Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Say it isn't known"
+      },
+      {
+        "id": "dec_6d107667-3fc5-4ade-a88b-9ae85fefac1c",
+        "ask": "With alignment cards turned off, should the Spec tab list each difference and how it ended?",
+        "chosenOption": "List them",
+        "recommendation": "List them",
+        "rationale": "The reason for the link is gone, and one behaviour for both settings is simpler to follow.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-31T21:41:26.383Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "List them",
+        "supersedes": "dec_93ff1756-4df6-476a-92de-2b706cd0ec92"
+      },
+      {
+        "id": "dec_e9a41caa-4e90-4315-be72-167282d7f440",
+        "at": "2026-12-31T21:43:37.854Z",
+        "statement": "The agent's own choice, not put to the user: a card of differences known only by its title, from before such cards were marked, is an ordinary alignment everywhere.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reason": "Two places told such cards apart by different rules.",
+        "reasonBy": "agent"
       }
     ],
     "agreed": {
       "by": "the user",
-      "at": "2026-12-31T00:10Z",
-      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#d1d85710"
+      "at": "2026-12-31T21:01Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
     }
   },
   "§app.subagents-pane/spec-tab-kept": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§app.harness/state",
       "§tools.spec-agreed/never-lands",
-      "§app.subagents-pane/spec-tab-work"
+      "§app.subagents-pane/spec-tab-work",
+      "§tools.spec-agreed/review-record"
     ],
     "code": [
       "shared/session-spec.ts",
@@ -710,7 +791,6 @@
       "server/harness/state-kinds.test.ts",
       "server/spec-kept.ts",
       "server/spec-kept.test.ts",
-      "server/spec-kept.integration.test.ts",
       "server/spec-kept-private.integration.test.ts",
       "src/components/SessionSpecWork.tsx",
       "src/lib/spec-work.ts",
@@ -737,11 +817,29 @@
       "server/session-spec-canary.test.ts",
       "server/session-spec-run-optional-browser.integration.test.ts",
       "server/session-spec-run-cleanup-browser.integration.test.ts",
-      "server/session-spec-run-optional-more-browser.integration.test.ts",
       "server/session-spec-run-optional.test.helper.ts",
       "server/session-spec-run-cleanup.test.helper.ts",
       "server/session-spec-differences.ts",
-      "server/session-spec-differences.test.ts"
+      "server/session-spec-differences.test.ts",
+      "server/spec-work/snapshots.ts",
+      "server/project-worktrees.ts",
+      "migrations/spec-kept-copies/index.ts",
+      "server/spec-kept-copies.test.helper.ts",
+      "server/session-spec-works.ts",
+      "server/session-spec-recorded.test.ts",
+      "server/worktree-remove.ts",
+      "server/transport/retire.ts",
+      "server/spec-work/desk.ts",
+      "server/spec-work/open-lists.test.ts",
+      "server/session-spec-work-looks-more-browser.integration.test.ts",
+      "server/session-spec-work-looks.test.helper.ts",
+      "server/session-spec-review-back-browser.integration.test.ts",
+      "server/session-spec-review-back.test.helper.ts",
+      "server/session-spec-review-old-browser.integration.test.ts",
+      "server/session-spec-review-old.test.helper.ts",
+      "server/fixtures/spec-chat-before-review/chat.json",
+      "server/spec-work/receipts.ts",
+      "server/spec-work/standing.ts"
     ],
     "decisions": [
       {
@@ -789,24 +887,92 @@
         "at": "2026-12-30T22:23:41.417Z",
         "recordedByModel": "claude-opus-5-6",
         "statement": "Change it to what was agreed: when a requested change has been made and checked again, the tab says so"
+      },
+      {
+        "id": "dec_2f47f295-932e-40de-9383-a15fcb6f0632",
+        "at": "2026-12-31T21:43:38.283Z",
+        "statement": "The agent's own choice, not put to the user: the agreed list as it last stood is kept whole in the work's own record on this computer, each time its words changed; older copies in chats are still read.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "supersedes": "dec_6afd559b-950a-4f93-99f8-e44fa1d86567"
       }
     ],
     "agreed": {
       "by": "the user",
-      "at": "2026-12-31T00:09Z",
-      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#d1d85710"
+      "at": "2026-12-31T21:28Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
     }
+  },
+  "§app.subagents-pane/spec-tab-review": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/session-spec-record.ts",
+      "server/session-spec-record.test.ts",
+      "src/components/SessionSpecReview.tsx",
+      "src/components/SessionSpecParts.tsx",
+      "src/lib/spec-work.ts",
+      "src/lib/spec-record.test.helper.ts",
+      "server/session-spec-review-work.test.helper.ts",
+      "server/session-spec-review-run-browser.integration.test.ts",
+      "server/session-spec-review-large-browser.integration.test.ts",
+      "server/session-spec-review-rest-browser.integration.test.ts",
+      "server/session-spec-review-run.test.helper.ts",
+      "server/session-spec-review-large.test.helper.ts",
+      "server/session-spec-review-rest.test.helper.ts",
+      "server/session-spec-works.ts",
+      "server/session-spec-recorded.test.ts",
+      "src/lib/spec-work.test.ts",
+      "server/session-spec.ts",
+      "server/session-spec-work-looks-more-browser.integration.test.ts",
+      "server/session-spec-work-looks.test.helper.ts",
+      "server/session-spec-review-old-browser.integration.test.ts",
+      "server/session-spec-review-old.test.helper.ts",
+      "server/spec-work/receipts.ts",
+      "server/spec-work/standing.ts",
+      "server/spec-work/rests.ts",
+      "server/spec-work/landed.ts",
+      "server/spec-work/works.ts",
+      "shared/spec-ledger.ts"
+    ],
+    "requires": [
+      "§tools.spec-agreed/check",
+      "§tools.spec-agreed/review-record",
+      "§tools.spec-agreed/review-division",
+      "§tools.spec-agreed/review-team",
+      "§app.subagents-pane/spec-tab-work"
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-31T21:27Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
+    },
+    "decisions": [
+      {
+        "id": "dec_3449f54f-44ae-4476-a687-65e1ddf12c2c",
+        "at": "2027-01-01T05:52:54.202Z",
+        "statement": "The agent's own choice, not put to the user: once work has landed and nobody goes on with it, its end check keeps the results it landed with, whatever other work changes in that code later.",
+        "reason": "Later commits would otherwise ask for reviews of finished work again.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§app.subagents-pane/spec-tab-team": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§tools.spec-agreed/division",
       "§tools.spec-agreed/reports",
       "§tools.spec-agreed/first-wording",
       "§tools.spec-agreed/stop-and-ask",
       "§chat.timeline/jumping",
-      "§app.subagents-pane/spec-tab-work"
+      "§app.subagents-pane/spec-tab-work",
+      "§app.subagents-pane/spec-tab-review"
     ],
     "code": [
       "shared/session-spec.ts",
@@ -845,7 +1011,14 @@
       "src/lib/spec-prose.ts",
       "src/lib/spec-table.ts",
       "server/session-spec-run-shell-browser.integration.test.ts",
-      "server/session-spec-run-shell.test.helper.ts"
+      "server/session-spec-run-shell.test.helper.ts",
+      "src/components/SessionSpecParts.tsx",
+      "server/session-spec-record.ts",
+      "server/session-spec-recorded.test.ts",
+      "server/session-spec-work-looks-more-browser.integration.test.ts",
+      "server/session-spec-work-looks.test.helper.ts",
+      "server/session-spec-review-names-browser.integration.test.ts",
+      "server/session-spec-review-names.test.helper.ts"
     ],
     "decisions": [
       {
@@ -855,18 +1028,54 @@
         "reason": "A report is free text, so a partial or qualified answer must not read as met.",
         "basis": "unknown",
         "recordedBy": "agent"
+      },
+      {
+        "id": "dec_463d5022-86a8-42f2-bc9c-ac1a00011a55",
+        "at": "2026-12-31T21:27:42.614Z",
+        "statement": "The agent's own choice, not put to the user: a row shows the result each worker recorded, with that worker's name; a part never reads as the whole promise, and a report with no recorded result reads as none.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "supersedes": "dec_2e8f02f7-800c-4c9d-99f0-c95e81b9e1b1"
+      },
+      {
+        "id": "dec_c76ed038-6d2a-4097-996d-9d9d9dd8deb9",
+        "at": "2027-01-01T02:18:33.185Z",
+        "statement": "The agent's own choice, not put to the user: in a team with a coordinator the item for a stopped member has no button, until follow-up work ties the question to the message that passed it on.",
+        "reason": "A button found by time or wording could go to another message.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_7b887968-b9fc-4769-af77-a0a6eb0ef558",
+        "at": "2027-01-01T05:52:52.028Z",
+        "statement": "The agent's own choice, not put to the user: the item for a stopped member of any team has no button, until follow-up work ties the question to the message that passed it on.",
+        "reason": "A button found by time or wording could go to another message.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_c76ed038-6d2a-4097-996d-9d9d9dd8deb9"
       }
-    ]
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-31T21:27Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
+    }
   },
   "§app.subagents-pane/spec-tab-work": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§tools/spec-agreed",
       "§tools.spec-agreed/every-spec-chat",
       "§chat.worktrees/readiness",
       "§chat.worktrees/ready-to-land",
-      "§app.merge-queue/run"
+      "§app.merge-queue/run",
+      "§app.subagents-pane/spec-tab-review",
+      "§app.subagents-pane/spec-tab-differences"
     ],
     "code": [
       "shared/session-spec.ts",
@@ -901,10 +1110,35 @@
       "server/session-spec-landed.test.ts",
       "server/session-spec-run-optional-browser.integration.test.ts",
       "server/session-spec-run-cleanup-browser.integration.test.ts",
-      "server/session-spec-run-optional-more-browser.integration.test.ts",
       "server/session-spec-run-optional.test.helper.ts",
       "server/session-spec-run-cleanup.test.helper.ts",
-      "server/session-spec-reused.test.ts"
+      "server/session-spec-reused.test.ts",
+      "server/session-spec-works.ts",
+      "server/session-spec-record.ts",
+      "server/session-spec-review-ways-browser.integration.test.ts",
+      "server/session-spec-review-rest-browser.integration.test.ts",
+      "server/session-spec-review-ways.test.helper.ts",
+      "server/session-spec-review-rest.test.helper.ts",
+      "server/session-spec-review-work.test.helper.ts",
+      "server/spec-work/receipts.ts",
+      "server/spec-work/receipts.integration.test.ts",
+      "server/spec-work/snapshots.ts",
+      "server/spec-work/standing.ts",
+      "shared/mark-line.ts",
+      "server/session-spec-recorded.test.ts",
+      "server/session-spec-blocks.ts",
+      "server/session-spec-differences.ts",
+      "server/session-spec-work-looks-more-browser.integration.test.ts",
+      "server/session-spec-work-looks.test.helper.ts",
+      "server/session-spec-review-back-browser.integration.test.ts",
+      "server/session-spec-review-back.test.helper.ts",
+      "server/session-spec-review-halts-browser.integration.test.ts",
+      "server/session-spec-review-halts.test.helper.ts",
+      "server/session-spec-review-names-browser.integration.test.ts",
+      "server/session-spec-review-names.test.helper.ts",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "server/spec-work/desk.ts",
+      "server/spec-comparison.ts"
     ],
     "decisions": [
       {
@@ -950,6 +1184,54 @@
         "at": "2026-12-31T10:55:29.401Z",
         "recordedByModel": "claude-opus-5-6",
         "statement": "Keep the first work's line"
+      },
+      {
+        "id": "dec_3972cc21-71e6-43cc-8ab6-7a732f869f45",
+        "ask": "If a follow-up reuses the name of work whose differences were already settled, is it fine that the first work's blue steps move to the follow-up?",
+        "chosenOption": "Change it to what was agreed",
+        "recommendation": "Change it to what was agreed",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-31T21:04:10.722Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Change it to what was agreed"
+      },
+      {
+        "id": "dec_59172428-4904-4463-aa3c-6ac1752423ef",
+        "at": "2026-12-31T21:27:42.176Z",
+        "statement": "The agent's own choice, not put to the user: Built is ticked from results only when every changed promise has a recorded result that it is met as a whole; otherwise a finished end check, a done mark or a landing ticks it.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "supersedes": "dec_76acbf73-9adb-43a8-ba50-d241976a8e77"
+      },
+      {
+        "id": "dec_7df614e2-dc41-479f-b7dc-e5a771f8c686",
+        "at": "2027-01-01T02:18:32.682Z",
+        "statement": "The agent's own choice, not put to the user: the block says that everything matches what you agreed only when every promise, every agreed line and the journey match and nothing is open; the numbers for each result are in End check alone.",
+        "reason": "Promises reworded to say what was built match the code, though that isn't what was agreed.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_fb67ee02-8a14-4690-a94a-74514cf4abf6",
+        "at": "2027-01-01T05:52:53.092Z",
+        "statement": "The agent's own choice, not put to the user: work made official by the draft tool, without the merge queue, counts as landed by that tool's receipt once the default branch has exactly what it wrote; a merge by hand with no receipt proves no promise.",
+        "reason": "Finished work in a project without the queue would otherwise never read as landed.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_059273a7-7f42-4868-9bc3-a59f7f1a6029",
+        "at": "2027-01-01T05:52:53.661Z",
+        "statement": "The agent's own choice, not put to the user: the block's sentence counts open differences of earlier work apart, and leaves out a known one that stands on an area's heading alone.",
+        "reason": "The sentence speaks of this piece of work, but must not say that everything matches above a promise with one open.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
       }
     ],
     "agreed": {

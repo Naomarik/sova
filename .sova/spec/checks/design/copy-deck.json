@@ -243,19 +243,19 @@
   },
   "§design.copy-deck/end-review": {
     "by": "the user (Land)",
-    "at": "2026-12-30T08:02:35.523Z",
-    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
     "recordSha": "0f5710c2f5d13d6a526abcac5b2fa1791c1a1cfdfd0dbebfa03d3c7e440b2c35",
-    "wordsSha256": "a2397d5efd4aef0d356e6be4e361a84c0342a65d9788a4a7b1ff4159797c9855",
+    "wordsSha256": "e54bcb9e50ea7a14ff7ea48386985937f141748ed20fa2616c1e06a08a8d2499",
     "files": [
       {
         "path": "src/lib/settings-pages/general.ts",
         "state": "present",
-        "sha256": "aba8a3c8abc97fcaefb0f1b31fbf222fea8bb1f49e2ca37ed4c39f60553080fd",
-        "oid": "41725748195ab318173e67846753485ce2b7e139"
+        "sha256": "8cff0f61b2eb11d9417acb0a18d960d5c426c9b60d0d7af3f46a9232d3c52350",
+        "oid": "8d0bf147a8ceea30157418a2c3ae029031140890"
       }
     ],
-    "note": "Read settings-pages/general.ts End review section and copy deck: label End review, hint 'An independent worker checks...' and off hint match the page copy; staged with General's form; no buttons in the section; matches design copy."
+    "note": "By the result of a reviewer who didn't build it: matches at 71a9edec5; the reviewer held its rows against the code, word for word. Its words are unchanged since. None of its listed files changed since. Not looked at: the page in a browser."
   },
   "§design.copy-deck/gallery-tab": {
     "by": "the user (Land)",
@@ -1466,49 +1466,67 @@
   },
   "§design.copy-deck/spec-tab": {
     "by": "the user (Land)",
-    "at": "2026-12-31T16:10:24.798Z",
-    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
-    "recordSha": "d9b71cb789ad7bb0de140a330eb923f2637f8255538ae429bd9cd838fe58222b",
-    "wordsSha256": "943d0eb2f9a11a60148bc7dd426d78e39cb192bf41f9b85b46a0f511140fd250",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "7778d48f3e76122789baee758c033bc56b98e7ec9de366165848be28bcf4d7ee",
+    "wordsSha256": "59232b7da973cf707654d46ceafa4d62fb6c135c72c8731d22a80b120db22302",
     "files": [
+      {
+        "path": "shared/mark-line.ts",
+        "state": "present",
+        "sha256": "096b5e63e42a9b635da3536e36cf1d73f96e1d2145cb9a928fc8cf6b3e786bf7",
+        "oid": "fdcbe18187fe7fa7a6fc069405bf1afd994ed5a8"
+      },
       {
         "path": "src/components/SessionSpec.tsx",
         "state": "present",
-        "sha256": "6bfd6b6f024d360d4105ffb7ff64741d6cc6ab92db6fa531869b3cceb01ee11b",
-        "oid": "68b2d4a90b323d0c5c289d4b78a88c2b8cb4b759"
+        "sha256": "207209c5b851d3064c36bd7477ed418377199f260cd8fc30bc59161db3aaa454",
+        "oid": "10021d04bd591b2b23b709a9008cd22a4f83ed51"
+      },
+      {
+        "path": "src/components/SessionSpecParts.tsx",
+        "state": "present",
+        "sha256": "308b0cf6425748515b9b2fb15552c179db7afaa5df5d3fdf0cce4cc06b079049",
+        "oid": "a1be29d39c5b726e3f4bd8116f8e4b20c8429c6d"
+      },
+      {
+        "path": "src/components/SessionSpecReview.tsx",
+        "state": "present",
+        "sha256": "3a37f9bb1f3e450a8d4e3dbdda27e861dc3041ff14bd41d96d2ae6020fd5fa91",
+        "oid": "4b26ec5166d13ffb92226aa7a50836b2569373b7"
       },
       {
         "path": "src/components/SessionSpecWork.tsx",
         "state": "present",
-        "sha256": "9212d2792f23912a0e8eca1c95ed2ccd31e0e12c96f0486aa4392c37ae88ede0",
-        "oid": "5e9ace83fed7d50964f87c21a0ce5ab548eecd5c"
+        "sha256": "ec8e5338c81abcf23f761055d4b7999d50ac0512033ec4d3ab16bee8e9cf85cc",
+        "oid": "b83e419372c42f8387f85fe4468d265a42c022e3"
       },
       {
         "path": "src/lib/session-spec.test.ts",
         "state": "present",
-        "sha256": "cc1640827313d443b381887e448f38b8ec154eb2c5fbb6c43f6559baf16c32e2",
-        "oid": "9b702302af49fb5943962d56458f0cf7c7132016"
+        "sha256": "686cf2d19077fe905dfef61e50ad95677b9f5099af2420ed80bb0716271b3b10",
+        "oid": "b1eeabe6326ed4c388a6d14d87230b981f9020ec"
       },
       {
         "path": "src/lib/session-spec.ts",
         "state": "present",
-        "sha256": "cd585664bff9142fc3c2dab36b0e6ae7cf50ee6bc7035b4656a15c06c705034b",
-        "oid": "cac0ff9820a0e960055aba2ebdfbf645e1c60b24"
+        "sha256": "27dfea9d532733e5649211be1430efff04f3155e65b7cdd140950de40cd46a4f",
+        "oid": "c969ea8db4222bfe766e2a35ec9c11dbe40d9f58"
       },
       {
         "path": "src/lib/spec-work.test.ts",
         "state": "present",
-        "sha256": "ddedb98b3ffa6012d3faf55582c732e63f3faa13fba9898db61916c0877a8bdc",
-        "oid": "f55cfc0d06dc2f2131c712e9c3bbf3b787070255"
+        "sha256": "832711be6a2e31eaa9d6568e8b4850d21ec82d19ddd4d56bc20e86e4cd900408",
+        "oid": "c5e80779dc7c71552cf0942412330552c2b636d3"
       },
       {
         "path": "src/lib/spec-work.ts",
         "state": "present",
-        "sha256": "127b4e312490d2df0184bf532c6ed38414b9624824693198858ef0ff3295127d",
-        "oid": "4c1d0becbb53fe91236ff647ae5126a497987ec5"
+        "sha256": "14a34aff1f82b178554688e11c3ef76fe6cb77c0395ba25533ec908b42428488",
+        "oid": "1b86af1dc2d3acfcc25c527c57a2987605a0f653"
       }
     ],
-    "note": "At a5f7f84d0 (tree 4e74550ffc030e56): compared the rows Step line, Step facts, Earlier work, Section heads, Team and End check with src/lib/spec-work.ts and SessionSpecWork.tsx. The other rows not compared again. No screen looked at by me. Read, not run by me. Run by the team on that tree: unit 24,552 pass, the tab's 13 integration files 144 pass, 20 journeys on a throwaway server; the whole changed integration set and the spec extension suite ran green only on the freeze before (72b57576c47fdc1d)."
+    "note": "By the spec writer's own comparison with 0cf4e9f41, going by what changed since fc938815a, on top of earlier comparisons: held the Built step's words against the code. Not looked at: the other rows, whose code didn't change; the page in a browser."
   },
   "§design.copy-deck/subagents-pane": {
     "by": "the user (Land)",

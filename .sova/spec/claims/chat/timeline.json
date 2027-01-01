@@ -70,7 +70,9 @@
       "server/session-spec-needs.ts",
       "server/session-spec.ts",
       "server/session-spec-page-browser.integration.test.ts",
-      "server/session-spec-gap-browser.integration.test.ts"
+      "server/session-spec-gap-browser.integration.test.ts",
+      "server/session-spec-record.ts",
+      "server/spec-work/marks.ts"
     ],
     "agreed": {
       "by": "user",

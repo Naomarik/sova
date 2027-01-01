@@ -251,25 +251,25 @@
   },
   "§app.settings-dialog/end-review": {
     "by": "the user (Land)",
-    "at": "2026-12-31T16:10:24.798Z",
-    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
-    "recordSha": "fcb5f5e1439cdca2472b21a7413b323bec300391c4b6ad6992b9e4a53cf59a4f",
-    "wordsSha256": "6972856c0a1e6d74fc1217189a07790976e381233b141336b198f9ac3bf6981b",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "a12809b9663fcb5ef7a58f6f1712d640ace1ae61ead868f65311981b049fa7b5",
+    "wordsSha256": "0af101377d83483bde50e3e456e9d4b546a82959d6657f442e4f7e57a5310a54",
     "files": [
       {
         "path": "agents/modes/spec/overview.md",
         "state": "present",
-        "sha256": "30f147d32403abb20b73461bb689cfc6e1e4ff79bb86f7397d38536b2a3778df"
+        "sha256": "4fc622bbf463e3354519de5ade13a6f659147c4f6d1b024e0b248c26d12b075a"
       },
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "6941d6ce055e8aac20e24b0fd3919261cb1f3becc9422986942a1b06bea45f47"
+        "sha256": "3e2d2ab38fea55046f6374b87dd586bc07935d63415a0122646e5f7d2a395742"
       },
       {
         "path": "pi-config/extensions/mode/README.md",
         "state": "present",
-        "sha256": "564f3aa03e02806fd4e80f15360636e7cae55cde807bb2318d7d108f13e0e7bd"
+        "sha256": "8c70bd92710e0fddac868c01dffbb384a063d2f8499919811a895879a8ee452a"
       },
       {
         "path": "pi-config/extensions/mode/end-review.ts",
@@ -279,12 +279,12 @@
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
+        "sha256": "6dba5ae89237bd120a834c00fba74557c13d42b6c21f825afcafa453877fe0e9"
       },
       {
         "path": "pi-config/extensions/mode/prompt.ts",
         "state": "present",
-        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+        "sha256": "aac7fd7f8ff3316a361d92f7deff312495a2f05873fad19ef763040ae4f4f46f"
       },
       {
         "path": "pi-config/extensions/mode/spec-guard.test.ts",
@@ -299,37 +299,42 @@
       {
         "path": "pi-config/extensions/mode/spec-mode.test.ts",
         "state": "present",
-        "sha256": "0cc298c4fec056848845e35e68f3312ea690b99f8df749638c782671e440dfdf"
+        "sha256": "f20b51970b850635e38c15143eee087efcff8aa4d4aa0905a275f96a1585c06a"
+      },
+      {
+        "path": "pi-config/extensions/mode/state.ts",
+        "state": "present",
+        "sha256": "9d43390ee812a9d2e7b2593170698de3d59af2a19dbde476a5c536831ea6f52e"
       },
       {
         "path": "pi-config/extensions/spec/AGREED.md",
         "state": "present",
-        "sha256": "113497d83f3ee401d6772019df3cceaee169b48000a249d78d0e233a5cca1c64"
+        "sha256": "3c391742a6d97e44c2a814fc13b59bfbb7a9e2a6238b6eb22ef3ca3fef154955"
       },
       {
         "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
         "state": "present",
-        "sha256": "9fa1d2e8a87f9d44297daa30448630c40d080209a56c5e5be71d06911fad2cf1"
+        "sha256": "3b098575bb1d56d05e782f2be6226f14b4c070651d2729efc8050fc445df389d"
       },
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "1e0b7986d901666086b3fbe218a74b67eec42be8ee21828f9b171bfb9d90a559"
+        "sha256": "69cb1e754a44d6252ed457cb650c1536e1c0099f963cb9d4a297c98dbe6ca0a4"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
+        "sha256": "81a77aa72ba53865a3a48cdd1250c23e5e144df976ed5d711040423650384802"
       },
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "3004e0997a8fcb81fec7c42657beb7db7f3b2a5de7dacb91ee99e28e18f0233a"
+        "sha256": "56607d8452c0bcbade8f954471125fd5007cb910075907b33b05c0d8ba7def5d"
       },
       {
-        "path": "server/done-check-gate.test.ts",
+        "path": "server/done-mark-review.test.ts",
         "state": "present",
-        "sha256": "12e9008ef921623ea9e8c757d671b3c05474752b5a72d4e37bfd96bb7b241495"
+        "sha256": "3e88e68d5c3fd2b9f4b6b8c8d73bc8eadbccac2d698e6f66a6fc564f4724c820"
       },
       {
         "path": "server/end-review.ts",
@@ -339,27 +344,27 @@
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "165aa604985848e1147b6a40c14b00c41fa996f908a21e313b143b34036282ba"
+        "sha256": "6de18bc8791bc2655ee6128e1db218e566da72489182265d753dac173d1643fc"
       },
       {
         "path": "server/modes/engine-hooks.test.ts",
         "state": "present",
-        "sha256": "0f98ec2c5da8bbd3b37f8383b018cc7db8efdc427ee8d907e16b0d957c9d1274"
+        "sha256": "61dc5dcd4a15b26813c041142bd68108e04fe205dbae082a539574d7b073ab4c"
       },
       {
         "path": "server/modes/engine.ts",
         "state": "present",
-        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
+        "sha256": "87176f490032522c143f5a5d1d7e5c4f626cde9f9aba32ebfcb7c9e01247d12b"
       },
       {
         "path": "server/modes/tests/fixtures/align-flag-off-master.json",
         "state": "present",
-        "sha256": "c04e45f95ec93d89d0b3cec37bb5fdb5897bcbaa95f4c793f62ebfaf9c6b3477"
+        "sha256": "043aed963e566a4cd911e17cfb59d0478749155bbe6948ac139d1815eb900675"
       },
       {
         "path": "server/session-spec.ts",
         "state": "present",
-        "sha256": "11c8ae2b542333093c91f9008c0dca731da4020590784777548cc9dcc36fba10"
+        "sha256": "b3d5eb9399a645f7501b05df49cc22cc2e2f17939e61f69e2ee641959024cb1b"
       },
       {
         "path": "server/settings-owners/helpers.test.helper.ts",
@@ -379,7 +384,7 @@
       {
         "path": "server/settings-proof/bindings/general.test.helper.ts",
         "state": "present",
-        "sha256": "a86c20ba29b07405e69bbb9809b5a46940c6bd2b84d1cc929d9c72bde8d4e0b6"
+        "sha256": "f331667eaefb1a5560e523c2e85d5755466af1e0a83b21253ceec83eb8793c37"
       },
       {
         "path": "server/settings-proof/none.json",
@@ -389,7 +394,7 @@
       {
         "path": "server/settings-proof/read-point-end-review.test.ts",
         "state": "present",
-        "sha256": "345882a23461f18516668d68870158fd5d98b5e3fd813152ca5dce882ab192b2"
+        "sha256": "b32950e16441171d5197bfa7e67ceef7e63a4a95a0dd74404512e9f952709c3e"
       },
       {
         "path": "server/settings-proof/read-points.test.helper.ts",
@@ -407,9 +412,14 @@
         "sha256": "e1514f6cfb3f941b5f014f011818ee92b8db5db4dc3a3234c8fbc3ffd98900d1"
       },
       {
+        "path": "server/spec-review-needed.ts",
+        "state": "present",
+        "sha256": "75fd400e1193b3ba0e113f55409b5da451939de08563123f6eb5cb316a890d5b"
+      },
+      {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
+        "sha256": "08ddbfa845b148d2475a31fe35627dd04c4e79f6102fa98bd9d7b8a527c6aa9c"
       },
       {
         "path": "shared/settings/decl-runtime.ts",
@@ -419,12 +429,12 @@
       {
         "path": "shared/settings/general.ts",
         "state": "present",
-        "sha256": "7b6f11e563e130449eaacef7986299a0d27de6ca3aa6bfe8a325afe78289cd1b"
+        "sha256": "bf26336ffde024b8443a6872ad7900073fc9f052f6bb005a4005dd3db2cd1bee"
       },
       {
         "path": "shared/settings/parity/general.json",
         "state": "present",
-        "sha256": "daef6eb84b19ca5d550c316782b1bbd567b91da129edb3656ba275a5539ad746"
+        "sha256": "aa820756d9daf53d0400a8d0b49099bd9c00b356cb748c767269d3140ec9f19d"
       },
       {
         "path": "shared/settings/stores.ts",
@@ -434,7 +444,7 @@
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "7ddb71383ff97c3a144c4ef1d482ad8c6ae61fe63d984226a3641979c6a53126"
+        "sha256": "651e7e437a1b21dbeab09961eba89f13e6387256039374cef3368904ebd8ed0a"
       },
       {
         "path": "src/components/GeneralSettings.r1.test.helper.tsx",
@@ -469,7 +479,7 @@
       {
         "path": "src/lib/settings-pages/general.ts",
         "state": "present",
-        "sha256": "aba8a3c8abc97fcaefb0f1b31fbf222fea8bb1f49e2ca37ed4c39f60553080fd"
+        "sha256": "8cff0f61b2eb11d9417acb0a18d960d5c426c9b60d0d7af3f46a9232d3c52350"
       },
       {
         "path": "src/lib/settings/find-table.generated.ts",
@@ -477,7 +487,7 @@
         "sha256": "521b1746dba35e6133c37033b9a6fb79bb09c68f7efdec7c05fd550983ebaa65"
       }
     ],
-    "note": "At a5f7f84d0 (tree 4e74550ffc030e56): text unchanged; the changed parts of server/session-spec.ts read the setting as before. The rest not compared again. Read, not run by me. Run by the team on that tree: unit 24,552 pass, the tab's 13 integration files 144 pass, 20 journeys on a throwaway server; the whole changed integration set and the spec extension suite ran green only on the freeze before (72b57576c47fdc1d)."
+    "note": "Two parts. By the result of a reviewer who didn't build it: matches at fc938815a; the reviewer read only the code that changed under it, on top of an earlier matching review. Part of a sentence was added since, on the two cases in which landed work is owed the check again. It rests on the spec writer's own comparison with 0cf4e9f41, by reading the code that decides it. 3 of its listed files changed since; the spec writer read those changes up to 0cf4e9f41 and found nothing that makes its words untrue. Not looked at: the setting changed in a running chat."
   },
   "§app.settings-dialog/experimental": {
     "by": "the user (Land)",

@@ -395,24 +395,28 @@ and offers, the worker registry, and the seen, archive, title and signal stores,
 the groups module.
 
 **Spec tab** (`spec-tab`) is the Spec tab's slowest browser files (§app.subagents-pane/spec-tab):
-the seven that take a whole piece of work through a real server with a scripted model
+those that take a whole piece of work through a real server with a scripted model
 (`server/session-spec-run-browser.integration.test.ts`, and its `-run-more-`, `-run-optional-`,
-`-run-optional-more-`, `-run-cleanup-`, `-run-others-` and `-run-shell-` siblings), and the one that
-pictures every state (`server/session-spec-work-looks-browser.integration.test.ts`), run at a
-landing only when triggered; a release always runs them. Its triggers are what a whole piece of work
-passes through:
+`-run-cleanup-`, `-run-others-` and `-run-shell-` siblings), those that take its review through one
+(`server/session-spec-review-*-browser.integration.test.ts`), and those that picture every state
+(`server/session-spec-work-looks-browser.integration.test.ts` and its `-looks-more-` sibling), run
+at a landing only when triggered; a release always runs them. Its triggers are what a whole piece of
+work passes through:
 
 - the tab's own code (`server/session-spec*.ts`, its shared and page files, the one that draws tables
   included, its styles), and the pane, transcript, alignment card and page signals around it;
-- what a draft changes, as the tab lists it, and what a chat keeps and records for it: the kept copy, its spec activity, changes and reviews, and
-  the session state, mode state and modes engine under them;
+- what a draft changes, as the tab lists it, and what a chat keeps and records for it: the kept
+  copy, the work's own record, its spec activity, changes and reviews, and the session state, mode
+  state and modes engine under them;
 - the align and spec mode files and End review;
 - what says a chat waits for the user, which a card of differences is never in: its row in the session
   list, the message box's counts and the attention digest; and the try of a branch's drafts;
 - the spec core (the draft tools), the subagents extension (the hand-out, a worker's finish, a team's
   question) and what the server reads of workers and their reports;
-- the worktrees extension, worktrees and their readiness, and the merge queue's run, landing and
-  records;
+- what asks for the review before the done mark, who may review, the review tool and its words, the
+  lists of open differences and what a landing tells the work's record;
+- the worktrees extension, worktrees, their readiness and every way one is removed, and the merge
+  queue's run, landing and records;
 - a chat's public share and the relay between computers, because the full run checks that neither ever
   shows the tab;
 - the browser driver `server/tours/browser.ts`, the test setup and the groups module; a package change

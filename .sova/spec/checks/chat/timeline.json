@@ -85,15 +85,15 @@
   },
   "§chat.timeline/jumping": {
     "by": "the user (Land)",
-    "at": "2026-12-31T16:10:24.798Z",
-    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
-    "recordSha": "38e1b913cbf860bfcd363f0f82268872ce3cee6485c83543b9b54f4cc9e254c9",
-    "wordsSha256": "601fc39b93b86429e4c25dcd99d474419b2a95385ddc31c0774dde849944c78b",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "a4cd47ad2c8d1050beb8d43d8203e5386c8165cd2e5600c8aa83a69d311fa33d",
+    "wordsSha256": "139f0114990a6b7fbd8d45a115bef92e2e32933faf69145ea456c03ea95d70cd",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
+        "sha256": "81a77aa72ba53865a3a48cdd1250c23e5e144df976ed5d711040423650384802"
       },
       {
         "path": "server/gallery-tab.integration.test.ts",
@@ -103,27 +103,37 @@
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+        "sha256": "dd5fda24b7e5d025a8a9771d71a114f49eaf6b2b86493c99b8c6dac045f79773"
       },
       {
         "path": "server/session-spec-gap-browser.integration.test.ts",
         "state": "present",
-        "sha256": "b771cfa2996ae021b299ace6c60eea0bcc8d091fc870611cea219546d45667a7"
+        "sha256": "c7a7a1fae74d1685452fa64d2320f4b1fef62cd6b01def83223b9b010ac9c3fd"
       },
       {
         "path": "server/session-spec-needs.ts",
         "state": "present",
-        "sha256": "ab4d89ddf1213cc1df01c149e4370f9711db4de93e27e4944d103df08881265a"
+        "sha256": "f5c278016dee8acc5cc6a8a495a9a58db9dcffb1a9ff7ebcb0bdd396cc0811c3"
       },
       {
         "path": "server/session-spec-page-browser.integration.test.ts",
         "state": "present",
-        "sha256": "49e992d3935b887b432049c223db1b900ebe92221a22eeb09ba2c5a5a314204a"
+        "sha256": "ffe850239c48d21caa25b9d62cd88a5ae6c209717fa69b3ab0c1a4368b9e20f9"
+      },
+      {
+        "path": "server/session-spec-record.ts",
+        "state": "present",
+        "sha256": "df444789eadb92112b4bfcf0f0a3d6e9b03738a4334389fc02976af60bb89380"
       },
       {
         "path": "server/session-spec.ts",
         "state": "present",
-        "sha256": "11c8ae2b542333093c91f9008c0dca731da4020590784777548cc9dcc36fba10"
+        "sha256": "b3d5eb9399a645f7501b05df49cc22cc2e2f17939e61f69e2ee641959024cb1b"
+      },
+      {
+        "path": "server/spec-work/marks.ts",
+        "state": "present",
+        "sha256": "81d74043895746ca78bd733ec4ffc5ee2421654c53fe48211614d485676cb153"
       },
       {
         "path": "server/transcript-rows.integration.test.ts",
@@ -143,7 +153,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
+        "sha256": "08ddbfa845b148d2475a31fe35627dd04c4e79f6102fa98bd9d7b8a527c6aa9c"
       },
       {
         "path": "src/components/ChatView.tsx",
@@ -168,7 +178,7 @@
       {
         "path": "src/components/SessionSpec.tsx",
         "state": "present",
-        "sha256": "6bfd6b6f024d360d4105ffb7ff64741d6cc6ab92db6fa531869b3cceb01ee11b"
+        "sha256": "207209c5b851d3064c36bd7477ed418377199f260cd8fc30bc59161db3aaa454"
       },
       {
         "path": "src/components/SessionTimeline.tsx",
@@ -183,7 +193,7 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "b5a6558a62e3409a93415418ab32123bb659a94537cb4735e0da2ce383f37129"
+        "sha256": "ab900aa360ae6e5d120369b863fba50e6adcb763fd9a2bab890806986c932d63"
       },
       {
         "path": "src/lib/jump-reveal.test.ts",
@@ -226,7 +236,7 @@
         "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
       }
     ],
-    "note": "At a5f7f84d0 (tree 4e74550ffc030e56): text unchanged; Show Reply in an earlier work's list and Open the Reply use the same jump (SessionSpecWork.tsx). The rest not compared again. Read, not run by me. Run by the team on that tree: unit 24,552 pass, the tab's 13 integration files 144 pass, 20 journeys on a throwaway server; the whole changed integration set and the spec extension suite ran green only on the freeze before (72b57576c47fdc1d)."
+    "note": "By the result of a reviewer who didn't build it: matches at fc938815a; the reviewer read only the code that changed under it, on top of an earlier matching review. Its words are unchanged since. None of its listed files changed since."
   },
   "§chat.timeline/marker-runs": {
     "by": "the user (Land)",

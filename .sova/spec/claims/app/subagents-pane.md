@@ -274,17 +274,18 @@ it fades the same, and only then, everywhere.
 
 ## §app.subagents-pane/spec-tab — The Spec tab: how this session used and updated the spec
 
-Session detail's **Spec** tab (§app.subagents-pane/tabs) follows promises, not counts of calls.
-It is one page, in this order: **Needs you**, only when something does; the optional differences, only
-while they can be answered before landing (§app.subagents-pane/spec-tab-differences); one block per piece of work
-(§app.subagents-pane/spec-tab-work); **Read, not changed**; then the notes on missing, failed and
-unverified lookups. Nowhere does it show a percentage or a progress bar. Its words are
-§design.copy-deck/spec-tab.
+Session detail's **Spec** tab (§app.subagents-pane/tabs) follows promises, not counts of calls. It
+is one page, in this order: **Needs you**, only when something does; the optional differences, only
+while they can be answered before landing (§app.subagents-pane/spec-tab-differences); one block per
+piece of work (§app.subagents-pane/spec-tab-work); **Read, not changed**; then the notes on missing,
+failed and unverified lookups. Its one progress bar says how far the review of the work has got
+(§app.subagents-pane/spec-tab-review). Everything else is said in words, each promise's state
+included, and nothing is a percentage. Its words are §design.copy-deck/spec-tab.
 
 **Needs you** is the tab's only block filled with amber, and holds what only you can settle:
 
-- a promise whose newest review is still current and asks for a decision (below): its wording is stale,
-  or the implementation differs;
+- a promise, or an area's heading, with a difference that asks for your decision (below): its
+  wording is out of date, or what was built differs;
 - an open question that names a promise, on one of this chat's open alignments
   (§chat.alignment/card), never one on a card of differences;
 - a worker stopped until you answer, a promise nobody can take
@@ -292,58 +293,81 @@ unverified lookups. Nowhere does it show a percentage or a progress bar. Its wor
   (§app.subagents-pane/spec-tab-agreed).
 
 Each item has a title, one line on why, and one button that goes to its place in the chat
-(§chat.timeline/jumping), where it is answered. A question's item never shows the question's wording:
-its line is fixed, with the alignment's and the question's numbers (al_1 · q3). A worker's review with
-no entry of its own in this chat goes to that worker's finish message here; with no such message
-either, the item has no button and names the worker that reported it. A question and a review about
-one promise in one worktree make one item, which goes to the question while it is open. Nothing is
-answered in the tab. An item leaves once nothing in it needs a decision any more.
+(§chat.timeline/jumping), where it is answered. A question's item never shows the question's
+wording: its line is fixed, with the alignment's and the question's numbers (al_1 · q3). A worker's
+review with no entry of its own in this chat goes to that worker's finish message here; with no such
+message either, the item has no button and names the worker that reported it, or says that it was
+another chat. A question and a review about one promise in one worktree make one item, which goes to
+the question while it is open. A difference from an agreed line names that line, also under
+Differences. One that no promise covers, in an area with no heading yet, goes by its line alone, or
+as the whole journey. Nothing is answered in the tab. An item leaves once nothing in it needs a
+decision any more.
 
-**A review asks for no decision** where what it found is an optional difference
-(§app.subagents-pane/spec-tab-differences) or can still become one. Only in a chat with an agreed list
-on record:
+**A difference asks for your decision** while it is open (§tools.spec-agreed/review-record), but for
+these:
 
-- stale wording or a differing implementation, while the promise's words carry the fixed sentence of
-  §tools.spec-agreed/differences-card: the draft's, those of a follow-up draft with no list of its own,
-  or the official promise's;
-- a differing implementation, while a question on that draft's card of differences that wasn't dropped
-  names the promise;
-- a differing implementation in work with an agreed list, with **End review** on, until the branch is
-  marked done or has landed: the end check and its card come first. **Checked** then says only that it
-  was compared, with a difference the chat may still mend or put on the card. One neither mended nor
-  on the card asks from the mark or the landing on, while the review is still current; a merge by hand
-  with no mark isn't noticed here. Where that draft's card named the promise and every such question
-  was dropped, it asks at once.
+- a question on the card of differences asks about that very difference and wasn't dropped, or with
+  alignment cards off the reply put it to you: it is optional then
+  (§app.subagents-pane/spec-tab-differences). Being about the same promise isn't enough;
+- what was built differs, in work whose promises have to be reviewed (§tools.spec-agreed/check),
+  until the branch is marked done or has landed: the check and the card come first. One neither
+  mended nor put to you by then asks from the mark or the landing on, and one found after a mark
+  that no longer stands waits for the next. With no mark, a branch that was only pushed, or merged
+  by hand with no record of that merge, isn't noticed here;
+- a choice that was left to us came out otherwise than the promise says. That never asks: the chat
+  settles it and lists it in its reply.
+
+One whose question was dropped asks at once, also before the mark. Wording that is out of date and
+that nothing put to you asks at once too, also while the work is being built. In work with no such
+review, **End review** off included, what differs asks at once. A review that matches or couldn't
+check asks nothing, and what the promise's words say never makes a difference ask for less. An older
+review, whose differences have no identity, is never matched to a card's question. So what it found
+can ask again by these rules, also where you answered it on a card of that time.
 
 **A promise's row** has its title (or **Title unavailable**), its full § id with a copy button,
 **New**, **Changed** or **Removed**, each looking different, the worker when a worker did it, and
-its state in words, never as a bar. Wherever the tab shows a title, accessible names included, inline
-code in it reads without its backticks. The states:
+its state in words, never as a bar. Wherever the tab shows a title, accessible names included,
+inline code in it reads without its backticks.
+
+**Its state is two facts, side by side, and neither stands for the other**: whether the version that
+is there now was reviewed and what the review said, and how far the differences open on it are. The
+first is the first of these that holds:
 
 | State | When |
 |---|---|
-| Decision needed | its newest review is current and asks for one |
-| Needs checking | no review of it yet, or its review is out of date and the cause can't be told |
-| Words changed since its check | the promise differs from what was reviewed, whether or not the code does too |
-| Code changed since its check | only the implementation differs from what was reviewed |
+| Draft unavailable | its draft can't be read and it hasn't landed; never counted as reviewed |
+| Landed | it landed, with the proof below |
+| Couldn't read its review | what was recorded of its review can't be read |
 | Couldn't read its code | a code file the comparison needs can't be read; never said as code changed |
-| Draft unavailable | its draft can't be read and it hasn't landed; never counted as checked |
-| Checked | its newest review is current and settled it, or asks for no decision |
-| Landed | it landed, with the proof below, and no decision is open |
+| Words changed since its check | the promise differs from what was reviewed, whether or not the code does too |
+| Code changed since its check | only the code that was read for its review differs |
+| Matches | its newest review is current and found that it matches |
+| Differs | its newest review is current and found that it differs; with nothing open any more, it says that this was settled since |
+| Couldn't check | its newest review is current and couldn't check it |
+| Needs checking | no review of it yet, or its review is out of date and the cause can't be told |
+
+The second is there only while a difference is open on it: **Decision needed** when one asks, else
+how far the one that has got least far is (§app.subagents-pane/spec-tab-differences). So a promise
+can read "Needs checking · 1 difference open", "Matches · Left open" once it says what was built, or
+"Landed · Left open". In work whose done mark needs the review, only a review that counts for it
+gives a state (§tools.spec-agreed/review-team); in any other, the chat's own or its worker's does
+where no assigned one is current. Work marked done before marks asked for a review keeps what its
+older reviews said while that mark stands.
 
 A closed row also says when its draft conflicts, is already current or is being updated. After a
 landing, merging the target in and then rewriting the promise can read as a conflict though it would
-land. A reverted one nobody reviewed has no state. A draft changed after its landing isn't Landed any
-more. Rows come in this order: a decision needed, nobody can take it, a conflict, a difference not
-answered or left open, a difference answered, needs checking for any reason, Checked, Landed, no
-state. A row with several drafts shows the state of the one that comes first in that order; the opened
-row keeps each draft apart. In one worktree a review of the official promise gives way to a later
-review of it in a draft, unless that draft changed it and put it back: only drafts then decide the
-row's state and Needs you, and the old review stays in the history. In a chat with an agreed list on
-record, a review made without naming a draft counts as a draft's when it is newer than that draft and
-no other draft in that folder changes the promise; where several do, it stays a review of the official
-promise. A rewrite of the draft by shell alone after it isn't seen. A closed row never calls a landed
-promise a draft, and says nothing about landing until it has landed.
+land. What the landing itself wrote on a record is no conflict. A reverted one nobody reviewed has
+no state. A draft changed after its landing isn't Landed any more. Rows come in this order: a
+decision needed, nobody can take it, a conflict, a difference open, by how far it has got, couldn't
+check, needs checking for any reason, Differs with nothing open, Matches, Landed, no state. A row
+with several drafts shows the state of the one that comes first in that order; the opened row keeps
+each draft apart. In one worktree a review of the official promise gives way to a later review of it
+in a draft, unless that draft changed it and put it back: only drafts then decide the row's state
+and Needs you, and the old review stays in the history. A review speaks only for the version it
+read. One made without naming a draft read the official promise, so it never makes a draft's wording
+**Matches**, however many drafts change that promise: the draft's wording needs checking until a
+review of the draft itself. A closed row never calls a landed promise a draft, and says nothing
+about landing until it has landed.
 
 Past 25 rows a block shows 25, **Show More**, and filters with counts: All, Decision needed, Differs,
 Reworded, New, Changed and Removed. All holds every row, those of any other kind included. A filter
@@ -357,21 +381,22 @@ later read never hides a change.
 **An opened row** shows the wording change, the stated reason, what still needs checking and the
 history, each once. The wording reads as prose, without the heading line that repeats the title and
 id. With an agreed list, a table in it reads as a table, or as rows of label and text where that is
-too wide, never as raw pipes, with its changes marked by cell or by row; a code block keeps its lines;
-and where 2 wordings are compared, a run of 3 or more unchanged paragraphs, or of 3 or more unchanged
-rows inside a table, folds to one line that opens it. A table's head row always shows, and the wording
-as it is now shows whole. In the history a review that asks for a decision has a warning mark, and
-only one that still stands and settled it has a tick. One that asks for no decision has neither and
-doesn't say that one is needed. The same goes for one that no longer stands and asked for none when it
-was made, as far as the words it reviewed are known, also once its difference is settled.
+too wide, never as raw pipes, with its changes marked by cell or by row; a code block keeps its
+lines; and where 2 wordings are compared, a run of 3 or more unchanged paragraphs, or of 3 or more
+unchanged rows inside a table, folds to one line that opens it. A table's head row always shows, and
+the wording as it is now shows whole. In the history each review shows its result, and nothing says
+whether it asked for a decision at the time. What else each review says is
+§app.subagents-pane/spec-tab-review's.
 
 - **Whose work.** Cover the chat's whole saved active branch and the workers linked there, not a
-  period or just the first edit. Name each actor on their own events in recorded order. A missing
-  worker leaves a gap. A worker's tab omits its parent, siblings and inherited conversation.
-  In a shared checkout put down to an actor only the declarations or records it demonstrably changed,
-  not failed, cancelled or competing writes. The writer can attest to an exact change, even by shell,
-  when recording the reason. Without an agreed list only such recorded changes are rows; with one, the
-  draft says which promises changed (§app.subagents-pane/spec-tab-work).
+  period or just the first edit. Reviews, results, answers and the done mark that needed the reviews
+  come from the work's own record (§tools.spec-agreed/review-record), whatever branch of the chat is
+  on screen. Name each actor on their own events in recorded order. A missing worker leaves a gap. A
+  worker's tab omits its parent, siblings and inherited conversation. In a shared checkout put down
+  to an actor only the declarations or records it demonstrably changed, not failed, cancelled or
+  competing writes. The writer can attest to an exact change, even by shell, when recording the
+  reason. Without an agreed list only such recorded changes are rows; with one, the draft says which
+  promises changed (§app.subagents-pane/spec-tab-work).
 - **Where.** Group the blocks by project when there's more than one. Resolve each activity in its
   own allowed root (§app.spec-lookup/spec-tool), by canonical § id, never by title or filename.
   The same id in two worktrees has two independent histories, even in one project. In one worktree
@@ -416,38 +441,43 @@ was made, as far as the words it reviewed are known, also once its difference is
   Without a reason for that promise, show the change without assigning a motive. Neither a draft's
   overall purpose nor overlap with changed code settles why a particular promise changed.
 
-**Finishing review.** With Spec on, the chat or its writer compares affected promises with what
-was built before landing; the review tool (`spec_review`) is listed only then
+**Finishing review.** With Spec on, the chat or its writer compares affected promises with what was
+built before landing; the review tool (`spec_review`) is listed only then
 (§app.spec-lookup/spec-tool). Update only approved changes and differences shown on the card
-(§tools.spec-agreed/differences-card). Flag pre-existing stale wording and ask
-before rewriting. Bring any shortfall against agreed behaviour to the user for a decision, never
-silently weaken the promise. A changed file alone doesn't prove stale wording.
+(§tools.spec-agreed/differences-card). Flag pre-existing stale wording and ask before rewriting.
+Bring any shortfall against agreed behaviour to the user for a decision, never silently weaken the
+promise. In work whose done mark needs the check (§tools.spec-agreed/check) that comparison is the
+reviewers', and the chat's own doesn't replace it. A changed file alone doesn't prove stale wording.
 
 Save each completed review's finding against the promise's words, record and relevant implementation
-content. **Checked** requires a current **Reviewed update** or **No wording change needed** finding,
-or one that asks for no decision (above); unchanged words alone never say that. Otherwise stale
-wording and an implementation shortfall need a decision. If the promise or its implementation differs,
-even in code alone, or the comparison can't be repeated, the promise needs checking again: the row
-says why where that can be told, and the earlier finding stays in history. An agreement or a landing
-verification note isn't that review.
+content. **Matches** requires a current review that found so on the very version it is said of;
+unchanged words alone never say that. If the promise or its implementation differs, even in code
+alone, or the comparison can't be repeated, the promise needs checking again: the row says why where
+that can be told, and the earlier finding stays in history. Work that has landed and rests is the
+exception: an opened row goes on saying what its review said of the version that landed, whatever
+other work has done to that code since (§app.subagents-pane/spec-tab-review). An agreement or a
+landing verification note isn't that review.
 
 Whether a promise is drafted, checked and landed are separate facts, and an opened row gives each.
-It distinguishes pending, conflicting and already-current work. **Landed** takes a successful queue
-landing for the session whose tab is open and the same worktree, with that run's proof for the
-draft, § and exact baseline and version that landed (§app.merge-queue/run), with or without an agreed
-list. A promise whose record alone gained a decision, an agreement or evidence after its last recorded
-change is still Landed: with the draft there, the landed version's own fingerprint proves it; with the
-draft gone, its exact words and baseline do. A change to details alone has no words to prove it by: with
-the draft gone it has no proof with an agreed list, and without a list only the recorded version's own
-fingerprint. With an agreed list, a promise is Landed when this chat's own landing of that worktree and
-draft names exactly the version the draft has now or, with the draft gone, the fingerprint the chat kept
-(§app.subagents-pane/spec-tab-kept). That holds whether or not its last change is on record, and an
-unrecorded change is put down to nobody. This can cover a worker's change without attributing the
-landing to the worker. A code landing, a landing without its specs, a missing draft or matching
-current text alone doesn't suffice, nor does a draft edited after it landed, where that is on record
-or the draft is still there, a promise only reviewed, or another session's or worktree's landing.
-Without an agreed list, nor do words someone else changed since the last recorded change. An unlinked
-landing is unknown and an unreadable history wasn't read; the opened row says which. This review adds no landing gate and promotes nothing by itself.
+It distinguishes pending, conflicting and already-current work. **Landed** takes a landing that
+named exactly this version of the promise, its record included, for this piece of work. What landed
+is taken from a receipt: the merge queue's own (§app.merge-queue/run) or, for work made official
+without the queue, the one the draft tool's `land` leaves, once the default branch has exactly what
+it wrote (§app.subagents-pane/spec-tab-work). It stays with the work's record, so it reads the same
+once the draft is gone. One that changed after it landed, in its words or only in its record, isn't
+Landed until it lands again; its list of open differences alone changes nothing of that. One that a
+refresh took out of the draft's changes goes on reading Landed (§app.subagents-pane/spec-tab-work).
+A run that failed, a landing without its specs, a branch merged by hand with no such receipt, a
+branch that was only pushed, a missing draft or matching current text certifies no promise, nor does
+a promise only reviewed, or another session's or worktree's landing. That holds whether or not the
+last change is on record, and an unrecorded change is put down to nobody. This can cover a worker's
+change without attributing the landing to the worker. For work from before it had a record of its
+own, the landing for the session whose tab is open and the same worktree proves it by the
+fingerprints the chat has: the whole version's where it kept that, else the exact words and
+baseline, and then it says that it landed as far as its words. Without an agreed list, words someone
+else changed since the last recorded change aren't proved by that. An unlinked landing is unknown
+and an unreadable history wasn't read; the opened row says which. This review adds no landing gate
+and promotes nothing by itself.
 
 **Spec off or unused.** With Spec off the tab says so, and still lists what was read or changed
 earlier. With Spec on and nothing recorded, it says that instead. Where the chat's record doesn't
@@ -455,19 +485,20 @@ say whether Spec is on, the tab claims neither.
 
 **Reading the tab.** Read local details on opening, on **Refresh** and on relevant changes while
 visible (a rewind, a worker finishing, a done mark, a landing moving on while the chat is idle, a
-worktree going away, **End review** switched in this window), not on every insight poll or on a timer.
-Fetch wording only for expanded rows, never in light transcript rows. A refresh keeps those rows open
-and rereads them, and keeps how many rows are shown and the filter, which goes back to All once no row
-is left in it. Opening the tab writes nothing. A remote session isn't requested; a missing or
-unreadable session or one on another host says **Not read** with its reason, never 0. The first load
-shows a skeleton; a failed request gives its reason and **Try Again**. Everything works by keyboard, a row's accessible name carries its state, and nothing
-scrolls sideways, on a phone or in the narrowest pane. The tab doesn't expose raw tool output, and no
-conversation text but what the agreed list, the reports and the card of differences hold themselves.
-It hides this chat's own session ids and checkout paths. In what it shows as written from work with an
-agreed list, it hides every session id and any path it can tell is on this computer; one it can't
-tell from a web address's path stays, and so does `/dev/null`. A promise's own wording keeps its `~` paths.
-Relative references in the wording stay.
-The tab, its saved draft evidence and what is kept from a draft are never served on a public share.
+worktree going away, **End review** switched in this window), not on every insight poll or on a
+timer. Fetch wording only for expanded rows, never in light transcript rows. A refresh keeps those
+rows open and rereads them, and keeps how many rows are shown and the filter, which goes back to All
+once no row is left in it. Opening the tab writes nothing. A remote session isn't requested; a
+missing or unreadable session or one on another host says **Not read** with its reason, never 0. The
+first load shows a skeleton; a failed request gives its reason and **Try Again**. Everything works
+by keyboard, a row's accessible name carries its state, and nothing scrolls sideways, on a phone or
+in the narrowest pane. The tab doesn't expose raw tool output, and no conversation text but what the
+agreed list, the reports, the reviews, the recorded results, questions and answers and the card of
+differences hold themselves. It hides this chat's own session ids and checkout paths. In what it
+shows as written from work with an agreed list, it hides every session id and any path it can tell
+is on this computer; one it can't tell from a web address's path stays, and so does `/dev/null`. A
+promise's own wording keeps its `~` paths. Relative references in the wording stay. The tab, its
+saved draft evidence and what is kept from a draft are never served on a public share.
 
 ## §app.subagents-pane/spec-tab-work — A block of work: where it stands, from the agreed list to landing
 
@@ -484,151 +515,212 @@ open.
 
 **Work without an agreed list.** All the rest of this promise, and everything
 §app.subagents-pane/spec-tab-agreed, §app.subagents-pane/spec-tab-team,
-§app.subagents-pane/spec-tab-differences and §app.subagents-pane/spec-tab-kept say (but that one's
-first paragraph, which holds for all work), is only for work whose draft has an agreed list
-(§tools.spec-agreed/list). Any other work (begun before there were
-lists, a draft that only documents what the code does, work exempt from drafts) shows the head and
-line above and its promises (§app.subagents-pane/spec-tab), and nothing more. It is never called
-incomplete, unchecked or missing anything, and never said to have no list. The one exception is a card
-of differences on record whose list was never saved: its differences still show.
+§app.subagents-pane/spec-tab-review, §app.subagents-pane/spec-tab-differences and
+§app.subagents-pane/spec-tab-kept say (but that one's first paragraph, which holds for all work), is
+only for work whose draft has an agreed list (§tools.spec-agreed/list). Any other work (begun before
+there were lists, a draft that only documents what the code does, work exempt from drafts) shows the
+head and line above and its promises (§app.subagents-pane/spec-tab), and nothing more. It is never
+called incomplete, unchecked or missing anything, and never said to have no list. The one exception
+is a card of differences on record whose list was never saved: its differences still show.
 
-**With a list, the rows come from the draft.** Every promise the draft changes from its base is a row,
-whether or not the change is on the chat's record, and is new, changed or removed as the draft has it.
-One that was in the first wording and that the draft no longer changes is a row too: reverted, removed
-since it was first written, and never counted as changed. Every count, step, filter and sentence here
-uses these rows. For one with no change on record nobody is named as having made it, its history says
-only what is on record, and it needs checking until a review says otherwise.
+**With a list, the rows come from the draft.** Every promise the draft changes from its base is a
+row, whether or not the change is on the chat's record, and is new, changed or removed as the draft
+has it. One that was in the first wording and that the draft no longer changes is a row too:
+reverted, removed since it was first written, and never counted as changed. A promise that landed
+from this folder and that a refresh took out of the draft's changes stays a row as it landed: it
+reads Landed, in the words it has now, also where other work reworded it on the default branch
+since. One that was put back here is none of those. Limits: where other work reworded it, `refresh`
+marks it as a clash, and until the chat has rewritten it it is a change of the draft and asks for
+its review; one put back by a commit on the default branch itself reads Landed after the next
+refresh, as any later rewording does; and such a row has the view since it was first written only
+where its wording moved since. Every count, step, filter and sentence here uses these rows. For one
+with no change on record nobody is named as having made it, its history says only what is on record,
+and it needs checking until a review says otherwise.
 
 **With a list**, the line of counts gives way to one sentence on how far the work has got: listed,
-promises written, reported, checked, marked done, landed. It says only what is on record. It says that
-the promises are official only once every changed promise here has landed, and goes on saying so when
-a later landing rewords them; until then a landed branch keeps the line of counts. A draft that took
-over an earlier one's card (§app.subagents-pane/spec-tab-differences) isn't said to be checked before
-an end check of its own is on record. It adds how many differences were changed and checked again,
-once one was. It never says that all of it is met: a
-check's report is not read for a result. While it is true, one more line says the chat is working, or
-how many workers are running. It stands once, in the block when there is one and above the blocks when
-there are several. With several listed drafts in one worktree the block keeps the line of counts, and
-each draft has its name, its sentence, its steps and its sections. They share one done mark, but for
-one made after it (below): its line stands under each of them as the mark's, and none takes its count,
-or its line as the sentence, for its own. With alignment cards
-off, a draft can therefore read "No open difference on record." while the shared mark's line counts
-some. When that line gives way to something newer is §app.subagents-pane/spec-tab-differences's.
+promises written, results recorded, reviewed, marked done, landed. It says only what is on record:
+while the review runs, how much of it is done; after it, that everything matches what you agreed,
+only when every promise, every agreed line and the journey match and nothing was ever different;
+that nothing is left open, when what differed was accepted, fixed or found by mistake; else how many
+differences are open. It adds how many choices left to us came out differently, and how many things
+couldn't be checked, the journey by its name. Until it has landed it counts this work's own
+differences. Where a promise here still lists an open one of earlier work, or a promise here or its
+area's heading lists one that nothing on this computer has a record of, it says how many from
+earlier work are still open, and then never that everything matches or that nothing is left open.
+One known from earlier work that stands on an area's heading alone isn't counted. The sentence of
+landed work counts none apart. The numbers for each result are in End check alone, where a match is
+said to be with the code: a promise can match what was built and that not be what you agreed.
+Wording that is only out of date is never called a difference from what you agreed. It says that the
+promises are official only once every changed promise here has landed, and goes on saying so when a
+later landing rewords them; until then a landed branch keeps the line of counts. It adds how many
+differences were changed and reviewed again, once one was. While it is true, one more line says the
+chat is working, or how many workers are running. It stands once, in the block when there is one and
+above the blocks when there are several. With several listed drafts in one worktree the block keeps
+the line of counts, and each draft has its name, its sentence, its steps and its sections. One done
+mark covers those it names (§chat.worktrees/ready-to-land), so not one made after it (below); each
+counts its own promises, reviews and differences. No count is taken from the words of the mark: a
+line the chat added to it is shown as its own note.
 
 **The step line** is a quiet row of dots with the current step in words. Closed, that step's fact is
-one line, cut when it is longer, and it leaves out the mark's line when the sentence above already is
-that line; with a card of differences, one of the optional steps below follows it, Fixes once a change
-that no later question took over
-is on record, else Differences. Opened, it lists each step with its fact whole, and its time when one
-is on record. A time is
-when the file it rests on was last written, or when the branch was marked or landed.
+one line, cut when it is longer; with differences, one of the optional steps below follows it, Fixes
+once a change is on record, else Differences. Opened, it lists each step with its fact whole, and
+its time when one is on record. A time is when what it rests on was recorded or last written, or
+when the branch was marked or landed.
 
 | Step | Ticked once |
 |---|---|
 | Agreed list | the list can be read |
 | Promises written | the draft changes a promise |
 | Divided, only when there is or was a division | the division is on record |
-| Built | every changed promise has reports that all say met, a check is on record, or the branch is marked done or landed |
-| End check | the check's report is on record |
-| Marked done | the chat marked the branch done and didn't take it back |
+| Built | every changed promise has a result that it is met as a whole and none that says otherwise (§tools.spec-agreed/reports), or the end check was done, or the branch is marked done or landed |
+| End check | every changed promise and agreed line and the journey have the result the done mark needs (§tools.spec-agreed/check), whether or not they match |
+| Marked done | the branch was marked done and that wasn't taken back |
 | Landed | a landing of this draft is on record |
 
 **A step that happened stays ticked.** For a step, on record is what is there now, or what any copy
 the chat kept of this same piece of work says was there (§app.subagents-pane/spec-tab-kept). So a
 cleanup, a restart, a reopened chat, or a file that is deleted, emptied or can't be read never
-empties a step or takes it off the line: its words say what wasn't kept or can't be read. The
-block's sentence and the counts don't go by this. A step is empty with Can't be read only when no
-copy says that it happened. An empty check's report by itself is nothing on record, though a kept
-copy counts one that holds only blank lines. Built alone can have a dash instead, while there is no
-check, done mark or landing: when a kept copy says there were reports and they are all gone, or one
-is emptied or can't be read, since the chat kept that there were reports, not whether they said met.
-The closed line then stands at Built. With every report there to read it goes by them as they are,
-so a new promise with no report empties it again. Besides a merge by hand (below), three things
-still undo a tick: a done mark the chat takes back, a landing history that can't be read, for as
-long as it can't, and a rewind to before the copy.
+empties a step or takes it off the line: its words say what wasn't kept or can't be read. End check
+too stays ticked when a fix puts reviews out of date: its words then say how many are to be reviewed
+again. The block's sentence and the counts don't go by this. A step is empty with Can't be read only
+when no copy says that it happened. Built alone goes by the results as they are while there is no
+end check, done mark or landing, so a new promise with no result empties it again. Its words say how
+many promises are recorded as met, such as "1 of 5 promises recorded as met", also once something
+else ticked it: that is what was recorded, not what was built. Besides a merge by hand (below),
+three things still undo a tick: a done mark the chat takes back, a landing history that can't be
+read, for as long as it can't, where the work's own record has no landing, and, for a step that
+rests on what the chat itself holds, a rewind to before that. What was recorded of a review or a
+result stays through a rewind (§tools/spec-agreed). A done mark that needed the review, and its
+being taken back, are in the work's record too, so a rewind undoes neither, and every chat on that
+work shows it; one that needed none is known only to the chat that gave it.
 
 A step is ticked only for a fact on record, and a tick never says the result was right. Once a later
 step in this table is ticked, an earlier one with nothing on record is left out of the line, neither
-ticked nor drawn empty: a branch landed without ever being marked done has no Marked done. When End
-check is there at all is §app.subagents-pane/spec-tab-differences's.
+ticked nor drawn empty: a branch landed without ever being marked done has no Marked done. So is an
+End check that was begun and never finished; its section stays. One that can't be read stays and
+says so. When End check is there at all is §app.subagents-pane/spec-tab-differences's.
+
+**Without the draft's own `draft.json`**, missing or not readable, nobody can say which work a
+folder holds. The block says that, and draws no steps of its own. What the record has of work made
+in that folder shows as a line of its own, as earlier work does (below), with its steps ticked as
+they were: nothing that happened is emptied, and nothing is claimed for the draft that is there.
+What was recorded under its name isn't taken for its own, so it has no rows while the file is
+missing, an earlier work's or its own. A limit: where its list names this chat, what such a draft
+had in Needs you, a stopped worker included, isn't there until the file is back.
 
 **A done mark from before a draft was made isn't that draft's.** On a branch marked done earlier, a
 new draft's steps don't start ticked, its end check is owed, and its own Needs you shows. A mark is
-known by its branch's name, so a name used again in another folder can give the first block the
-second's mark.
+its own folder's alone, and one that asked for a review counts only as the work's own record has it.
+Where that record is gone or can't be read, the chat's own saved answer counts, if it names this
+draft. A limit: a mark given before this version, in a chat with two folders on branches of one
+name, counts for both.
 
-**A landing of this draft** is the chat's first landing in that worktree whose proof names the draft
-(§app.merge-queue/run); with none, its first that names no drafts and that you approved after the
-draft was made or, where the approval's time isn't known, that landed after it was made. One that
-names other drafts and not this one never counts. When the merge queue's history has no landing of
-that worktree by this chat at all, it is the worktree's own merge: one the chat recorded, by its time,
-or one only Git shows, which has no time, when the chat's done mark is from when the draft was made or
-later. Two limits: a branch merged by hand and never marked done leaves Landed unticked, and a commit
-made after a merge by hand unticks it. Any other landing on record stays: follow-up
-work never unticks
-Landed, and a landing before the draft was made never ticks it. The optional steps, the section that
-opens by itself and all §app.subagents-pane/spec-tab-differences says of having landed go by it. The
-chip and the block's sentence say how the branch stands now, so they can read otherwise while newer
-work waits, or while the landing history can't be read. The sentence doesn't know a later draft that
-has no agreed list, in the same folder and of the same name: it goes on saying that the promises are
-official, and only the chip shows the newer work. Marked done goes by the record too: it stays ticked
-when the mark is for an older commit than the branch's work now: its fact then says that there is
-newer work since, until that work lands.
+**A landing of this draft** is the first one on the work's own record
+(§tools.spec-agreed/review-record), the merge queue's or the draft tool's own (below), else the
+chat's first landing in that worktree whose proof names the draft (§app.merge-queue/run); with none,
+its first that names no drafts and that you approved after the draft was made or, where the
+approval's time isn't known, that landed after it was made. One that names other drafts and not this
+one never counts. When the merge queue's history has no landing of that worktree by this chat at
+all, it is the worktree's own merge: one the chat recorded, by its time, or one only Git shows,
+which has no time, when the chat's done mark is from when the draft was made or later. Two limits,
+both of a merge only Git shows: with no done mark it leaves Landed unticked, and a commit made after
+it unticks it. Any other landing on record stays: follow-up work never unticks Landed, and a landing
+before the draft was made never ticks it. The optional steps, the section that opens by itself and
+all §app.subagents-pane/spec-tab-differences says of having landed go by it. The chip and the
+block's sentence say how the branch stands now, so they can read otherwise while newer work waits,
+or while the landing history can't be read. A limit: after Sova restarts, until it has read the
+branch again, both can go by an earlier landing of a branch of that name: the chip then says Landed
+though newer work waits, and in a chat that only inherited the worktree it stays so. The sentence
+doesn't know a later draft that has no agreed list, in the same folder and of the same name: it goes
+on saying that the promises are official, and only the chip shows the newer work. Marked done goes
+by the record too: it stays ticked when a draft the mark doesn't name came since, and when the mark
+is for an older commit than the branch's work now: its fact then says that there is newer work
+since, until that work lands. A mark that another chat on this work gave is named as another chat's,
+and whether it still stands is then the work's record's to say: this chat's own row, and so the
+chip, never has it. A limit: the record learns of new work on the branch from the chat that gave the
+mark, so with that chat archived the second chat's page says nothing of newer work and has no bar;
+the words of End check still say how many are reviewed. Another: where a promise was reworded after
+the mark and put back to the very same words, the fact goes on saying that there is newer work.
 
-**A later draft with an agreed list that reuses an earlier one's folder and name** takes over its
-block (§app.subagents-pane/spec-tab-differences): the sentence, the steps, the optional steps and
-the sections are the later draft's. Its Landed is empty until it lands itself, so the optional steps
-can stand in front of it. **The earlier work stays** directly above that step line as one closed
-line of its own, which says it is earlier work and how far it got. Its steps follow the rules above,
-with the landing and the done mark from its own time, before the next draft of the name was made. It
-never has Differences or Fixes: the card of differences and the two optional steps go to the later
-draft, also when every difference on that card was settled before the later draft was made. The
-first work's finished optional steps then leave its line, they are empty on the later draft's until
-it is marked done or has landed, and once the later draft has a card of its own the tab no longer
-shows how the first differences ended. This falls short of what was agreed, that a step that
-happened stays filled and that a reopened chat shows how each difference ended, and it is still
-open: the user has not answered it. The earlier work's landing can be a merge by hand the chat
-recorded, not one only Git shows. Its Marked done gives only the commit, never the mark's line,
-which answers given since may have made untrue. Opened, it lists its steps and its agreed list as
-the chat kept it, to read, with Show Reply as in any kept list. Its promises aren't listed a second
-time, it asks for nothing, and nothing counts it. Several earlier works have one line each, the
-oldest first; one the chat has no copy of isn't shown, and its mark or landing can then stand on the
-line of the one before it. A mark or landing with no known time is on none of these lines, and a
-later draft that doesn't say when it was made has none above it. All this holds in a reopened chat
-too.
+**Work made official without the merge queue** lands by the receipt the draft tool's `land --write`
+leaves in the draft: once the spec on the default branch says exactly what it wrote, and the draft
+still says what it landed and changes nothing more of those promises than this receipt and earlier
+ones say. So a promise whose record was completed after the landing isn't Landed until it lands
+again. The landing's commit and time are those of the first commit on the default branch's own line
+at which the spec says all of it: the merge, where a worktree was merged. That holds for work done
+straight on that branch and for a worktree merged into it alike, and until then nothing reads
+Landed. Sova puts it on the work's record when something is next recorded for the work, at the end
+of the chat's turn with Spec on, and before it removes the worktree, so a merge made outside the
+chat shows after the chat's next turn. Marked done, which such work on the default branch never has,
+is then left out of the line. Limits: nothing is put on record for a worktree merged by squashing or
+with its commits rewritten, where other work changed the same promise or its list of open
+differences on the default branch first, or where a shell deleted the folder first. Nor is it at a
+turn's end for work whose chat never used the review tool, refreshed or not. Nor is it where the
+draft was refreshed before its landing was on record, and the promise's words or record, its
+decisions and named tests included, were changed again in the same turn after its version was last
+saved, or Git no longer has the commit it landed on; the other promises of that landing may then not
+be on record either. Where the draft changes only a promise's words, its record on the default
+branch isn't compared. A landing by the merge queue goes by that run's own receipt, and the default
+branch isn't compared at all.
 
-**Differences and Fixes are two optional steps**, drawn like the others but in a colour of their own,
-set apart by a gap with no line to them, and under a head of their own in the opened list, so an empty
-one never reads as a step left out. With no differences found neither is there.
+**A limit, with the merge queue or without it.** Where a landed work's accepted difference gets its
+decision written and landed again within one turn, and the lists of open differences
+(§tools.spec-agreed/open-findings) aren't written before the draft goes, the difference reads
+"Accepted, not on the promise yet" once the draft is gone, though the default branch has the
+decision.
+
+**A later draft with an agreed list that reuses an earlier one's folder and name** is work of its
+own (§tools/spec-agreed). The block is the later draft's: the sentence, the steps, the optional
+steps and the sections. **The earlier work stays** directly above that step line as one closed line
+of its own, which says it is earlier work and how far it got. Its steps follow the rules above, with
+the landing and the done mark from its own time, before the next draft of the name was made. **It
+keeps its own Differences and Fixes steps**, in their colour, and how each of its differences ended:
+a card, a difference, an answer and a review belong to the work they were made for, and none of them
+moves to the later one, which has the two steps only for differences of its own. The earlier work's
+landing can be a merge by hand the chat recorded, not one only Git shows. Its Marked done gives only
+the commit. Opened, it lists its steps, its differences with how each ended
+(§app.subagents-pane/spec-tab-differences), and its agreed list as the chat kept it, to read, with
+Show Reply as in any kept list. Its promises aren't listed a second time. It asks for nothing in the
+tab, and nothing counts it; one of its questions still open can be answered on its card. Several
+earlier works have one line each, the oldest first; one the chat has no copy of isn't shown, and its
+mark or landing can then stand on the line of the one before it. A mark or landing with no known
+time is on none of these lines, and a later draft that doesn't say when it was made has none above
+it. All this holds in a reopened chat too.
+
+**Differences and Fixes are two optional steps**, drawn like the others but in a colour of their
+own, set apart by a gap with no line to them, and under a head of their own in the opened list, so
+an empty one never reads as a step left out. With no difference for you to settle neither is there;
+one the chat fixed before you were asked isn't one.
 
 | Optional step | There while | Ticked once |
 |---|---|---|
-| Differences | a card has a difference that wasn't dropped or, with no card, the mark counts some | none on the card is unanswered, or answered but not applied; never without a card |
-| Fixes | a difference on the card is unanswered, or answered but not applied, or a change is on record; so it goes only once all are settled without a change | Differences is ticked, and every change on record was checked again and matches, but for one that a later question took over |
+| Differences | the work has a difference that was put to you, on a card or in a reply, and its question wasn't dropped | every one is answered, and each accepted one is on its promise's record; an answer you haven't released isn't one yet |
+| Fixes | Differences isn't ticked, or a change was asked for; so it goes only once all are settled without a change | Differences is ticked, and every change asked for was made, reviewed again and matches |
 
-A change that still differed is **taken over** by a question on the same promise asked after that was
-found, and not dropped: that question then speaks for it. Two differences of one promise that were
-both on the card before never take each other over. Neither step is ticked before this draft is marked
-done or has landed. Until then, on a card taken over from an earlier draft
-(§app.subagents-pane/spec-tab-differences), an answer or a change recorded before this draft was made
-doesn't move them in front of Landed either. **They stand in the order
-it happens**, so that of these three an empty step never comes before a ticked one:
+A change that still differed after its new review is a second round of the same difference, so its
+question stands open again and unticks both; a new question about another difference never hides
+that. An answer from before Sova recorded what became of it, where that isn't known, counts as
+answered and unticks nothing. Neither step is ticked before this draft is marked done or has landed.
+**They stand in the order it happens**, so that of these three an empty step never comes before a
+ticked one:
 
 - before this draft has landed, in front of Landed once Differences is ticked or a change is on
   record, otherwise after it;
 - once it has landed, in front only when each one shown is ticked and the newest answer, dropped
-  question or recorded step of a change is older than your approval of that landing (the merge itself,
-  where none was
-  given), otherwise after it;
-- after it, too, when one of those times isn't known or the landing history can't be read.
+  question, fix or new review of one is older than your approval of that landing (the merge itself,
+  where none was given), otherwise after it;
+- after it, too, when one of those times isn't known, or the landing history can't be read and the
+  work's own record has no landing.
 
 **The sections** come in this order, each folded to one line with its count: Differences, What you
 agreed, Promises, Team, End check. One with nothing to say isn't shown, and one whose head says all
 there is doesn't open. One opens by itself: Differences while one is unanswered and this draft
 hasn't landed, otherwise Promises, or What you agreed while no promise is written. What you open or
-fold stays so when the tab reads again. The list, the division, each report, the check and the
-card's words are read only when their section or row is opened. One that can't be read says so with
-why, and one over 256 KB is too long to show, never cut without saying so.
+fold stays so when the tab reads again. The list, the division, each report, what each review says
+and the card's words are read only when their section or row is opened. One that can't be read says
+so with why, and one over 256 KB is too long to show, never cut without saying so. While a file of
+the draft can't be read, the head of Promises says that, never a count. A limit: the block's
+sentence and End check's count can be wrong meanwhile.
 
 ## §app.subagents-pane/spec-tab-agreed — What you agreed: the list as written, in the tab
 
@@ -638,11 +730,17 @@ that session ids, and paths it can tell are on this computer, are hidden
 (§app.subagents-pane/spec-tab). It is read there and changed only
 through the chat.
 
-- **Each line** has its number, whether you said it or accepted it, and its words. A citation it opens
-  with in the usual form moves whole to the small line that says which, and the words follow; a line in
-  any other form stays as it is. A heading of the list's own that says the same as the section's isn't
-  said twice. The tab doesn't judge whether a line is right, whether the reply it cites says that, or
-  which promise answers it.
+- **Each line** has its number, whether you said it or accepted it, and its words. A citation it
+  opens with in the usual form moves whole to the small line that says which, and the words follow;
+  a line in any other form stays as it is. A heading of the list's own that says the same as the
+  section's isn't said twice. A line shows in full and keeps its number whatever words your quote
+  holds and wherever it wraps: words in it that read like the list's own header, heads or numbers
+  are still your words, and the lines after it keep their Show Reply. The limits, a quote that
+  copies a whole header line exactly and a quote with an unpaired mark, are
+  §tools.spec-agreed/list's. A code block in the list is text to read, never a header, a line or an
+  item of Needs you; one that never closes is no code block (§tools.spec-agreed/list). The tab
+  doesn't judge whether a line is right, whether the reply it cites says that, or which promise
+  answers it.
 - **A replaced line** stays, struck through and dimmed, and is counted apart from the lines that
   stand. A line replaced only in part reads as it was written.
 - **Left to us** and **Needs you** have small heads of their own. A line saying when more was added
@@ -677,30 +775,37 @@ on a public share; the chat's own messages, where the list was first shown, foll
 ## §app.subagents-pane/spec-tab-team — Who has each promise, what they reported, and how the wording moved
 
 **The team section** shows how the work was divided (§tools.spec-agreed/division) and one line per
-report (§tools.spec-agreed/reports): whose it is, how many promises it covers, how many it says are
-met, and the live status of the one running worker of that name, when there is exactly one; it can be
-of a later round. The division and each report open as written. A report with nothing in it yet says
-so. Past 50 reports the first 50 by file
-name are read, and the section says so. A chat that worked alone has neither, and nothing says they are
-missing.
+worker that reported or recorded a result (§tools.spec-agreed/reports): whose it is, how many
+promises it covers, how many its worker recorded as met, and the live status of that worker. The
+division and each report open as written. A report is that worker's whose file Sova gave it, by that
+path and never by the name in it; any other report has a line of its own under its file's name.
+Where a folder and a draft's name used again gave one file to several workers, it is the one's who
+recorded a result in this work; with none or several of those it goes by its file's name too. A
+report with nothing in it yet says so, and so does a worker with a report and no recorded result.
+Past 50 the first 50 by name are read: the head gives the real number, and the section says how many
+aren't shown. A chat that worked alone has neither, and nothing says they are missing. The reviewers
+aren't here: they are under End check (§app.subagents-pane/spec-tab-review).
 
 **On a promise's row**, after what every row has:
 
-- **Who has it**: the names on the reports that cover it, at most 2 and then how many more. Those the
-  division's line for the promise names come first, a worker that took over from one of them included.
-  The opened row names them all, and adds the division's own line for it.
-- **says met** only when every report that covers the promise opens its answer with yes as a whole
-  sentence; evidence may follow it. Anything else (a no, a yes with a condition or a limit in the same
-  sentence, only a part, no answer, a report in another form, a section shared by several promises) is
-  **reported**, and while one of the work's reports can't be read no row says met.
-  Neither ever reads "Met": it is a worker's own word, not a check. With no report on it the row says
-  nothing about one.
-- **A report with no section of its own for any promise** covers the promises named above its first
-  section, always as **reported**, never says met.
+- **Who has it**: the names on the results and reports that cover it, at most 2 and then how many
+  more. Those the division's line for the promise names come first, a worker that took over from one
+  of them included. The opened row names them all, and adds the division's own line for it.
+- **What they recorded**: met, partly met, not met or stopped, always with the worker's name, since
+  it is that worker's own word and never a review. Met is only for a result on the whole promise. A
+  result on a part says that it is one, and parts never add up to met. With several, the least far
+  leads. Once a review of the promise is on record, the row's state is the review's and the results
+  are in the opened row.
+- **No result recorded** is said of a promise a report covers and no result does, an older report
+  with its own line on what was met included. A report with no section of its own for any promise
+  covers the promises named above its first section. Nothing in a report's words is read as a
+  status.
 - **How its wording moved**: reworded since it was first written, added after the first wording, or
-  removed since (§tools.spec-agreed/first-wording). It is the comparison the draft tool makes, so the
-  two never disagree. Unchanged wording says nothing, and so does work whose first wording wasn't
-  saved. The tab doesn't say why wording moved or whether the meaning did.
+  removed since (§tools.spec-agreed/first-wording). It is the comparison the draft tool makes, so
+  the two never disagree. Unchanged wording says nothing, and so does work whose first wording
+  wasn't saved. A limit: one that landed and that a refresh took out of the draft's changes,
+  reworded after that, reads as added after the first wording. The tab doesn't say why wording moved
+  or whether the meaning did.
 
 **The opened row** has three views of the wording, in place of Changes, Before and After: since it was
 first written, only where that was saved; since the draft began; and as it is now. Then what each
@@ -709,214 +814,264 @@ the check is drawn like one in the wording (§app.subagents-pane/spec-tab).
 
 **Two things here need you**, and lead the tab (§app.subagents-pane/spec-tab):
 
-- **A stopped worker**, whose newest answer, or its team's question to the chat, opens by saying what
-  it stopped on (§tools.spec-agreed/stop-and-ask). The item names the worker and the agreed line or
-  promise, and goes to that message, or has no button where this chat has none. It leaves once the chat
-  has sent that worker anything after it, whether or not that was your answer, or once the work has
-  landed. A stop from before a draft was made is never about that draft. A question that doesn't open
-  that way isn't recognised, and the tab doesn't say so.
-- **A promise nobody can take**, when the division's line for it says nobody. The item shows that line
-  as written and goes to the end of the chat, where you answer. It leaves when the line changes, and
-  when the branch is marked done or has landed. A worker's own tab never has it.
+- **A stopped worker**, one that recorded that it stopped with a question
+  (§tools.spec-agreed/stop-and-ask). The item names the worker and the agreed line or promise, gives
+  its question cut to one line, and goes to the first message that worker finished with after it
+  stopped; until there is one it has no button. Two limits: nothing is recorded of the message it
+  asked in, so for a worker that was killed after its question that first message can be its failure
+  report; and for a member of a team, whose question reaches the chat in the team's own message,
+  there is no button. The item still gives the question and who asked. It stays until that question
+  is recorded as answered or withdrawn: no other message to that worker takes it away, and neither
+  does the landing, so one the chat never ended still shows then. A question about one piece of work
+  is never about another. One that was asked only in words, with nothing recorded, isn't an item,
+  and the tab doesn't say so.
+- **A promise nobody can take**, when that is recorded (§tools.spec-agreed/division). The item gives
+  why, cut to one line, and goes to the end of the chat, where you answer. It leaves in the same way
+  as a stopped worker's question. A worker's own tab never has it.
 
-## §app.subagents-pane/spec-tab-differences — The end check, and differences you may look at or leave
+## §app.subagents-pane/spec-tab-differences — Differences you may look at or leave
 
 Differences from what you agreed (§tools.spec-agreed/differences-card) are read in the tab and
-answered in the chat. Looking at them is optional: they are never in Needs you, never amber, and never
-hold a landing. A review that finds only such a difference asks for no decision either
-(§app.subagents-pane/spec-tab).
+answered in the chat. Looking at them is optional: they are never in Needs you, never amber, and
+never hold a landing. That is so only for a difference the card asks about, or the reply with
+alignment cards off, by its identity; any other goes by §app.subagents-pane/spec-tab, also on a
+promise the card names.
 
-**The optional block**, plain and without a fill, sits under Needs you while a card of differences has
-unanswered questions and the draft hasn't landed (§app.subagents-pane/spec-tab-work), marked done or
-not. It says how many differences there are, how many are answered once one is, and that you can
+**The optional block**, plain and without a fill, sits under Needs you while the work has
+differences put to you and not answered and hasn't landed (§app.subagents-pane/spec-tab-work),
+marked done or not. It says how many there are, how many are answered once one is, and that you can
 answer them, tell the chat to go ahead, or land as it is: what you leave stays on record as open,
-never as accepted. Its one button goes to the card. Once the draft has landed it is gone, but for a
+never as accepted. Its one button goes to the card. Once the work has landed it is gone, but for a
 card whose block of work can't be told: that one stays while it is open and has a question with no
 answer. After a landing a quiet line in the block of work says how many are not answered, with a way
-to the card. It is there only while the card is open and one of its
-questions has no answer.
+to the card, while the card is open and one of its questions has no answer.
 
-**Two counts, two words.** **Not settled** is the total: the differences not answered, those answered
-but not applied, and those whose change isn't yet checked again and found to match, but for one that a
-later question took over (§app.subagents-pane/spec-tab-work). So the Differences step can be ticked
-while some are not settled. **Not answered** is only the
-questions still open on the card. Once the
-branch is marked done, the block's sentence and the section's head give the first, and the step and
-the quiet line the second. A count in the mark's line is the total only while nothing on the card or
-in its promises is newer than the mark. Newer is an answer, a dropped or new question, a new card, a
-recorded step of a change (sent back, fixed, checked again), or a
-recorded change to a promise: the total is then counted from the card and the promises, and the mark's
-older line gives way to the tab's own sentence. A promise rewritten only by shell, with nothing
-recorded, isn't seen, and the mark's count then stays until something newer is on record or the branch
-is marked again. Several listed drafts in one worktree each count for themselves, never by the mark
-(§app.subagents-pane/spec-tab-work).
+**Two counts, two words.** **Open** is every difference that isn't settled yet, whatever its answer:
+a choice left to us isn't one. **Not answered** is only those put to you with no answer yet. Once
+the branch is marked done, the block's sentence and the section's head give the first, the sentence
+with those of earlier work apart (§app.subagents-pane/spec-tab-work), and the step and the quiet
+line the second. Both are counted from the records each time, never from the words of the mark or of
+a promise.
 
-**The Differences section** has one entry per question on the card: its topic, its promise and the
-card's own words, with what was asked and the options. The entries start open when there are 3 or
-fewer, and folded when there are more. An entry's state is one of:
+**The Differences section** has one entry per difference: its topic, its promise and, when opened,
+what was agreed, what was built, why and what it costs, then the question and its options as the
+card has them. The entries start open when there are 3 or fewer, and folded when there are more.
+Those the chat fixed before you were asked come last, under a line with their count, and after them
+those found by mistake. An entry says how far it got:
 
 | State | When |
 |---|---|
-| Not answered | the question is open and the draft hasn't landed |
-| Left open | it is still open and the draft has landed; when the draft's list was never saved, another draft's landing in that worktree can also make it read so |
-| Answered | with the answer as the card has it, and when it is on the promise's record, that too |
-| Answered, not applied | it has an answer with no change recorded for it, and the promise still says the difference isn't settled (below) |
-| Being changed | the change you asked for went back to be made |
-| Changed, not checked again yet | it is fixed |
-| Changed and checked again | the second check found that it matches what was agreed |
-| Changed · the chat says it was checked again | the same, but the check's report is known to be older than the fix |
-| Checked again: it still differs | the second check found that it doesn't |
-| Dropped | the chat dropped the question, with why |
+| Found | it is open and not put to you yet |
+| Not answered | its question is open and the work hasn't landed |
+| Left open | its question is open and the work has landed |
+| Answered, waiting for your go-ahead | it has an answer you haven't released (§chat.alignment/worker-handoff) |
+| Accepted, not on the promise yet | you accepted it and released that, and the decision isn't on the promise's record yet |
+| To be changed | you asked for a change and released that, and nobody has it yet |
+| Being changed | the change was given to someone, named where that is known |
+| Changed, not reviewed again yet | its fixer recorded the fix |
+| Reviewed again: it still differs | a later review found it again, and says which round this is; its question is open for it |
+| Accepted | the answer is on the promise's record, which settled it; on an area's heading, or where the promise is gone, you released it |
+| Changed and reviewed again | a later review found it settled |
+| Fixed before you were asked | a later review found it settled, and it was never put to you |
+| Found by mistake | another look found that it was no difference, with why and who said so; it is no longer open (§tools.spec-agreed/review-record) |
+| Dropped | the chat dropped the question, with why. It stays open until a review settles it, and asks at once (§app.subagents-pane/spec-tab) |
+| Open, details not on this computer | the promise lists it and nothing here has a record of it |
+| It isn't known whether this was applied | an answer from before Sova recorded which difference a question is about |
 
-**How far a change got** is said only from the card's own record
-(§tools.spec-agreed/differences-card), and only for the answer the card has now. The opened entry
-gives your answer, when it was fixed and checked again, as the chat recorded it, and by whom where
-that is exactly one of this chat's workers. The tab can't tell that the worker named did it. The
-time of the check's report is the one on disk, else the one the chat's newest copy has
-(§app.subagents-pane/spec-tab-kept), and on a card taken over from an earlier draft, before this one
-has a report, that one's; a later work's own report counts too when that work changes the same
-promise. So a match found for a fix made on another branch once the draft is gone reads **Changed ·
-the chat says it was checked again** until that later work, which changes the same promise, has a
-check's report of its own written after the fix; if that work's draft had no agreed list, it reads
-so again once its worktree is gone. With no time known a match reads **Changed and checked again**,
-as the chat recorded it. The block's sentence counts only those that read so. A change with nothing
-recorded reads **Answered** or **Answered, not applied**.
+Each state goes by what was recorded for that difference and the round it is in: your answer and
+whether you released it, who has the change, the fix, and the review made after that fix. A review
+counts for a difference only when it names it, so another piece of work's review or report never
+does, and a new question on the same promise takes nothing over. Where a question nobody has
+answered is pointed at another difference, the one it left counts as no longer asked about and is in
+Needs you, unless another question asks about it. An opened entry gives your answer, when it was
+fixed and reviewed again, and by whom. One settled after the mark says so at once, though the
+promise's own list, and so the project's Spec page, has it until that lands
+(§tools.spec-agreed/open-findings). One that later work settled says so with "not landed yet" until
+that work has landed, and is open again when that work is thrown away first.
 
-**Whether a promise still says a difference isn't settled** is read from words that can be read now:
-the draft's own or, where those can't be and the draft has landed, the official promise's. While they
-say so an answer can be not applied even when it is on the promise's record; so one already landed can
-read so again when another branch later lands that promise with an open difference of its own. Where
-the draft's own
-can't be read, and it hasn't landed or the official ones can't be read either, what the chat last kept
-decides (§app.subagents-pane/spec-tab-kept), and then only for an answer that isn't on the promise's
-record.
+**Every round stays.** When a change still differs, the entry shows the earlier round, its answer,
+its fix and what the review found, and the new one under it. A later difference is one more entry,
+and so are those of a second card in an older chat, the older card's first. None hides another. One
+of another piece of work that this one's promises carry is told of on its row; it has an entry here
+only where a card of this work asks about it, or where nothing on this computer has a record of it.
+When the card has changed between two readings, the tab reads again rather than show one question
+beside another's state. Until that second reading ends, a section's head can be newer than the
+entries under it.
 
-One promise can have several differences. When it can't be told which of their answers isn't applied,
-each reads **Answered**, and the count of those not settled still has it.
+**An older difference**, one whose question names no recorded difference, shows its answer and any
+step the card has for it as they were recorded. Whether the answer was applied isn't known, and the
+tab says that: it never works it out from the promise's words, and it isn't counted as open.
 
-A draft can have several cards. The newest with an open question speaks for its block, else the newest
-that wasn't dropped; an older one with open questions shows only in the optional block.
+The answer is the option you picked or the words the chat recorded, never a verdict of the tab's
+own. The promise's row says it differs and how far the one of its differences that has got least far
+is. A row with none open says nothing about it.
 
-The answer is the option you picked or the words the chat recorded, never a verdict of the tab's such
-as accepted. The promise's row says it differs and, for the one of its differences that has got least
-far, whether that is not answered, left open, answered, or how far its change got. A row with no
-difference says nothing about it.
+**The card is known by its mark** (§chat.alignment/document), and belongs to the work it was made
+for, by that work's own identity (§tools/spec-agreed): a later draft never takes it, also with the
+same name in the same folder, on a follow-up branch or not. A card marked before works had an
+identity belongs to the newest draft of its name made before the card. Any other card, one from
+before there was a mark included, whatever its title, is an ordinary alignment everywhere in Sova,
+with its questions in Needs you (§chat.alignment/session-mark).
 
-**The card is known by its mark** (§chat.alignment/document), never by its title alone. One made
-before there was a mark counts only when its title has that form, every question left on it names a
-promise, and exactly one of this chat's drafts made before the card has a check's report. Any other
-card is an ordinary alignment, with its questions in Needs you. A card belongs to the newest draft
-of its name made before the card, so a later draft of that name, as on a follow-up branch, doesn't
-take it. The exception is a later draft in the very folder where the earlier one was: it takes over
-the block and its card, settled or not, until it has a card of its own, which then speaks. What you
-then see is §app.subagents-pane/spec-tab-work's; the earlier work's own line there never has the
-card. When it doesn't change the promise a question is about, an answer not applied yet reads just
-**Answered**. Of two copies of one draft in two folders, the one with the check's report has the
-card.
+**With align off** there is no card: the differences come in the chat's reply. The tab says the same
+as with one, the optional block, each difference and how it ended, every round, both counts and both
+optional steps, since all of it is on record. You still answer in the chat. An answer shows as the
+chat recorded it from your reply, and the button goes to the reply that showed the differences, once
+there is one; it stays after the landing, and in a reopened chat whose worktree is gone. With no
+such reply on the branch on screen there is no button, and nothing more is said.
 
-**With align off** there is no card: the differences come in the chat's reply. Until the draft lands
-the optional block says the end check has run and that any differences come there. The Differences
-section says so for as long as it is there, and both have a button to that reply: the chat's first
-after this draft's first done mark whose line gives a count, since the chat marks and shows them in
-one turn; a chat that marked done only after the answers is taken to its reply after that mark.
-Before there is such a mark, its first after the check's report was last written. The section keeps
-the button before and after the done mark, after the landing, and in a reopened chat whose worktree
-is gone (§app.subagents-pane/spec-tab-kept). When the check's report was there by a kept copy and is
-now deleted, emptied or half deleted with its folder, the block, the section and the button stay as
-they would with the report there, and the reply is found by the newest time any copy has for it,
-which can be when it was overwritten with blank lines only. With no such reply on the branch on
-screen there is no button, and nothing more is said. The tab can't list the differences, count them
-or say which are answered or changed. Once the branch is marked done it shows the mark's own line,
-with its count when that line gives one. An answer applied after the landing takes no mark, so that
-count then stays, and the reply holds what is true.
+**With End review off** (§app.settings-dialog/end-review) and neither a review with a difference nor
+a card on record, there is no End check, Differences or Fixes, as a step or a section, and one small
+line says why. Whatever is on record still shows with the setting off.
 
-**The end check** (§tools.spec-agreed/check) shows its report whole, as written, with when it was
-last written, whether that was after the last fix the card records, where that can be told, and what
-the mark says wasn't checked. That last fix can be told of another report than the one shown, by the
-rule above, also when none is there. The tab doesn't say who ran it, whether one is running, or any
-number or result taken from it. While a check is owed and the branch isn't marked done, the section
-says none is on record yet, but never when a copy the chat kept says there was a report: its head
-then says that it wasn't kept, marked done or not. Once the branch is marked done, a check that
-never was isn't mentioned.
+## §app.subagents-pane/spec-tab-review — The end check: how far the review has got, and who signed what off
 
-**With End review off** (§app.settings-dialog/end-review) and neither a check nor a card on record,
-there is no End check, Differences or Fixes, as a step or a section, and one small line says why.
-Whatever is on record still shows with the setting off.
+**The End check section** says how far the review of the work has got (§tools.spec-agreed/check).
+Its head has the tab's **one progress bar**, from when the review has begun until nothing is
+missing: how many of the changed promises, the agreed lines and the journey have a result that
+counts for the version that is there now, of how many, with the same said in words beside it, such
+as "31 of 43 reviewed". Before that it says "None on record yet", with no bar. A review that was
+made and is out of date isn't counted, so a fix can move it back. Once every one has its result, and
+again once the branch is marked done or has landed, the head says so in words with no bar. The bar
+is back when new work takes the mark back before the landing and a review is owed. A limit: where
+the chat has no row for the branch, a mark it once gave counts as standing, so there is no bar.
+
+Opened, it has, all in words:
+
+- **the results**: how many promises match the code, differ, couldn't be checked and are to be
+  reviewed again;
+- **the groups** (§tools.spec-agreed/review-division), one line each: how many promises, how many of
+  them are reviewed, who reviews it, and how it stands now: that reviewer is running, is between two
+  turns or has ended, or the group waits for one, also when the work was taken back from who had it.
+  An area with several reviewers says how many people review it, not in how many groups it is, and a
+  group flagged as too large says why. One reviewer alone has one line and no groups;
+- **the agreed lines**, how many have a result; and each one that differs, couldn't be checked, is
+  to be reviewed again or has none;
+- **the links between groups**, and how many of them the last reviewer checked;
+- **the journey as a whole**, with its result.
+
+A group whose promises have all landed and left the draft's changes isn't listed. A limit: while a
+second look is cut short with the agreed line as the half left, that line still counts here as
+reviewed, though the head has it among those to review again.
+
+With **End review** on and nothing begun, it says that no review is on record yet. A summary the
+review's coordinator wrote opens as written, and nothing is taken from it. An end check from before
+reviews were recorded shows its report the same way, whole and with when it was last written, and
+says that no result was recorded for each promise. What the chat said it didn't check shows as the
+chat's own note. While Sova can't read the record it says so, with no count and no bar. Where a
+newer version of Sova wrote part of it, the section says that this part isn't shown.
+
+**Landed work rests.** Its end check, and an opened row of its promises, keep each result it landed
+with, whatever other work changes in that code afterwards, and the counts are the done mark's, else
+what its review had come to when it landed. So an opened row can say Matches beside Landed: that is
+about the version that landed. It rests exactly while the done mark asks for no review of it, or
+with **End review** off would ask for none (§tools.spec-agreed/check), and asks for its reviews
+again when the mark does. While it rests the section shows what was reviewed and landed: that agreed
+list, those counts and those results, never an old result for a list or a promise as it is now.
+Where a done mark that still stands was given after its last landing, it shows the work as of that
+mark instead, with that mark's counts; a mark that was taken back isn't used. A limit: where a mark
+given after the landing is taken back, by new work or by the chat, this section and the review
+tool's `status` go back to what the work landed with, and stay so, also once the branch is marked
+again or the draft is gone. They can then say that fewer parts are reviewed than are, and that the
+journey is to be reviewed again, though no review is owed. An agreed line added after the mark and
+landed with it, as an accepted answer adds one, is owed its review at the next mark while the draft
+is there; once the draft is gone the line shows the review made of its words since, or that they
+have none, is left out of the head's count, and neither it nor the journey is asked for. Where the
+counts it landed with can't be told, it names no count, no bar and nothing to review again; the
+reviews on record can still be opened. Work that landed before its review was whole shows how far it
+had got, such as "2 of 5 reviewed", with no bar, and asks for nothing. A refresh that only takes
+what landed out of the draft's changes ends nothing, the journey included. Two limits: where the
+landing isn't on the work's record, such as one merged by hand without the draft tool, or isn't
+there yet, before the chat's turn has ended, it doesn't rest, and End check compares with what is
+there now; and the mark doesn't look at code that changed after the landing, so where the same work
+changes its own, and not as a recorded change for one of its differences, that asks for nothing
+either.
+
+**Signed off.** An opened promise has its reviews, newest first. Each says when, who reviewed it and
+for whom (the review team, the one reviewer, the chat itself, another chat, or another worker),
+which wording they read (as it is now, or an earlier one), the result, and what was tried: ran a
+test, ran it, or read the code. One that doesn't count for the done mark says so
+(§tools.spec-agreed/review-team). Each difference it found has what was agreed, what was built, why
+and the cost, with every round and how it ended (§app.subagents-pane/spec-tab-differences). An
+agreed line's reviews open the same way from End check. An older review says that what was tried,
+and which wording was read, weren't recorded.
+
+**Going back in the chat's history** takes no review away: a promise needs a new one only when its
+words or its code changed.
 
 ## §app.subagents-pane/spec-tab-kept — Reopening: what the chat keeps after its worktree is gone
 
-Keep changes, reasons and reviews in active-branch session state (§app.harness/state)
-for the session's lifetime, even after draft cleanup. Show known ids and report missing drafts,
-wording or history. A removed worktree whose changes all landed is missing nothing. Backfill only
-from surviving evidence, never today's wording. Empty sessions, failed or cut reads and skipped
-specs never look complete. Outside a project show activity unlinked.
+What the chat and its workers changed in a draft stays in active-branch session state
+(§app.harness/state) for the session's lifetime, even after draft cleanup. The reasons given for a
+change, the reviews and the results are in the record Sova keeps of the work
+(§tools.spec-agreed/review-record), or, from before there was one, in the chat. Show known ids and
+report missing drafts, wording or history. A removed worktree whose changes all landed is missing
+nothing. Backfill only from surviving evidence, never today's wording. Empty sessions, failed or cut
+reads and skipped specs never look complete. Outside a project show activity unlinked.
 
-**What you agreed is kept with the chat.** After the worktree or the draft is removed, a reopened
-chat still shows the agreed list as it last stood, your quoted words included, and each difference
-with its answer as the card has it and how far a change got, or that it has none or was dropped, but
-where a later draft of the same folder and name has a card of its own
-(§app.subagents-pane/spec-tab-work). The card and all it records are already part of the chat, and
-so are the done mark and its line. With align off the differences were only ever in the chat's
-reply, so what stays is that reply, the button to it and the mark's line. The step line keeps its
-order and its ticks (§app.subagents-pane/spec-tab-work): what they go by is in the chat and in the
-merge queue's history.
+**What you agreed stays to be read.** After the worktree or the draft is removed, a reopened chat
+still shows the agreed list as it last stood, your quoted words included, and each difference with
+every round and how it ended, an earlier work's of the same folder and name included
+(§app.subagents-pane/spec-tab-work). The card is part of the chat; the list, the results, the
+reviews with their differences, the answers, how the review was divided, the done mark and its
+counts are in the work's record, with align on or off. The step line keeps its order and its ticks
+(§app.subagents-pane/spec-tab-work): what they go by is there and in the merge queue's history.
 
 **The list is saved while the work goes on**, never when you open the tab, and only for a draft that
 is this chat's (§app.subagents-pane/spec-tab-agreed). A list that names only other chats, and that
 only a worker of this chat touched, shows while the draft is there but is kept only once this chat
 itself touches the draft or adds its own header to the list. A list in a folder below the chat's own
 folder or worktree is kept only once the chat itself has a change, reason or review on record there.
-It is saved:
+It is saved whole, whatever its length, each time its words changed: whenever something is recorded
+for the work, at the end of the chat's turn while Spec is on, and at the done mark and before Sova
+removes the worktree, whichever way it does; where that can't be saved the removal goes on, and only
+Sova's log says so. A folder that the chat's own tools or a shell delete is kept as it was the last
+time it was saved, and one deleted so slowly that more than 0.3 seconds pass between two files can
+be saved with promises missing.
 
-- by the chat itself, in the step that wrote or changed it, and for a list a worker wrote or changed
-  by the end of the chat's next turn;
-- only when its words changed, into the chat's own record (§app.harness/state), for as long as the
-  chat is kept;
-- up to 64 KB. A longer one is cut at the end of a line, and the tab says the kept copy stops there.
+**So are the rows**: for each promise the draft changes, its id, its title, whether it is new,
+changed or removed, and the version it had, its record included; and the same for one that landed
+and that a refresh took out of those changes. A reopened chat then lists the same promises, and one
+that landed reads Landed (§app.subagents-pane/spec-tab). So is which steps had happened. A promise
+only the first wording had isn't kept.
 
-**So are the rows.** At the end of a turn that finds the draft's files changed, the chat also keeps,
-for each promise the draft changes: its id, its title, whether it is new, changed or removed,
-whether its words say a difference isn't settled yet, and the fingerprint of its words and baseline
-that proves a landing. A reopened chat then lists the same promises, one that landed reads Landed,
-and **Answered, not applied** and the count of differences not settled still hold where the chat's
-copy is what there is to go by (§app.subagents-pane/spec-tab-differences). A copy kept before the
-chat noted this reads plain **Answered**. A promise only the first wording had isn't kept. At most
-500 are: past that, the end of the list says how many weren't kept, and the block never says that
-all of them landed. With a copy that has no rows, as an older one, Promises written is in the step
-line only when the chat's own changes to the promises are on record; an earlier work's line, which
-goes by the copy alone, leaves it out.
+**Copies from before this**, kept in the chat, are still read, and a draft that gets its identity
+later doesn't lose them. Such a copy of a list stops at 64 KB and says so; one of the rows has at
+most 500, and says how many weren't kept, and the block then never says that all of them landed.
+With one that has no rows, Promises written is in the step line only when the chat's own changes to
+the promises are on record; an earlier work's line, which goes by the copy alone, leaves it out. A
+rewind to before such a copy was saved leaves it behind with the rest.
 
-What a worker changes after the chat's last turn, in the list or a promise, is kept only once the chat
-has another turn.
+What a worker changes after the chat's last turn, in the list or a promise, is kept once something
+more is recorded for the work or the chat has another turn.
 
 While the draft is there the tab reads the draft, never the kept copy, but for two things. A step
 that any copy of the same work says happened stays ticked (§app.subagents-pane/spec-tab-work). And
 when the list's file alone is gone or empty, the tab shows this chat's own kept copy of that same
-draft's list, marked as one. That copy's own Needs you lines then raise no item and no end check is
-owed, but a review that needs a decision, a stopped worker and a promise nobody can take still show.
-Once the file can be read again, the draft's own list is shown. A folder with neither the list nor
-the file that says when the draft was made could be another chat's draft: nothing in it is read, and
-the work shows as if the draft were gone. A kept copy says it is one, and from when. A rewind to
-before a copy was saved leaves that copy behind with the rest. A chat that uses one draft name twice
-in one folder shows the later draft's list and promises, with the earlier work as a line above them
-that opens to its own kept list (§app.subagents-pane/spec-tab-work); when the later one has no
-agreed list the earlier one's copy stays, and the later one's changes are only in the history of its
-promises. What was recorded before that draft was made stays in the history of the promises it still
-lists, and otherwise counts only for that line.
+draft's list, marked as one. That copy's own Needs you lines then raise no item. A review on record
+says what it said before, one not divided yet isn't shown as owed, and the done mark of work with a
+record waits until the list is back (§tools.spec-agreed/check). But a difference that asks for a
+decision, a stopped worker and a promise nobody can take still show. Once the file can be read
+again, the draft's own list is shown. A folder without the file that says which draft it is could be
+another chat's: what the record has of this chat's work there shows on a line of its own
+(§app.subagents-pane/spec-tab-work), and with no list there either nothing in the folder is read. A
+kept copy says it is one, and from when. A chat that uses one draft name twice in one folder shows
+the later draft's list and promises, with the earlier work as a line above them that opens to its
+own kept list (§app.subagents-pane/spec-tab-work); when the later one has no agreed list the earlier
+one's copy stays, and the later one's changes are only in the history of its promises. What was
+recorded before that draft was made stays in the history of the promises it still lists, and
+otherwise counts only for that line.
 
 **What isn't kept.** A promise's wording goes with the draft. When the draft is gone or can't be
 read, its row shows a recorded version only when that is the one the chat kept as last, and
-otherwise says the wording is unavailable. The first wording, the division, the reports and the
-check's report go too. The chat keeps only which of them there were, and when the check's report was
-last written, for **Changed and checked again** and for the way to the reply with align off
-(§app.subagents-pane/spec-tab-differences). A check's report overwritten with blank lines only still
-counts there as one, with that time. Each of those reads **not kept**, never as empty, missing or
-not done, and its step stays ticked, but for the one dash Built can have
+otherwise says the wording is unavailable. The first wording, the build's division, the reports and
+any written summary of the review go too. Only which of them there were is kept. Each of
+those reads **not kept**, never as empty, missing or not done, and its step stays ticked
 (§app.subagents-pane/spec-tab-work); the first wording, which has no step of its own, is said beside
 the promises written. That something went with the draft is said only once the draft is gone; while
 it is there, the head of the section alone says not kept, and a report gone from beside others is
-just not listed. A division or a check's report that was emptied counts as gone, but opened, the
-check's says that it is empty. One that was never there isn't mentioned.
+just not listed. A division that was emptied counts as gone. One that was never there isn't
+mentioned.
 
 **A list that was never saved** (an older chat, or one whose worktree went first) leaves the block as
 it is for work without a list (§app.subagents-pane/spec-tab-work). Nothing is put together from the

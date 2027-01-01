@@ -136,15 +136,15 @@
   },
   "§app.server-runtime/slow-groups": {
     "by": "the user (Land)",
-    "at": "2026-12-31T16:10:24.798Z",
-    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
-    "recordSha": "2e6edd5e4033c48aa235604a2fceba4284426d1de61be99f4293875e4a292d66",
-    "wordsSha256": "4aa19bd267496793d65dd7b716b2e3b77259fa7968dccfb55b41b7ed1d592699",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "cafdb5d4ef2391d87106e36f34c89018045b6ba8a907c95faa33f0d7d859bdaf",
+    "wordsSha256": "f1ee595fb1244dba5f5d54c79ef51d908be3de0e0d879ffb100bf31360e2dcc6",
     "files": [
       {
         "path": "agents/testing/overview.md",
         "state": "present",
-        "sha256": "77a6f63a8a87db96b41037dc1cafa6ae1eb0de56d6d814e897eab39f980097a2"
+        "sha256": "aff82331c8191fc27931cbf7c688ebbcc2f930b8cebaa7c8ae82caa3af263016"
       },
       {
         "path": "scripts/bench-chat-homes/bench.ts",
@@ -154,7 +154,7 @@
       {
         "path": "scripts/test-groups.mjs",
         "state": "present",
-        "sha256": "7cdcd07ef69adb97479c989a21796822abb3fa45dbad5902684631e2ee6fe7c3"
+        "sha256": "7d916fda29b398ad71ea092d9abd683408ad0110e0c10dac0ddda79e9b062164"
       },
       {
         "path": "server/chat-homes/scale.integration.test.ts",
@@ -167,34 +167,94 @@
         "sha256": "a2baf0633918c4185d53af54cf929ed2d0d7fb0ffe1bf77c029fa39696069662"
       },
       {
+        "path": "server/session-spec-review-after-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "cf572f677bd0bfe7c6da14b724e70bc283a3f88e00356b3c9aacb297abc3fdbd"
+      },
+      {
+        "path": "server/session-spec-review-back-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "9bdb882d4f41b5fdaa9fa06e6cbd74184139baf994b9fdeac6cd9a24c6c66d0c"
+      },
+      {
+        "path": "server/session-spec-review-edges-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "f27c233002f7385a420be58e9a71ed78b9ad52744f76ccbd29899d9b4e137591"
+      },
+      {
+        "path": "server/session-spec-review-halts-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "0dcd49cd36026dd96880a868f6bba0d8e8343bc395a002aefd3270f370655702"
+      },
+      {
+        "path": "server/session-spec-review-jobs-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "58f6a0e2d70b4ac394109de2e9747ad61946f71bff8f3f3c9d1a006060662f0d"
+      },
+      {
+        "path": "server/session-spec-review-large-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "53cb9ee7841a6f077cf0624e7a226492426529eb74f822fe4937a4a9e6bec54c"
+      },
+      {
+        "path": "server/session-spec-review-more-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "760b9662a029deda4599b8590470e0f1072fb011639ffd555d1ffe594c2fe770"
+      },
+      {
+        "path": "server/session-spec-review-names-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "7aadd28113c3c78080cbf925bf6f39d40411ebe4023a27171e39e183e1b8f911"
+      },
+      {
+        "path": "server/session-spec-review-old-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "94a66cdcf69a1b54be5b944c1276c1d502e2a477bc98eaf366547c15f7483ef5"
+      },
+      {
+        "path": "server/session-spec-review-rest-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "e6e2f2b3387473e26bcddfd2c0ae2e3bbeddd905d4d7e76932c050a200ab3b3d"
+      },
+      {
+        "path": "server/session-spec-review-rounds-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "c3baff955569ff0a483da9d13e9eb1002f7a8cb3878f3b591ffaf759e0d3b9b6"
+      },
+      {
+        "path": "server/session-spec-review-run-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "1c709615d4049865e6733e83f64fc14c1075413063fdc40794b9eaddb9708765"
+      },
+      {
+        "path": "server/session-spec-review-ways-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "010fb22c47bab032ad3c7a06b19a5eff70d441c1b8b6678bb0c6db48d0588d21"
+      },
+      {
         "path": "server/session-spec-run-browser.integration.test.ts",
         "state": "present",
-        "sha256": "137bf701c1928a769a3dc2aafc457cc650199d4b9f773298d6cf9c544119a581"
+        "sha256": "174db19bb1f3b9022a24de65e2ad43db161cdd950dc9f6819d240c11b8ba9b9e"
       },
       {
         "path": "server/session-spec-run-cleanup-browser.integration.test.ts",
         "state": "present",
-        "sha256": "cd5ff69f8691551b1582817489cf74ac4d69ba1c1ca65b929f637ab61acc83fd"
+        "sha256": "e4ea424266ffab26dda395cd79432ac1de657e20bf3a412e37a407559b9b015c"
       },
       {
         "path": "server/session-spec-run-more-browser.integration.test.ts",
         "state": "present",
-        "sha256": "33fe7a77fb2ed6d22f1cd7d116d9b91f81bbb6e2ba45ae85935a9b87852be954"
+        "sha256": "f2cce62333979bae920f100bfe1730c0eb5d6dbb2fa8ed296397c99986416771"
       },
       {
         "path": "server/session-spec-run-optional-browser.integration.test.ts",
         "state": "present",
-        "sha256": "f003de305d297de7aad78addc8d19734726f0fa970bdf720d221679597fc1830"
-      },
-      {
-        "path": "server/session-spec-run-optional-more-browser.integration.test.ts",
-        "state": "present",
-        "sha256": "7f36f3daa5a9df78895677912402526d7160fcdb0eef3f54e87ffc597c717600"
+        "sha256": "1b578ad75e27499cf4bdca762b370d9dbfef61d275896fa38ac7832f61e08836"
       },
       {
         "path": "server/session-spec-run-others-browser.integration.test.ts",
         "state": "present",
-        "sha256": "eb46157d010d5c0d21a763f8cf1b093bf01d2288907dbc9985ae2d5d6c44eafe"
+        "sha256": "0ef92cf2b1a7d0d909220e8653ffabdf815f210463f483282d6ab14ff667ec64"
       },
       {
         "path": "server/session-spec-run-shell-browser.integration.test.ts",
@@ -204,7 +264,12 @@
       {
         "path": "server/session-spec-work-looks-browser.integration.test.ts",
         "state": "present",
-        "sha256": "43ecebd1e867c4d660a592d387eb5136a85b3335f503a32544e573d7e5955ceb"
+        "sha256": "fbe53af018fb6b1afdf27c3d72e52e210536ecd260a962a3b587157472e940de"
+      },
+      {
+        "path": "server/session-spec-work-looks-more-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d2c34571634884375a4c64649efb58fdecc4ade0f710fc06c4580c0f38714cde"
       },
       {
         "path": "server/settings-browser-temp.test.helper.ts",
@@ -224,7 +289,7 @@
       {
         "path": "server/test-groups.test.ts",
         "state": "present",
-        "sha256": "a15adef50b5b19bde17979ee9d54309c206f34a15ab56a10e7e51c8ea19b4d70"
+        "sha256": "8b49e000f20d8a67d46dcd9ca94ba2d06f3f2e469bdf7eb9418a770e5cdc861d"
       },
       {
         "path": "server/test-helpers.test.ts",
@@ -232,7 +297,7 @@
         "sha256": "c4df32250b6b540a1565097acce5fcd115ca014a0cada5520bee94a23ffa295c"
       }
     ],
-    "note": "At a5f7f84d0 (tree 4e74550ffc030e56): compared the Spec tab group with scripts/test-groups.mjs and server/test-groups.test.ts: seven journeys and the picture file. The other groups not compared again. Read, not run by me. Run by the team on that tree: unit 24,552 pass, the tab's 13 integration files 144 pass, 20 journeys on a throwaway server; the whole changed integration set and the spec extension suite ran green only on the freeze before (72b57576c47fdc1d)."
+    "note": "By the result of a reviewer who didn't build it: matches at e3871b1e0; the reviewer read its changed line and checked the group's files and triggers by a run. Its words are unchanged since. 1 of its listed files changed since; the spec writer read those changes up to 306938a83 and found nothing that makes its words untrue. Not looked at: the other groups."
   },
   "§app.server-runtime/test-coverage": {
     "by": "the user (Land)",

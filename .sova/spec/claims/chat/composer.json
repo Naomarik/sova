@@ -327,7 +327,11 @@
       "src/lib/worktrees.ts",
       "src/components/BranchCautions.tsx",
       "shared/ready-asks.ts",
-      "server/ready-ask-browser.integration.test.ts"
+      "server/ready-ask-browser.integration.test.ts",
+      "server/merge-queue-confirm-ui.integration.test.ts",
+      "src/lib/session-row-land.browser.test.ts",
+      "src/components/SessionDetails.tsx",
+      "src/lib/for-key.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -613,7 +617,9 @@
       "shared/ready-asks.ts",
       "server/ready-ask-browser.integration.test.ts",
       "server/insights.ts",
-      "server/session-branches.test.ts"
+      "server/session-branches.test.ts",
+      "src/lib/ready-mark-moves.browser.test.ts",
+      "shared/mark-line.ts"
     ]
   },
   "§chat/composer": {

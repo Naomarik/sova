@@ -196,43 +196,43 @@
   },
   "§site.docs/spec-mode": {
     "by": "the user (Land)",
-    "at": "2026-12-31T16:10:24.798Z",
-    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
     "recordSha": "7ee22179238eeac74beea4c4541eacaf471c569265fa6cc0daed9ee1ded30cc2",
-    "wordsSha256": "cf506308aea3ccd615f72d2ff655302fd3d56118408276991531b0ce12d257d9",
+    "wordsSha256": "01fa5e098f45c694490cab35a7faa6416fd4797591ffe15438fb08eb1b89649d",
     "files": [
       {
         "path": "agents/modes/spec/overview.md",
         "state": "present",
-        "sha256": "30f147d32403abb20b73461bb689cfc6e1e4ff79bb86f7397d38536b2a3778df"
+        "sha256": "4fc622bbf463e3354519de5ade13a6f659147c4f6d1b024e0b248c26d12b075a"
       },
       {
         "path": "pi-config/extensions/spec/AGREED.md",
         "state": "present",
-        "sha256": "113497d83f3ee401d6772019df3cceaee169b48000a249d78d0e233a5cca1c64"
+        "sha256": "3c391742a6d97e44c2a814fc13b59bfbb7a9e2a6238b6eb22ef3ca3fef154955"
       },
       {
         "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
         "state": "present",
-        "sha256": "9fa1d2e8a87f9d44297daa30448630c40d080209a56c5e5be71d06911fad2cf1"
+        "sha256": "3b098575bb1d56d05e782f2be6226f14b4c070651d2729efc8050fc445df389d"
       },
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "1e0b7986d901666086b3fbe218a74b67eec42be8ee21828f9b171bfb9d90a559"
+        "sha256": "69cb1e754a44d6252ed457cb650c1536e1c0099f963cb9d4a297c98dbe6ca0a4"
       },
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "7ddb71383ff97c3a144c4ef1d482ad8c6ae61fe63d984226a3641979c6a53126"
+        "sha256": "651e7e437a1b21dbeab09961eba89f13e6387256039374cef3368904ebd8ed0a"
       },
       {
         "path": "site/src/content/docs/worktrees-and-changes.md",
         "state": "present",
-        "sha256": "2be9b6d9ebcb9ac50c2fa067d1da1b4bacd96969c64e9ad34c01bb8905386b17"
+        "sha256": "7a66c44a92f7c543a72bee368b8f9753924d2c3cc88bfa305f5533a781a1af3c"
       }
     ],
-    "note": "At 55d98492f: compared the finishing and agreed-list parts with the page. The other sections not re-read in full; the docs site was not built."
+    "note": "Two parts. By the result of a reviewer who didn't build it: matches at fc938815a; the reviewer read it whole, and the docs page's changed places. Half a sentence changed since, on what becomes a question on the card. It rests on the spec writer's own comparison with 7e589a0c9, by reading the docs page. 2 of its listed files changed since; the spec writer read those changes up to 7e589a0c9 and found nothing that makes its words untrue. Not looked at: whether the product does what the page says, which other promises' reviews hold."
   },
   "§site.docs/subagent-profiles": {
     "by": "the user (Land)",

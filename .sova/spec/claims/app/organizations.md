@@ -513,21 +513,21 @@ It shows the project's current promises with their labels and checked marks, whe
 since each check, the decisions that shaped them with each one's basis, who decided, who recorded
 it, when, the reason when one was supplied and what it supersedes, the tests named for them with
 each observed result at the revision it ran at, and the changes and exceptions the records carry.
-A promise whose record carries `agreed` shows who agreed and when; when its words contain the fixed
-open-difference sentence pattern "It was agreed that <what was agreed>; this is not settled yet."
-word for word, with whitespace between words collapsed across single newlines and indentation (not
-blank lines; `\s+` within the sentence, <what was agreed> in one sentence;
-§tools.spec-agreed/differences-card), that
-mark is shown as older than the text, never as simply agreeing with it, and only for that fixed
-sentence pattern, never for other wording.
-For code movement the page compares the files the check recorded with the project's revision read
-for the page, never the working tree. It compares SHA-256 digests against the exact bytes of the
-blobs at that revision, read in batches, and supports older checks that kept Git object ids.
-A known difference, including a file appearing, disappearing or becoming a directory or link,
-means changed. At least one recorded path and all paths known to match, including those still
-absent, means unchanged. Otherwise the comparison is unavailable:
-unreadable content is not an absent file. No check stays distinct. Movement is a reason to look,
-not a defect, a failed check or a measure of when the promise's words changed.
+**A promise that landed with a difference open says so**, in the list and when opened: "Differs from
+what was agreed · 1 open". The label comes from the promise's record
+(§tools.spec-agreed/open-findings), never from its words, and stays until every one is settled and
+that has landed. The heading of an area can carry it too, for a difference that no promise covers;
+one that is no promise itself then has a row of its own, in no count. The page doesn't say what
+differs: that is in the Spec tab of the chat that did the work, on its computer. A promise whose
+record carries `agreed` shows who agreed and when; while a difference is open on it, that mark is
+shown as older than the text, never as simply agreeing with it. For code movement the page compares
+the files the check recorded with the project's revision read for the page, never the working tree.
+It compares SHA-256 digests against the exact bytes of the blobs at that revision, read in batches,
+and supports older checks that kept Git object ids. A known difference, including a file appearing,
+disappearing or becoming a directory or link, means changed. At least one recorded path and all
+paths known to match, including those still absent, means unchanged. Otherwise the comparison is
+unavailable: unreadable content is not an absent file. No check stays distinct. Movement is a reason
+to look, not a defect, a failed check or a measure of when the promise's words changed.
 
 A promise's conditions and exclusions are read only from its exact words; the page keeps no separate
 list and infers none, and says when its words weren't read.

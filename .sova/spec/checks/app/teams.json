@@ -1,20 +1,20 @@
 {
   "§app.teams/briefing": {
     "by": "the user (Land)",
-    "at": "2026-12-30T08:02:35.523Z",
-    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
-    "recordSha": "f9d2768f9ef0d2e46bd174dfdadc8281a8f1cd5c5766f824ea1a6b077587c166",
-    "wordsSha256": "93048441e4b5b77fc61c03316eda6ae3fd30c68a0312cd814fe88a168078d064",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "ae477cb17f67c34b383dc28e85bcce9318fab6f2a9e3192ae6a242c8ab406a5e",
+    "wordsSha256": "1f402aca35a582e8fbe4b2fe60468396e1b4f73ef5f9fb6f3602bc0e5dc1a64a",
     "files": [
       {
         "path": "pi-config/extensions/subagents/agreed-handout.test.ts",
         "state": "present",
-        "sha256": "a887dad3f8e46aca04b15ae4bd3366239156cb663d536230df80e385c81d5ca6"
+        "sha256": "404ce58f3d628bb6913bc8f1f2aa63bc807beaa0ba4201f8a43720171d73ab23"
       },
       {
         "path": "pi-config/extensions/subagents/agreed-handout.ts",
         "state": "present",
-        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+        "sha256": "6c71da2481fe401946fee4857b2da40c8f4282b7349b08aa9edaa2b82fce9c0b"
       },
       {
         "path": "pi-config/extensions/subagents/briefing.test.ts",
@@ -29,7 +29,7 @@
       {
         "path": "pi-config/extensions/subagents/chat-worker.ts",
         "state": "present",
-        "sha256": "291603319700cb10e94db9610470104e349f9b09f1d89cbb226598fe227d3535"
+        "sha256": "fd50233219f50da262552bc2c4ec94e048c575c33078710e17fddafeef542bcc"
       },
       {
         "path": "pi-config/extensions/subagents/delivery.test.ts",
@@ -49,12 +49,12 @@
       {
         "path": "pi-config/extensions/subagents/index.test.ts",
         "state": "present",
-        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+        "sha256": "a4c1206c405faced6c3db1c0394ebf07d9ead7ec907826128e50bcf8a543c85d"
       },
       {
         "path": "pi-config/extensions/subagents/index.ts",
         "state": "present",
-        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+        "sha256": "e4ebb86acafd4f0da5ce50ffa52bbef94853f161f41f46dbd2cc8925baa13e36"
       },
       {
         "path": "pi-config/extensions/subagents/registry.test.ts",
@@ -67,9 +67,19 @@
         "sha256": "498435b79e16ac9e8d4a1d737a8a78840e07442168618544037639d3e8e8b06e"
       },
       {
+        "path": "pi-config/extensions/subagents/review-brief.ts",
+        "state": "present",
+        "sha256": "eebe30128ed6b2571c36b5f74f606a8e5066fdf8fb844cc69b9dc5e87b7f57fc"
+      },
+      {
+        "path": "pi-config/extensions/subagents/review-start.ts",
+        "state": "present",
+        "sha256": "98e524606ae5c5b42c15c56ab757fbf2bef6cfb3cb925d6e0fddccedef203878"
+      },
+      {
         "path": "pi-config/extensions/subagents/runner.ts",
         "state": "present",
-        "sha256": "ccd6fd677042cc1b50e5357b3d5fe45b6e2716dbec8e70dcb67ff5f3717dbdcf"
+        "sha256": "15c0523c62e920f3d2864b055f1585c50fcef9c659ff58f01d2d62781d459dbe"
       },
       {
         "path": "pi-config/extensions/subagents/teams.test.ts",
@@ -79,17 +89,17 @@
       {
         "path": "pi-config/extensions/subagents/teams.ts",
         "state": "present",
-        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+        "sha256": "0f578af1c0f8a436eaa01e741cbf4581985644e62a2d5f130242a26e398fe58e"
       },
       {
         "path": "pi-config/extensions/subagents/tests/agent-team-tools.json",
         "state": "present",
-        "sha256": "0b559103a51dc0494451e1a1f62e789408eed4f0e06e151f185682b35f5553cd"
+        "sha256": "736427fe256563ef080bddcedc11aa9f0ab9d7cb943bf07b5f7f72084d6efcc0"
       },
       {
         "path": "pi-config/extensions/subagents/worker-host.ts",
         "state": "present",
-        "sha256": "7786a088b0839c35890eaf91557469f387fe1c2a5d77d8407201e5e7219e5853"
+        "sha256": "cec76d06e0e016d3375feb6b511c2a72c5546a23c38109518d2645bde559a189"
       },
       {
         "path": "server/chat-workers.test.ts",
@@ -99,7 +109,7 @@
       {
         "path": "server/chat-workers.ts",
         "state": "present",
-        "sha256": "652daefe294f4dbac0fcafe1803db68c1a2096306e4cec5600690d3adf48f9f2"
+        "sha256": "46f5f099e034e3acb1b1f6456fb6b4c86687710cfcf4c21a70e0a798a71e9188"
       },
       {
         "path": "server/settings-proof/handoff-team-member.test.helper.ts",
@@ -117,7 +127,122 @@
         "sha256": "170cf401923ee5b470b0a353bb22034d17d5e523c93705d2eb347b9fda394f18"
       }
     ],
-    "note": "At 68c573fd5 re-read subagents/index.ts agreedTeam/toDivide/team_create/team_add, teams.ts prepareCreate/createEntry/decodeTeamEntry/coordinatorTask/agreedCoordinatorTask/agreedTeamLine/coordinationLines line 447, teams.test.ts pinned T2 assertion: new teams always briefed (all-at-once default, one kept for recorded/setting), role-only waiting and prompted members start, agreed-list tasks go to coordinator; 68 sets the brief line to copy every limit, decision and turned-down idea word for word under 'From the chat: never summarised, keep what is marked as the user's marked that way and mark nothing else as theirs; draft 'The brief is the assignment' matches; matches."
+    "note": "By the result of a reviewer who didn't build it: matches at e3871b1e0; the reviewer read only the code that changed under it, on top of an earlier matching review. Its words are unchanged since. 1 of its listed files changed since; the spec writer read those changes up to 0cf4e9f41 and found nothing that makes its words untrue. Not looked at: the extension's own tests."
+  },
+  "§app.teams/inbox": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "5b136cb79f46d53b75e0f7040d218943ca591908bce7bc7a2d2515a48d5b5552",
+    "wordsSha256": "a69690e7d460695db01b3687a5160ab297c3339f671ada36b8f890e499485c2b",
+    "files": [
+      {
+        "path": "pi-config/docs/native-teams.md",
+        "state": "present",
+        "sha256": "8d15a095427a1f6ac75b5dfffa236dbab27340b62051ff74b350d22e93617d4c"
+      },
+      {
+        "path": "pi-config/extensions/subagents/README.md",
+        "state": "present",
+        "sha256": "5a6b1a84a40859c1f1a274d3d340931b848a79b7e35fb444af4bfcc39a85539c"
+      },
+      {
+        "path": "pi-config/extensions/subagents/briefing.ts",
+        "state": "present",
+        "sha256": "7d59269efe57c36afab6315480147a89a1e6ce546a4cbd84d150035bed1835f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/contracts.ts",
+        "state": "present",
+        "sha256": "d2db74804ba656656630e5b8bed4411eefc734491a39891082bd027118cc4fb8"
+      },
+      {
+        "path": "pi-config/extensions/subagents/delivery.test.ts",
+        "state": "present",
+        "sha256": "8ae32fe2ceb638ce532fbedc37c7f9660894cefbeb20367a2c85162a18c6cc31"
+      },
+      {
+        "path": "pi-config/extensions/subagents/delivery.ts",
+        "state": "present",
+        "sha256": "aeef2fc1d855cd9290470759eee3f09f67c73cf2d36916e3c5f3426da20945d3"
+      },
+      {
+        "path": "pi-config/extensions/subagents/fold.ts",
+        "state": "present",
+        "sha256": "826834777ba3e5b40afb4e524a372e33a27382543e1c0f01a93db140b4fa5c76"
+      },
+      {
+        "path": "pi-config/extensions/subagents/inbox-lifecycle.test.ts",
+        "state": "present",
+        "sha256": "eac8141aec9683406544060c40e138186860be336b9f846bf7de15f405b652c7"
+      },
+      {
+        "path": "pi-config/extensions/subagents/inbox-lifecycle.ts",
+        "state": "present",
+        "sha256": "ce341d9cdee66c47f72f89792be328b89cc36ac824530b0893937c625993fc52"
+      },
+      {
+        "path": "pi-config/extensions/subagents/inbox-zero.test.ts",
+        "state": "present",
+        "sha256": "24e38ffbd476450a60fb89ae36ccc042c4eb0f4d098cb4dcbf1ad269c8169a84"
+      },
+      {
+        "path": "pi-config/extensions/subagents/inbox.test.ts",
+        "state": "present",
+        "sha256": "b6d4fbef1e0b8c5e66df4c5fa482d885a18de4419929c456ae9bcaf2a2e26da0"
+      },
+      {
+        "path": "pi-config/extensions/subagents/inbox.ts",
+        "state": "present",
+        "sha256": "586e6ce21b988b71c12112cebb22721403810d2bd0305e4e66f246eaa472dded"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "a4c1206c405faced6c3db1c0394ebf07d9ead7ec907826128e50bcf8a543c85d"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "e4ebb86acafd4f0da5ce50ffa52bbef94853f161f41f46dbd2cc8925baa13e36"
+      },
+      {
+        "path": "pi-config/extensions/subagents/mailbox.test.ts",
+        "state": "present",
+        "sha256": "ff716f968007c0a88cba335ffbaab69f8059ff841d466117d406db9863b787f7"
+      },
+      {
+        "path": "pi-config/extensions/subagents/mailbox.ts",
+        "state": "present",
+        "sha256": "422872fe91d3eb614daaadb359b340f03087790e0942363379e073d11c2e723b"
+      },
+      {
+        "path": "pi-config/extensions/subagents/member.test.ts",
+        "state": "present",
+        "sha256": "af8966848ab49919b4daa015957582112bb4b48270e053bab2e4e6d043a2f693"
+      },
+      {
+        "path": "pi-config/extensions/subagents/member.ts",
+        "state": "present",
+        "sha256": "2b56aaa29329239c6f82f867febd306d688640521cb1091bd37101929fdc9e0a"
+      },
+      {
+        "path": "pi-config/extensions/subagents/reattach.test.ts",
+        "state": "present",
+        "sha256": "b2f43b76c30ef5ca2222e3fd06739f6b1fad0af11198c7c5945d5784bc54e35f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/restore.test.ts",
+        "state": "present",
+        "sha256": "f1121df567db787ace35abd42828cbe14f15f06b7dffadbaeeead0584b794c9f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "0f578af1c0f8a436eaa01e741cbf4581985644e62a2d5f130242a26e398fe58e"
+      }
+    ],
+    "note": "By the result of a reviewer who didn't build it: matches at e3871b1e0; the reviewer read the one sentence this work changes. Its words are unchanged since. None of its listed files changed since. Not looked at: the rest, which is older than this work; a member's real tool list."
   },
   "§app.teams/inbox-lifecycle": {
     "by": "the user (Land)",

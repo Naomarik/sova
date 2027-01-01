@@ -62,7 +62,8 @@
       "pi-config/extensions/subagents/index.test.ts",
       "pi-config/extensions/subagents/tests/agent-team-tools.json",
       "server/settings-proof/receiver-subagents-teams.test.ts",
-      "server/settings-proof/handoff-team-member.test.helper.ts"
+      "server/settings-proof/handoff-team-member.test.helper.ts",
+      "pi-config/extensions/subagents/review-brief.ts"
     ],
     "evidence": "unreviewed",
     "kind": "behavior",

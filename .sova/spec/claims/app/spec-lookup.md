@@ -214,24 +214,75 @@ or Claude Code, but a team's monitor has a read-only tool for the spec of the pr
   lookups at it, and keep the one shell line for the write tools, which runs the chat's own copy of
   the tools (§tools.spec/mode-reading).
 
-**Finishing review is a separate tool.** `spec_review` is a spec-mode tool, listed beside `spec` only
-when Spec is on (for a worker, its own launch settings or spec writer brief); with Spec off it is not
-in the chat's or worker's tool list at all, so it adds nothing to the chat's context. With Spec on its
-description says to finish each affected promise before landing: start a comparison per § id (with its
-draft if any), compare its words with the implementation, then send its version and outcome; update
-only approved changes and differences shown on the card (§tools.spec-agreed/differences-card), restart
-after any edit, record intent separately for each changed version, ask before rewriting stale
-wording, surface any shortfall for decision and never silently weaken a promise, and still record
-landing notes separately. It has the same local root and draft limits, and it refuses unless Spec is on (so a call without Spec on
-is still refused). It writes only the caller's session history (§app.harness/state), never the checkout,
-agreement or evidence for landing.
+**Finishing review is a separate tool.** `spec_review` is a spec-mode tool, listed beside `spec`
+only when Spec is on; a worker has it when its chat had Spec on as the worker was last started or
+resumed, whatever its own instructions, so one started before that is started again first; with Spec
+off it is not in the chat's or worker's tool list at all, so it adds nothing to the chat's context.
+With Spec on its description says to finish each affected promise before landing: start a comparison
+per § id (with its draft if any), compare its words with the implementation, then send its version
+and outcome; update only approved changes and differences shown on the card
+(§tools.spec-agreed/differences-card), restart after any edit, record intent separately for each
+changed version, ask before rewriting stale wording, surface any shortfall for decision and never
+silently weaken a promise, and still record landing notes separately. It has the same local root and
+draft limits, and it refuses unless Spec is on (so a call without Spec on is still refused).
 
-- `begin` names one §, current or in a draft. It returns a single-use version for that caller,
-  root, draft, promise text and record, and the state of its implementation files, including any
-  extra ones named for this check. At least one project-relative file is needed; a link, unsafe
-  path or unreadable version is refused. Starting a comparison records no finding.
-- After comparing, give that version, a finding and `unchanged`, `updated`, `stale` or `disagreement`.
-  A missing, reused or mismatched version, or different file content, requires starting again.
-- `intent` records a reason separately for a specific draft revision. Only `authored: true` attests
-  that the caller made the change, including through the shell. Neither intent nor an edit is a
-  review. Findings and reasons are limited to 600 characters each.
+**What it writes goes to one place**: the record Sova keeps of that piece of work
+(§tools.spec-agreed/review-record), or, for a review of the official promise with no draft, a record
+of that chat's own. It writes nothing into a conversation and never the checkout, an agreement or
+the evidence for a landing. The one exception is the list of open differences on a draft's promises,
+which Sova writes when the chat asks (§tools.spec-agreed/open-findings).
+
+**Who may use it, and for what.** Sova knows the caller from the connection, not from anything the
+call says, and refuses the rest with why:
+
+- a chat with the draft in its own folder or in a worktree it tracks: ask for the division, how far
+  the review is, a new round of reviews, a second look at a difference and the open lists; record
+  its answers, who a change was given to, an answered question, a promise nobody can take, what an
+  ended reviewer left, taken back, and its own results, reasons and reviews. Its own review never
+  counts for the done mark;
+- a reviewer the chat started for that review: take work, and review what it was given, nothing
+  else. Its team's coordinator also settles the division and hands on what a reviewer left;
+- any other worker of that chat: its own results, reasons and questions, a building team's
+  coordinator also a promise nobody can take, the fix it was given, and a review of its own that
+  nobody assigned. Where the work has to be reviewed (§tools.spec-agreed/check) such a review never
+  counts for the done mark and settles no difference; in other work it speaks for the promise, as a
+  spec writer's does.
+
+**What a call can reach**: the differences of the caller's own work, those any promise of its draft
+lists, as the draft began or as it is now, those a card of this chat already asks about, and,
+outside a card, those of every work whose record names this chat. No other is looked for, whatever
+identity a call gives. A chat's own work is what the record names it for, also once the draft is
+gone: after a landing and a clean-up it can still record an answer, who has a change and that a
+question was answered. Where a question's number is found in more than one of its works, open or
+not, the call is refused and names each; the folder or the draft narrows it, else the call names the
+work. Answers give the number with its work once there are two. A limit: a difference's identity in
+a list that somebody wrote by hand, or that came with a spec copied from another project, is taken
+as listed there, so a card of this chat can answer that project's difference and show its words.
+
+A read-only check, a team's monitor, a chat or worker on a remote target, and any other kind of
+worker can't use it. Each call is for one project, one piece of work and one checkout: two copies of
+a draft that have come to differ are kept apart.
+
+- **A review** starts with `begin`, which names one §, current or in a draft, or one agreed line,
+  and fixes the version: the promise's words and record, and the content of its implementation
+  files, including any extra ones named for this check. A link, an unsafe path or a version that
+  can't be read is refused, but for a review that says it couldn't check, which needs no readable
+  file. A promise that lists no code is reviewed on what was read. Starting one records no finding.
+  It also gives the differences still open there, with their rounds.
+- **After comparing**, the caller says matches, differs or couldn't check, what it tried, and each
+  difference: a new one, one it was shown and found again, an open one from an agreed line that it
+  has too (§tools.spec-agreed/review-record), one it found settled, or one that was found by
+  mistake. Where the words or a file changed since `begin`, it is refused and has to begin again. So
+  is one for work that was taken back from that reviewer.
+- **`intent`** records a reason separately for a specific draft revision. Only `authored: true`
+  attests that the caller made the change, including through the shell. Neither intent nor an edit
+  is a review.
+- **The same call again is safe.** It answers with what was saved, also after a restart of Sova or
+  of the worker, and never records a second one. Two exceptions: where the draft is gone since, a
+  review's report, a result, a promise nobody can take and a reason are refused, and what was saved
+  stays; and so is a question's bare number once another work has the same one. Where something
+  newer was recorded since on what it is about, nothing is added either: the answer says what stands
+  now, and that the same call with `again` records it anew. For a stopped result `again` also asks
+  one more question on the same promise or line (§tools.spec-agreed/stop-and-ask). A call that says
+  something else under the same name is refused.
+

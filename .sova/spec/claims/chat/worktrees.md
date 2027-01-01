@@ -52,53 +52,62 @@ by argument list with no shell, locally only (a remote session refuses it).
   another session created may be attached. A project's main checkout can't be: "That folder is the
   project's main checkout, not a worktree. Nothing was attached."
 - **detach** `{path}`: marks it `dropped`. Nothing is deleted on disk.
-- **merge** `{path, target?, withoutDocs?}`: merges the worktree's branch into `target` (default `master`, or
-  `main` in a repository without `master`, whatever its base branch) and records the merge (§chat.worktrees/merge-card). Where `target` is checked out, that checkout
-  must have no tracked changes, and the merge runs there (fast-forward when possible, else a merge
-  commit; a conflict is aborted and reported, changing nothing). Where it is not checked out, only
-  a fast-forward is done. In a chat Sova runs, in a repository the merge queue serves
-  (§app.merge-queue/served), a merge into the branch others land into (the
-  project's declared merge-queue target, its `.sova/project.json` `merge.target` as committed at the
-  main checkout's head or on that branch; and always `master`, `main` and the branch the
-  repository's main checkout has, §app/merge-queue) is refused, with nothing changed: the answer says branches reach it only
+- **merge** `{path, target?, withoutDocs?}`: merges the worktree's branch into `target` (default
+  `master`, or `main` in a repository without `master`, whatever its base branch) and records the
+  merge (§chat.worktrees/merge-card). Where `target` is checked out, that checkout must have no
+  tracked changes, and the merge runs there (fast-forward when possible, else a merge commit; a
+  conflict is aborted and reported, changing nothing). Where it is not checked out, only a
+  fast-forward is done. In a chat Sova runs, in a repository the merge queue serves
+  (§app.merge-queue/served), a merge into the branch others land into (the project's declared
+  merge-queue target, its `.sova/project.json` `merge.target` as committed at the main checkout's
+  head or on that branch; and always `master`, `main` and the branch the repository's main checkout
+  has, §app/merge-queue) is refused, with nothing changed: the answer says branches reach it only
   through Sova's merge queue, and that the user may type "land it" or press Land. In a repository
   the queue doesn't serve (its queue switched off included, §app.merge-queue/switch), nothing is
-  refused, and no answer of the tool tells the user to press Land or type "land it": a merge into `master` or `main` is a plain merge
-  like any other, with no confirm beyond the sandbox's (§chat.worktrees/sandbox), except a setup
-  branch's (§app.project-setup/land-gate), refused below. Which it is, the
-  tool reads from Sova's shared answer at that moment (§app.merge-queue/served), never from what it
-  read when the chat started. Any other merge needs no recorded
-  go-ahead. In a project with a spec, the branch's own spec drafts (by the queue's own rule,
-  §chat.worktrees/drafts-never-land: a draft the target already tracks is never landed, read or
-  changed), committed or not, become official first, on its branch: the draft tool's `land --write`
-  at the branch's head naming each of them (`--draft`, §tools.spec/land), then one commit of exactly
-  the official spec files it wrote, never a draft, with its message and the trailer
-  `Sova-Spec-Landing: worktree-tool`, and the answer says so with its counts. Into the repository's
-  main branch (the one rule of §chat.worktrees/drafts-never-land) the branch's own drafts in Git are
-  first set aside on it, whatever `withoutDocs` says, in the one guarded commit "Spec drafts set
-  aside for landing: <names>", so each lands as it is on disk, an uncommitted edit of a landed draft
-  included; each own draft it made official then stays in the folder as a local file, out of Git,
-  marked landed in its own `draft.json`. The answer names the drafts set aside, says they are kept in
-  the folder as local files so the target gets only the official spec, and that a kept draft is
-  edited where it is, with no commit, and the next merge makes the newer text official. A folder that
-  is busy at that moment (a commit arrived, or git is at work there) stops the merge with nothing
-  changed: "Nothing was merged: … Try the merge again." A branch whose commits carried drafts is
-  merged into the main branch with a merge commit, never a fast-forward; one whose drafts still differ
-  from the target's gets a merge commit made beside the checkout and then fast-forwarded into it, its
-  `.sova/spec/drafts/` exactly the target's less an old draft the branch removed whole, and a
-  conflict only in spec drafts never stops it. Once the tool has
-  found that the target is the main branch, a merge where git can't say whether the branch changed
-  drafts is refused and nothing reaches it; a docs or set-aside commit already made on the
-  branch stays there for the next try. An edit of an old draft the target already has is
-  left out, and the answer says "Its change to <names> was left out: old drafts on main are only
-  changed there." Into another branch, an own draft whose `draft.json` Git tracks keeps that file as
-  committed and its landing's mark in the worktree's receipt store (§app.merge-queue/land). Drafts
-  that don't fit (`land` refuses), uncommitted changes in the spec outside the drafts (whatever the
-  drafts), or a docs commit that would clash with the target stop the merge with what to fix and
-  nothing changed: the docs commit and the set-aside are taken back and the drafts read as they did,
-  byte for byte. A merge that can't run anyway gets no docs commit. With `withoutDocs: true`, which
-  its description says to pass only on the user's word, nothing is made official, the drafts are
-  left behind in the folder and the spec warnings name them.
+  refused for that, and no answer of the tool tells the user to press Land or type "land it": a
+  merge into `master` or `main` is a plain merge like any other, with no confirm beyond the
+  sandbox's (§chat.worktrees/sandbox), except a setup branch's (§app.project-setup/land-gate),
+  refused below. Which it is, the tool reads from Sova's shared answer at that moment
+  (§app.merge-queue/served), never from what it read when the chat started. Any other merge needs no
+  recorded go-ahead. In a project with a spec, the branch's own spec drafts (by the queue's own
+  rule, §chat.worktrees/drafts-never-land: a draft the target already tracks is never landed, read
+  or changed), committed or not, become official first, on its branch: the draft tool's
+  `land --write` at the branch's head naming each of them (`--draft`, §tools.spec/land), then one
+  commit of exactly the official spec files it wrote, never a draft, with its message and the
+  trailer `Sova-Spec-Landing: worktree-tool`, and the answer says so with its counts. Into the
+  repository's main branch (the one rule of §chat.worktrees/drafts-never-land) the branch's own
+  drafts in Git are first set aside on it, whatever `withoutDocs` says, in the one guarded commit
+  "Spec drafts set aside for landing: <names>", so each lands as it is on disk, an uncommitted edit
+  of a landed draft included; each own draft it made official then stays in the folder as a local
+  file, out of Git, marked landed in its own `draft.json`. The answer names the drafts set aside,
+  says they are kept in the folder as local files so the target gets only the official spec, and
+  that a kept draft is edited where it is, with no commit, and the next merge makes the newer text
+  official. A folder that is busy at that moment (a commit arrived, or git is at work there) stops
+  the merge with nothing changed: "Nothing was merged: … Try the merge again." A branch whose
+  commits carried drafts is merged into the main branch with a merge commit, never a fast-forward;
+  one whose drafts still differ from the target's gets a merge commit made beside the checkout and
+  then fast-forwarded into it, its `.sova/spec/drafts/` exactly the target's less an old draft the
+  branch removed whole, and a conflict only in spec drafts never stops it. Once the tool has found
+  that the target is the main branch, a merge where git can't say whether the branch changed drafts
+  is refused and nothing reaches it; a docs or set-aside commit already made on the branch stays
+  there for the next try. An edit of an old draft the target already has is left out, and the answer
+  says "Its change to <names> was left out: old drafts on main are only changed there." With End
+  review and Spec on, a merge that would make a spec draft official in a branch that isn't the one
+  the project lands onto (§tools.spec-agreed/check) is refused while that draft's review is owed
+  (§tools.spec-agreed/check), saying what is missing, or while Sova can't tell, saying why, by the
+  draft's name where its record can't be read: nothing is made official or merged. It isn't refused
+  with `withoutDocs: true`, which makes nothing official, nor in a chat Sova didn't start. A limit:
+  where nothing says which branch the project lands onto, and it is called neither `master` nor
+  `main`, a merge into it is refused in the same way. In a project that lands onto another branch, a
+  merge into `main` or `master` is refused in the same way, and drafts are set aside for it as for
+  the one it lands onto. Into any other branch, an own draft whose `draft.json` Git tracks keeps
+  that file as committed and its landing's mark in the worktree's receipt store
+  (§app.merge-queue/land). Drafts that don't fit (`land` refuses), uncommitted changes in the spec
+  outside the drafts (whatever the drafts), or a docs commit that would clash with the target stop
+  the merge with what to fix and nothing changed: the docs commit and the set-aside are taken back
+  and the drafts read as they did, byte for byte. A merge that can't run anyway gets no docs commit.
+  With `withoutDocs: true`, which its description says to pass only on the user's word, nothing is
+  made official, the drafts are left behind in the folder and the spec warnings name them.
 - **land** `{path?}` (or several worktrees, with the set's order and each one's position,
   §chat.worktrees/land-set): records the user's go-ahead, typed in this chat ("land it", "merge it"), to
   land the worktree's branch, which approves it in the project's merge queue
@@ -152,21 +161,22 @@ by argument list with no shell, locally only (a remote session refuses it).
 - **done** `{path?, unchecked?}`: marks the worktree's branch done at its head commit, the chat's
   say-so that its work is finished and committed (§chat.worktrees/ready-to-land); `unchecked` is an
   optional short line saying what the chat didn't verify. The worktree is one the session tracks, or
-  by default the one the session's own folder is in. It is refused, with the reason and nothing kept,
-  when the worktree is on the branch others land into (`master`, `main`, the default branch: nothing
-  to mark), when the session doesn't track it, when its folder has uncommitted files, when a commit on
-  the branch has a temporary subject (§chat.worktrees/ready-to-land), when the branch
-  has nothing left to land, when the chat isn't the branch's owner, or in a chat Sova didn't start
-  ("Only Sova keeps a branch's done mark…"); each refusal ends "Nothing was marked.". The mark is kept
-  by Sova's server, which decides ownership and answers; the tool prints its answer as given, and
-  nothing retries. `unchecked` is one line (whitespace collapsed) of at most 300 characters. Its answer says at once what, if anything, still keeps the branch from
-  Ready to land, read from the branch's own facts only (§chat.worktrees/blocks-landing), or, where the
-  merge queue doesn't serve the repository, that it reads Done. Where the queue runs the project's
-  tests and the chat's own newest check run that counts for the branch failed, the answer still reads
-  Ready to land and adds that run as a caution, telling the chat to take the mark back with `undone`
-  if it is still true. It approves, queues and merges
-  nothing, in any repository, and writes nothing to `landing.json`; no card appears in the
-  conversation for it.
+  by default the one the session's own folder is in. It is refused, with the reason and nothing
+  kept, when the worktree is on the branch others land into (`master`, `main`, the default branch:
+  nothing to mark), when the session doesn't track it, when its folder has uncommitted files, when a
+  commit on the branch has a temporary subject (§chat.worktrees/ready-to-land), when its work has to
+  be reviewed and isn't (§tools.spec-agreed/check), when the branch has nothing left to land, when
+  the chat isn't the branch's owner, or in a chat Sova didn't start ("Only Sova keeps a branch's
+  done mark…"); each refusal ends "Nothing was marked.". The mark is kept by Sova's server, which
+  decides ownership and answers; the tool prints its answer as given, and nothing retries.
+  `unchecked` is one line (whitespace collapsed) of at most 300 characters. Its answer says at once
+  what, if anything, still keeps the branch from Ready to land, read from the branch's own facts
+  only (§chat.worktrees/blocks-landing), or, where the merge queue doesn't serve the repository,
+  that it reads Done. Where the queue runs the project's tests and the chat's own newest check run
+  that counts for the branch failed, the answer still reads Ready to land and adds that run as a
+  caution, telling the chat to take the mark back with `undone` if it is still true. It approves,
+  queues and merges nothing, in any repository, and writes nothing to `landing.json`; no card
+  appears in the conversation for it.
 - **undone** `{path?}`: takes the mark back; the branch reads as unmarked at once. A branch with no
   mark answers so, changing nothing.
 - **reorder** `{paths, order?}`: puts the chat's own branches waiting in the merge queue in a new
@@ -978,48 +988,70 @@ counts. Where the merge queue runs the project's tests (below), what Sova reads 
 check runs, a guess over its shell commands, never holds a marked branch: it is a caution shown
 beside the word, never the word.
 
-**The mark.** The chat that owns a branch marks it done with `worktree done {path?, unchecked?}`
-and takes the mark back with `worktree undone {path?}` (§chat.worktrees/tool). The mark is pinned to
-the branch's head commit at that moment and kept per session and worktree in
+**The mark.** The chat that owns a branch marks it done with `worktree done {path?, unchecked?}` and
+takes the mark back with `worktree undone {path?}` (§chat.worktrees/tool). The mark is pinned to the
+branch's head commit at that moment and kept per session and worktree in
 `<state root>/ready-to-land.json`, with the branch, that commit, when it was made and, when the chat
 gave one, a short **not checked** line saying what it didn't verify (one line, at most 300
-characters, a longer one refused). A line that starts with "checked;" is shown without "Not checked: "
-before it, on the row and in the mark's answer, and starts with a capital: "Checked; 3 differences not
-settled" (§tools.spec-agreed/differences-card). It is refused, with the reason and nothing kept, when the branch
-has nothing left to land (§chat.worktrees/nothing-left), when its folder has uncommitted files, when
-a commit on the branch has a temporary subject (`TEMP`, `WIP`, `fixup!`, `squash!` or `amend!`,
-§chat.worktrees/readiness), when its head moved since the chat asked, or when the chat isn't the one that owns the branch (a worker,
-an Overseer, a queue chat, a baton, a target session or another chat). It is also refused when **End review** is on
-(§app.settings-dialog/end-review), the chat has spec mode on and the branch's work tree carries a draft
-holding both an agreed list (`agreed.md`) and its first wording (`first-wording/`), not yet official,
-with no check report beside it (`reports/check.md`, §tools.spec-agreed/check); drafts without either,
-documentation-only drafts, work exempt from drafts, chats with spec mode off and **End review** off are
-marked done exactly as today, with no check report required. What is kept beside a draft (`agreed.md`,
-`first-wording/`, `reports/`) never counts as an uncommitted file (§tools.spec-agreed/never-lands). Its answer comes at once,
-in the tool's result, read from the branch's own facts below: "Marked {branch} at {sha7} done. It
-reads Ready to land: the user lands it with Land, or by typing "land it" here (record that with the
-worktree tool's land action). The mark approves nothing."; where the chat's own newest check run
-that counts for the branch failed (§chat.worktrees/newest-commit) and the queue runs the tests, the
-same answer adds the caution: "Caution: this chat's last test run failed at {sha7}: {what}. That
-doesn't hold it (the merge queue's checks run after Land), but if it is still true, take the mark
-back with the undone action and fix it first."; where the queue doesn't serve the
-repository, "… so it reads Done, with no Land: when the user asks, merge it with the worktree tool's
-merge action."; or what still keeps it, "Marked {branch} at {sha7} done, but it isn't Ready to land
-yet: {what}. …" (§chat.worktrees/blocks-landing). Each answer that holds repeats the not checked
-line and says a new commit of real work takes the mark back. The mark approves nothing and queues nothing: Land stays the
-user's own click or typed "land it" (§app.merge-queue/approve), and no mark, answer or reminder is
-ever taken as one. A record Sova kept before marks existed, of a head that read Ready to land, is
-read as a mark at that commit, with no not checked line.
+characters, a longer one refused). A line from an older mark that starts with "checked;" is shown as
+it was written, with a capital and without "Not checked: " before it; nothing is counted from it. It
+is refused, with the reason and nothing kept, when the branch has nothing left to land
+(§chat.worktrees/nothing-left), when its folder has uncommitted files, when a commit on the branch
+has a temporary subject (`TEMP`, `WIP`, `fixup!`, `squash!` or `amend!`, §chat.worktrees/readiness),
+when its head moved since the chat asked, or when the chat isn't the one that owns the branch (a
+worker, an Overseer, a queue chat, a baton, a target session or another chat). It is also refused
+while the work has to be reviewed and isn't, naming what has no review yet: which work that is, and
+what it needs, is §tools.spec-agreed/check's. Any other work is marked done with no review. It
+covers exactly the pieces of work it names: every such draft in the worktree at that moment, each by
+its folder's name and its work together, so a copy of a reviewed draft isn't covered. It is kept
+whole or not at all: one cut short, by a restart too, is finished or undone when Sova starts again,
+and until then the branch isn't marked. It keeps the exact version of each promise it covers and
+Sova's own counts of the review, how many match, differ and couldn't be checked, how many of this
+work's differences are open, and how many of earlier work's its promises still list. The mark's
+answer says them in the Spec tab's own words (§app.subagents-pane/spec-tab-work), such as "Reviewed.
+4 differences from what you agreed are open. 2 couldn't be checked." The branch's row, on the Merge
+Queue page too, says them as what was so then: "Reviewed when marked: 4 differences from what you
+agreed are open. 2 couldn't be checked." The row isn't counted anew until the next mark; the tab
+counts as things are now. The chat types none of them. It links to the reply it was made in once
+that reply is there; one that was cut short has no link. What is kept beside a draft (`agreed.md`,
+`first-wording/`, `reports/`) never counts as an uncommitted file (§tools.spec-agreed/never-lands).
+Its answer comes at once, in the tool's result, read from the branch's own facts below: "Marked
+{branch} at {sha7} done. It reads Ready to land: the user lands it with Land, or by typing "land it"
+here (record that with the worktree tool's land action). The mark approves nothing."; where the
+chat's own newest check run that counts for the branch failed (§chat.worktrees/newest-commit) and
+the queue runs the tests, the same answer adds the caution: "Caution: this chat's last test run
+failed at {sha7}: {what}. That doesn't hold it (the merge queue's checks run after Land), but if it
+is still true, take the mark back with the undone action and fix it first."; where the queue doesn't
+serve the repository, "… so it reads Done, with no Land: when the user asks, merge it with the
+worktree tool's merge action."; or what still keeps it, "Marked {branch} at {sha7} done, but it
+isn't Ready to land yet: {what}. …" (§chat.worktrees/blocks-landing). Each answer that holds repeats
+the not checked line and says a new commit of real work takes the mark back. The mark approves
+nothing and queues nothing: Land stays the user's own click or typed "land it"
+(§app.merge-queue/approve), and no mark, answer or reminder is ever taken as one. A record Sova kept
+before marks existed, of a head that read Ready to land, is read as a mark at that commit, with no
+not checked line.
 
-**What clears it.** Only two things: a new commit of real work on the branch (or a rewrite that
-leaves the marked commit off it), or the chat taking it back with `worktree undone`. A catch-up merge of the target into the branch (a merge commit that
-brings in only the target's work, which the queue already tells apart from real work,
-§app.merge-queue/after-approval) keeps the mark: it still holds at the new head and keeps the
-commit it was made at, which the row names ("Chat: marked done at {that sha7}"). Uncommitted files, a
-failing check run or a conflict don't clear it: uncommitted files (and, where the queue doesn't run
-the tests, the chat's failing check run) keep the branch from Ready to land while they last, its row
-reading Marked done · can't land yet (below), and the mark counts again once they're gone. A branch with nothing left to land reads Landed or
-Merged, and its mark no longer counts for anything.
+**What clears it.** Three things: a new commit of real work on the branch (or a rewrite that leaves
+the marked commit off it), the chat taking it back with `worktree undone`, and, before the branch
+has landed and in work that has to be reviewed (§tools.spec-agreed/check), a change to the words or
+the record of a promise it covers, in any draft folder it names, or a promise the draft changes now
+and didn't then, or no longer changes. **A draft there now that needs the review and that the mark
+doesn't name** doesn't clear it, but the mark doesn't stand while that draft is there, and the row
+says which; once the draft is gone it stands again. So it is while Sova can't tell whether a draft
+there needs one. A mark records whether **End review** and Spec were both on when it was given. Only
+such a mark, and only while both are on, is judged by its promises or by the drafts there, also one
+that covered no draft then; any other, and one from before marks recorded that, stands as it did.
+After a landing, a promise that is only reworded gets its short review but needs no new mark
+(§tools.spec-agreed/differences-card). A decision added to a promise, its verification note, its
+`authority` and `evidence` labels or its list of open differences clears nothing. A catch-up merge
+of the target into the branch (a merge commit that brings in only the target's work, which the queue
+already tells apart from real work, §app.merge-queue/after-approval) keeps the mark: it still holds
+at the new head and keeps the commit it was made at, which the row names ("Chat: marked done at
+{that sha7}"). Uncommitted files, a failing check run or a conflict don't clear it: uncommitted
+files (and, where the queue doesn't run the tests, the chat's failing check run) keep the branch
+from Ready to land while they last, its row reading Marked done · can't land yet (below), and the
+mark counts again once they're gone. A branch with nothing left to land reads Landed or Merged, and
+its mark no longer counts for anything.
 
 A worktree a session tracks in a repository the merge queue serves (§app.merge-queue/served) is
 **Ready to land** at its head commit when, worked out with no model call beside its readiness
@@ -1048,18 +1080,15 @@ Sova tells its chat what holds it (§chat.worktrees/marked-held).
 
 **The chat's other work never blocks it.** Open alignment questions (the differences card's open
 questions included), a turn running, workers busy: none of these keeps a marked branch from Ready to
-land, in its row, in the mark's answer, or in the early read of its drafts (§chat.worktrees/landing-specs). The user's own request wins: if the user said something like "don't change any code yet, show me first" or otherwise asked to see differences before fixes, everything goes on the differences card and nothing is fixed automatically. Otherwise, **Only after the check has reported:** the chat fixes any difference that only misses an agreed line and can simply be fixed (restores agreed behaviour; no trade-off, lost feature or cost); **Not simple, so on the card:** it changes how saved data is kept, rebuilds a page or flow, or removes something that was built; if unsure it is simple, it goes on the card. The chat has the fix rechecked by someone other than the fixer, updates `reports/check.md` before the branch is marked done, and says plainly in its reply what was built and what it changed back, in a **Fixed back to what you agreed** list distinct from **Choices made** (naming in a few words any reason a worker's report gave for building the difference); the card then carries only differences that cannot be met, would cost something, or need the user's choice between what was agreed and what was built. Only a difference from a line the user agreed (a **You said** or **You accepted** line) is an open difference; a change to a choice left to us is in **Choices made**, not a card question, and carries no fixed sentence (§tools.spec-agreed/differences-card). A promise carrying an open difference says what was built, then the fixed sentence pattern "It was
-agreed that <what was agreed>; this is not settled yet." word for word, with whitespace between
-words collapsed across single newlines and indentation (not blank lines; `\s+` within the sentence,
-<what was agreed> in one sentence; §tools.spec-agreed/differences-card), and its agreed stamp is
-shown as older than the text only for that fixed sentence pattern. On the differences card a bare
-go-ahead accepts nothing: it means go ahead with what was answered, never `accept_all` unless the
-user explicitly says to accept them all (§tools.spec-agreed/differences-card). Sova's done gate, readiness, the merge queue and Land never read the
-card's answers, and a branch is never held for the card. A row shows them as one quiet, muted note
-("Its chat has 4 open questions", "Its chat is working now"), never as its state; the differences
-card's questions aren't in it (§chat.alignment/session-mark). It
-reads the same whether Decisions is on or off and whether the model that judges turns
-(§app.decisions/attention-signals) is answering or down; a turn's outcome plays no part in it.
+land, in its row, in the mark's answer, or in the early read of its drafts
+(§chat.worktrees/landing-specs). What the chat fixes before it marks the branch, and what goes on
+the card instead, is §tools.spec-agreed/check's and §tools.spec-agreed/differences-card's. Sova's
+done gate, readiness, the merge queue and Land never read the card's answers, and a branch is never
+held for the card. A row shows them as one quiet, muted note ("Its chat has 4 open questions", "Its
+chat is working now"), never as its state; the differences card's questions aren't in it
+(§chat.alignment/session-mark). It reads the same whether Decisions is on or off and whether the
+model that judges turns (§app.decisions/attention-signals) is answering or down; a turn's outcome
+plays no part in it.
 
 **Not marked done.** A branch of real work whose code facts hold but whose chat hasn't marked it
 done at its head reads **Not marked done**, in a neutral tone, never green, in every repository; in a
@@ -1173,41 +1202,40 @@ it the queue's way instead (§chat.worktrees/blocks-landing); Landing specs has 
 
 Spec drafts in the worktree don't keep it from Ready to land: the merge queue makes them official in
 its merge copy before the checks run (§app.merge-queue/run; whether a draft is official is
-§tools.spec/draft-official). A draft proved landed (§chat.worktrees/nothing-left) has landed already:
-on a branch with newer commits it is neither tried again nor counted as docs that land. Each promise
-in them still needs its chat's own short verification note (the draft tool's `evidence --note`,
-§tools.spec/land) before the head counts as Ready to land. Once per head commit and set of drafts
-(their files and verification notes alike, so a note added later is tried again), Sova tries the
-branch's own drafts the way the landing will (the draft tool's `land` without writing, naming each
-of them with `--draft`, so a draft the target already carries never holds it or answers for it,
-§chat.worktrees/drafts-never-land; in a process of its own
-for at most a minute, never holding up readiness), on a head whose own code facts hold whatever
-else its chat is doing (open questions, a turn running, workers busy), and keeps the answer per
-worktree, head and drafts; until it has answered, the head isn't Ready to land yet, and a head its
-chat marked done reads Marked done · checking its docs meanwhile, never Not marked done
-(§chat.worktrees/ready-to-land). When they would land, the landing
-is Ready to land and carries its docs: how many drafts, how many promises are new and how many
-changed, and their names. When they wouldn't (a promise with no verification note, one that changed
-in the branch's spec since its draft was made, a proposal mixed into a file that lands), the landing
-reads **Landing specs** instead (the Session tab's chip and its line "Landing specs · docs don't
-fit"). Sova then tells the session once per head commit, when it is idle, as a merge queue request in
-its chat (§chat.merge-queue/requests: marked as the queue's, never as the user's), what doesn't fit
-and to fix it in its drafts, which needs no commit (never while that commit is in line or already
-landed, §chat.worktrees/blocks-landing). What it says comes from a new try of the drafts begun once
-the chat is idle, never from an answer read while it worked, and when they fit by then nothing is
-sent. Before Land it ends "Once they fit, the user presses Land; nothing has been landed or approved
-yet." The chat answers the request
-(§chat.merge-queue/answers): Fixed (drafts), Needs you, or Can't with its why, which is shown on the
-chip ("can't land them: <why>"); the free-text `Can't land specs: <why>` line is no longer read.
-Drafts whose files change after the user approved the branch are the queue's to catch: a change that
-only makes them fit, confirmed by the merge thread, is re-pinned with no new Land; any other waits
-for the user as "Drafts changed since you approved" (§app.merge-queue/after-approval).
-A draft's files, here and wherever Sova asks whether drafts changed, are the draft tool's own
-(`draft.json`, `base/`, `spec/`, `evidence/`): what else sits in its folder, the reports kept beside it
-included (§tools.spec-agreed/reports), is never read for what it holds and never counts as a change
-(§tools.spec-agreed/never-lands); only when **End review** is on and spec mode is on does readiness ask
-whether a draft holding both an agreed list and its first wording has its check report, never opening
-it (§tools.spec-agreed/check).
+§tools.spec/draft-official). A draft proved landed (§chat.worktrees/nothing-left) has landed
+already: on a branch with newer commits it is neither tried again nor counted as docs that land.
+Each promise in them still needs its chat's own short verification note (the draft tool's
+`evidence --note`, §tools.spec/land) before the head counts as Ready to land. Once per head commit
+and set of drafts (their files and verification notes alike, so a note added later is tried again),
+Sova tries the branch's own drafts the way the landing will (the draft tool's `land` without
+writing, naming each of them with `--draft`, so a draft the target already carries never holds it or
+answers for it, §chat.worktrees/drafts-never-land; in a process of its own for at most a minute,
+never holding up readiness), on a head whose own code facts hold whatever else its chat is doing
+(open questions, a turn running, workers busy), and keeps the answer per worktree, head and drafts;
+until it has answered, the head isn't Ready to land yet, and a head its chat marked done reads
+Marked done · checking its docs meanwhile, never Not marked done (§chat.worktrees/ready-to-land).
+When they would land, the landing is Ready to land and carries its docs: how many drafts, how many
+promises are new and how many changed, and their names. When they wouldn't (a promise with no
+verification note, one that changed in the branch's spec since its draft was made, a proposal mixed
+into a file that lands), the landing reads **Landing specs** instead (the Session tab's chip and its
+line "Landing specs · docs don't fit"). Sova then tells the session once per head commit, when it is
+idle, as a merge queue request in its chat (§chat.merge-queue/requests: marked as the queue's, never
+as the user's), what doesn't fit and to fix it in its drafts, which needs no commit (never while
+that commit is in line or already landed, §chat.worktrees/blocks-landing). What it says comes from a
+new try of the drafts begun once the chat is idle, never from an answer read while it worked, and
+when they fit by then nothing is sent. Before Land it ends "Once they fit, the user presses Land;
+nothing has been landed or approved yet." The chat answers the request (§chat.merge-queue/answers):
+Fixed (drafts), Needs you, or Can't with its why, which is shown on the chip ("can't land them:
+<why>"); the free-text `Can't land specs: <why>` line is no longer read. Drafts whose files change
+after the user approved the branch are the queue's to catch: a change that only makes them fit,
+confirmed by the merge thread, is re-pinned with no new Land; any other waits for the user as
+"Drafts changed since you approved" (§app.merge-queue/after-approval). A draft's files, here and
+wherever Sova asks whether drafts changed, are the draft tool's own (`draft.json`, `base/`, `spec/`,
+`evidence/`): what else sits in its folder, the reports kept beside it included
+(§tools.spec-agreed/reports), is never read for what it holds and never counts as a change
+(§tools.spec-agreed/never-lands). Whether its promises were reviewed is asked only at the done mark
+and before the worktree tool merges into a branch that isn't the one the project lands onto
+(§tools.spec-agreed/check, §chat.worktrees/tool), never by a landing.
 
 **After a send-back for its drafts.** When the queue's docs step sent the branch back because its
 drafts don't fit (§app.merge-queue/run), the sent-back commit can be Ready to land again with no new

@@ -884,7 +884,10 @@
       "src/lib/session-spec.ts",
       "src/components/SessionSpecWork.tsx",
       "src/lib/spec-work.ts",
-      "src/lib/spec-work.test.ts"
+      "src/lib/spec-work.test.ts",
+      "src/components/SessionSpecReview.tsx",
+      "src/components/SessionSpecParts.tsx",
+      "shared/mark-line.ts"
     ]
   },
   "§design.copy-deck/subagents-pane": {

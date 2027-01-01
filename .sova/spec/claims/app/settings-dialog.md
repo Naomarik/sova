@@ -274,39 +274,51 @@ places is a count that disagrees in one of them.
 ## §app.settings-dialog/end-review — End review: a normal per-computer setting, on by default
 
 **End review** is a normal switch on the Settings page, not in Experimental, kept on this computer
-and **on by default**. Its hint says: "An independent worker checks the result against what you
-agreed before the branch is marked done, and shows you a card of differences." It covers only the
-end check and its differences card (§tools.spec-agreed/check, §tools.spec-agreed/differences-card);
-the agreed list, first wording, worker hand-out of the list and promises, division and worker reports
-still run when it is off (§tools/spec-agreed).
+and **on by default**. Its hint says: "Before the branch is marked done, reviewers who built none of
+it check each changed promise against what you agreed. You get a card of the differences." It covers
+only the end check and its differences card (§tools.spec-agreed/check,
+§tools.spec-agreed/differences-card); the agreed list, first wording, worker hand-out of the list
+and promises, division and worker reports still run when it is off (§tools/spec-agreed).
 
 It is saved per computer in the agent dir, like **How the coordinator briefs**
-(§app.team-briefing/mode), in a normal settings file this feature owns (`<agent dir>/end-review.json`,
-one module doing the parse and write, `{ "version": 1, "on": boolean }`). A missing, old, unreadable or
-unknown-version file reads as **on**; only a stored off turns it off. It is not synced, and a change is
-read at the next done mark, end check or card use and by the chat's next hand-over, and by the Spec tab
-each time the tab is read (§app.subagents-pane/spec-tab-differences), so it applies at once without a
-restart.
+(§app.team-briefing/mode), in a normal settings file this feature owns
+(`<agent dir>/end-review.json`, one module doing the parse and write,
+`{ "version": 1, "on": boolean }`). A missing, old, unreadable or unknown-version file reads as
+**on**; only a stored off turns it off. It is not synced, and a change is read at the next done
+mark, end check or card use and by the chat's next hand-over, and by the Spec tab each time the tab
+is read (§app.subagents-pane/spec-tab-differences), so it applies at once without a restart. Every
+running chat with Spec on is told of a change on its next turn, whoever starts that turn, and from
+then on follows the new setting in place of the old one: a chat that started with Spec on, one that
+had it turned on later (§chat.mode-menu/minor-toggle-keeps-prompt), and one reopened since. A turn
+already under way keeps the setting it began with. A chat with nothing on record of what it was
+told, such as one from an older version, counts as not told yet, and is told once, also where
+nothing has changed. One that had Spec on from its start also gets that part of its instructions
+rewritten, so its conversation is sent again whole once (§chat.mode-menu/minor-toggle-keeps-prompt).
 
 - **On**: the end check and differences card run as written in §tools.spec-agreed/check and
-  §tools.spec-agreed/differences-card: Sova requires a non-empty `reports/check.md` before the done mark
-  only when spec mode is on and the branch's work tree carries a draft holding both `agreed.md` and
-  `first-wording/`, not yet official; the chat marks the branch done as it shows the card, and neither
-  the mark nor a landing waits for the card's answers.
-- **Off**: Sova's done-mark gate requires no `reports/check.md` (readiness, the merge queue and Land
-  read none), and the chat is not told to run the end check or show a differences card: no end checker
-  runs, no check report is required and no card is made. The chat compares affected promises with the
-  code through the normal `spec_review` path as spec mode does today (§app.spec-lookup/spec-tool,
-  §tools.spec/mode-reading). The agreed list, first wording, worker hand-out of the list and promises,
-  division and worker reports still run; the writing procedure and `AGREED.md` hand-over still runs,
-  including this End-review-off notice; the agreed-list paragraph the chat gets keeps its agreed-list
-  steps, including the read instruction beginning "Before code for a behavior change, or before
-  checking or finishing work that has an agreed list, read ..." (naming `$core/../AGREED.md`), and
-  "A small change is one line" (the check line alone is left out; each chat paragraph sits within
-  the 180-word cap; raise a cap before dropping a word that carries a rule).
-- **Also off or not applying**: with spec mode off, or with no draft holding both an agreed list and
-  its first wording (a draft begun without them, a documentation-only draft, work exempt from drafts),
-  it is the same as off: no check report is required and no end check or card runs.
+  §tools.spec-agreed/differences-card: Sova requires a review of every changed promise, every agreed
+  line and the whole journey before the done mark, only when spec mode is on and the branch's work
+  tree carries a draft holding both `agreed.md` and `first-wording/`, or one that held them and lost
+  a file since (§tools.spec-agreed/check), and whose work hasn't landed, or has landed and is owed
+  the check again by the rules of §tools.spec-agreed/check (a change for one of its differences
+  given out or made since, or an agreed line added since its last done mark); the chat marks the
+  branch done as it shows the card, and neither the mark nor a landing waits for the card's answers.
+- **Off**: Sova's done-mark gate requires no review (readiness, the merge queue
+  and Land read none), and the chat is not told to run the end check or show a differences card: no
+  reviewer or review team is started and no card is made. A difference such a review finds is
+  recorded like any other and asks you at once (§app.subagents-pane/spec-tab). The chat compares
+  affected promises with the code through the normal `spec_review` path as spec mode does today
+  (§app.spec-lookup/spec-tool, §tools.spec/mode-reading). The agreed list, first wording, worker
+  hand-out of the list and promises, division and worker reports still run; the writing procedure
+  and `AGREED.md` hand-over still runs, including this End-review-off notice; the agreed-list
+  paragraph the chat gets keeps its agreed-list steps, including the read instruction beginning
+  "Before code for a behavior change, or before checking or finishing work that has an agreed list,
+  read ..." (naming `$core/../AGREED.md`), and "A small change is one line" (the check line alone is
+  left out; each chat paragraph sits within the 180-word cap; raise a cap before dropping a word
+  that carries a rule).
+- **Also off or not applying**: with spec mode off, or with no draft that has, or ever had, both an
+  agreed list and its first wording (a draft begun without them, a documentation-only draft, work
+  exempt from drafts), it is the same as off: no review is required and no end check or card runs.
 
 ## §app.settings-dialog/models — Models
 

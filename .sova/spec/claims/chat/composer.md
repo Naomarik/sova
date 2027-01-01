@@ -1072,9 +1072,10 @@ them. A row shows:
   merged and removed rows show none of these, the date included;
 - on a row of real work that no queue entry speaks for (Ready to land, Done, Landing specs, Marked
   done · can't land yet, Marked done · checking its docs, Not marked done, Conflicts with {target},
-  In progress, and Uncommitted, which keeps "Commit it in its
-  chat, then Land."), **the chat's say-so and the code facts, apart**, each on its own line, in this
-  order: "Chat: marked done at {sha7}" or "Chat: not marked done"; when the mark carries one, "Not
+  In progress, and Uncommitted, which keeps "Commit it in its chat, then Land."), **the chat's
+  say-so and the code facts, apart**, each on its own line, in this order: "Chat: marked done at
+  {sha7}" or "Chat: not marked done"; what the review had come to, when the mark needed one
+  ("Reviewed when marked: …", §chat.worktrees/ready-to-land); when the mark carries one, "Not
   checked: {line}"; then "Code: {nothing uncommitted | {n} uncommitted files} · {n} commits ahead ·
   {checks passed | checks failing | no checks run}" ("1 uncommitted file", "1 commit ahead"); and,
   when the row isn't Ready to land or Done, one plain line naming the single thing that keeps it
@@ -1086,13 +1087,13 @@ them. A row shows:
   the merge queue runs the project's tests, a failing check run of the chat's is never that line: it
   is a **caution**, one line under the facts, on a Ready to land row too, its word in the warning
   tone, "Caution: Chat's last test run failed at {sha7}: 1 failing file.", naming the run by the
-  kind it is filed under. What extensions say of the marked commit comes in lines after it (§app.extensions/ready-ask). A conflict is never the reason: an unmarked
-  branch that conflicts reads Conflicts with {target} ("{n} files") with "Not ready: its chat hasn't
-  marked it done". The chat's other work, when there is some, is one quiet muted note under them,
-  never the state or the Not ready line, its parts joined with a serial comma and no full stop: "Its
-  chat is working now, has 2 workers running, and has 3 open questions" (alone: "Its
-  chat has 4 open questions"). No card appears in the conversation when a chat marks a
-  branch: the rows say it;
+  kind it is filed under. What extensions say of the marked commit comes in lines after it
+  (§app.extensions/ready-ask). A conflict is never the reason: an unmarked branch that conflicts
+  reads Conflicts with {target} ("{n} files") with "Not ready: its chat hasn't marked it done". The
+  chat's other work, when there is some, is one quiet muted note under them, never the state or the
+  Not ready line, its parts joined with a serial comma and no full stop: "Its chat is working now,
+  has 2 workers running, and has 3 open questions" (alone: "Its chat has 4 open questions"). No card
+  appears in the conversation when a chat marks a branch: the rows say it;
 - under those facts, the branch's summary in up to 5 bullets, once written
   (§app.merge-queue/branch-summary);
 - "1 newer commit not included" only when the branch's commits past the approved one hold real work
@@ -1231,46 +1232,51 @@ reads "{n} landed" here and shows the landed mark alone there; how far it can la
 Everywhere Land appears (the composer's Worktrees modal, §chat.composer/worktrees-control, the
 session pane's Worktrees rows, §chat.worktrees/pane, the Merge Queue tab, §app.merge-queue/view, and
 the project page's Sessions rows, §app.project-overseer/sessions-list, and the Agents board's rows,
-§app.insights/team-cards, whose Land has no ▾ menu)
-the button reads **Land**, a compact button with its ▾ menu as a narrow tab beside it, and pressing
-it queues nothing: it replaces the row's actions with a confirmation, right-aligned under the row:
-"Land {branch}?", then, from a chat's rows (the modal and the pane), "{n} commits go to {project}'s
-merge queue; {target} moves once checks pass.", {project} being the branch's place
-(§chat.worktrees/place); on the project's own Merge Queue and Sessions tabs and on an Agents board row, "{n} commits go to the merge queue;
-{target} moves once checks pass.". Under it, **Not Yet** on the left and **Land {n} Commits**
-rightmost. One commit reads "1 commit goes" and **Land 1 Commit**; a row whose count isn't known
-reads "Its commits go" and **Land Branch**; a Drafts to land row reads "{n} spec drafts go"
-("1 spec draft goes") and **Land {n} Drafts** (**Land 1 Draft**), and its ▾ menu has no Land Without
-Its Specs…. A project that lands by pull request, merge request or
-pushing the branch (§app.merge-queue/strategies) ends the line with what happens instead, on a
-chat's rows and on the Merge Queue tab alike: "a pull request opens on
-GitHub once checks pass.", "a merge request opens on GitLab once checks pass.", "the branch is
-pushed once checks pass.". Under the line, one more says which order this Land uses (§app.merge-queue/strict-order): from
-Land, "If it needs a fix, the branches behind it go first."; from **Land in Strict Order** on the ▾
-menu, which opens this same confirmation titled "Land {branch} in strict order?", "Strict order:
-nothing approved after it starts until it lands or you remove it.". Its toast says so: "Queued
-{branch} in strict order · {stands}." The confirmation's action takes focus when it opens. Only Land {n}
-Commits approves the branch, at the commit the row showed, in that order. On a setup branch whose head has no
-passing dry run, the line under "Land {branch}?" reads "A dry run of {sha} runs first: {why}. Once it
-passes, it lands by itself." in place of the line above, with the same buttons
-(§app.project-setup/land-gate). When the row shows a caution for its chat's own check run
-(§chat.worktrees/ready-to-land), the confirmation repeats it, "Caution: Chat's last test run failed at {sha7}: 1
-failing file.", its first word in the warning tone, then extensions' lines but a passed one
-(§app.extensions/ready-ask); they change nothing. Not Yet, or Escape, puts the row's
-actions back and queues nothing. When the branch's changed files carry promises, the confirmation
-ends with one line more: "9 of the promises its files carry were checked before this branch; 4 have
-no kept check." It counts those whose kept check is older than the branch's own change to their
-files, and, as its own number, those with no check at all (§tools.spec/kept-check,
-§tools.spec/freshness); a 0 leaves its clause out, and a branch mapping no promise shows no line. It
-is a caution, nothing more: it never holds the branch from Ready to land, never refuses,
-delays or reorders a Land, and adds no question, step or confirmation. A decision's Land (Out of tries, a fix that needs your OK, Drafts
-changed) in the Worktrees modal opens the same confirmation first, its order line saying the order
-it keeps ("It keeps its place, in strict order: nothing approved after it starts until it lands or
-you remove it.", or "It keeps its place in line."); on the queue card and the Merge
-Queue tab's Needs you it acts at once, as before. The ▾ menu is a narrow tab distinct
-from Land: its items act without this confirmation (Land Without Its Specs… keeps its own question,
-and Discard Branch… its own confirm, §app.merge-queue/discard-branch), but for Land in Strict
-Order, which opens it.
+§app.insights/team-cards, whose Land has no ▾ menu) the button reads **Land**, a compact button with
+its ▾ menu as a narrow tab beside it, and pressing it queues nothing: it replaces the row's actions
+with a confirmation, right-aligned under the row: "Land {branch}?", then, from a chat's rows (the
+modal and the pane), "{n} commits go to {project}'s merge queue; {target} moves once checks pass.",
+{project} being the branch's place (§chat.worktrees/place); on the project's own Merge Queue and
+Sessions tabs and on an Agents board row, "{n} commits go to the merge queue; {target} moves once
+checks pass.". Under it, **Not Yet** on the left and **Land {n} Commits** rightmost. One commit
+reads "1 commit goes" and **Land 1 Commit**; a row whose count isn't known reads "Its commits go"
+and **Land Branch**; a Drafts to land row reads "{n} spec drafts go" ("1 spec draft goes") and
+**Land {n} Drafts** (**Land 1 Draft**), and its ▾ menu has no Land Without Its Specs…. A project
+that lands by pull request, merge request or pushing the branch (§app.merge-queue/strategies) ends
+the line with what happens instead, on a chat's rows and on the Merge Queue tab alike: "a pull
+request opens on GitHub once checks pass.", "a merge request opens on GitLab once checks pass.",
+"the branch is pushed once checks pass.". Under the line, one more says which order this Land uses
+(§app.merge-queue/strict-order): from Land, "If it needs a fix, the branches behind it go first.";
+from **Land in Strict Order** on the ▾ menu, which opens this same confirmation titled "Land
+{branch} in strict order?", "Strict order: nothing approved after it starts until it lands or you
+remove it.". Its toast says so: "Queued {branch} in strict order · {stands}." The confirmation's
+action takes focus when it opens. Only Land {n} Commits approves the branch, at the commit the row
+showed, in that order. On a setup branch whose head has no passing dry run, the line under "Land
+{branch}?" reads "A dry run of {sha} runs first: {why}. Once it passes, it lands by itself." in
+place of the line above, with the same buttons (§app.project-setup/land-gate). When the row shows a
+caution for its chat's own check run (§chat.worktrees/ready-to-land), the confirmation repeats it,
+"Caution: Chat's last test run failed at {sha7}: 1 failing file.", its first word in the warning
+tone, then extensions' lines but a passed one (§app.extensions/ready-ask); they change nothing. Not
+Yet, or Escape, puts the row's actions back and queues nothing. **An open confirmation belongs to
+the branch it was opened on**, and so does any other menu or confirmation open on a branch's row: it
+closes when that branch leaves the list, and never becomes another branch's. So it is on the Merge
+Queue page, in the Worktrees window, in the session pane and in the session list. A new reading that
+leaves the branch where it is keeps it open, with its counts as they are now; on the Merge Queue
+page a branch that moves under **Not marked done** closes it too, and in the Sessions lists so does
+its chat starting a turn, or a second branch of that chat becoming ready, since the row then offers
+no Land. When the branch's changed files carry promises, the confirmation ends with one line more:
+"9 of the promises its files carry were checked before this branch; 4 have no kept check." It counts
+those whose kept check is older than the branch's own change to their files, and, as its own number,
+those with no check at all (§tools.spec/kept-check, §tools.spec/freshness); a 0 leaves its clause
+out, and a branch mapping no promise shows no line. It is a caution, nothing more: it never holds
+the branch from Ready to land, never refuses, delays or reorders a Land, and adds no question, step
+or confirmation. A decision's Land (Out of tries, a fix that needs your OK, Drafts changed) in the
+Worktrees modal opens the same confirmation first, its order line saying the order it keeps ("It
+keeps its place, in strict order: nothing approved after it starts until it lands or you remove
+it.", or "It keeps its place in line."); on the queue card and the Merge Queue tab's Needs you it
+acts at once, as before. The ▾ menu is a narrow tab distinct from Land: its items act without this
+confirmation (Land Without Its Specs… keeps its own question, and Discard Branch… its own confirm,
+§app.merge-queue/discard-branch), but for Land in Strict Order, which opens it.
 
 **Land All asks once too.** Land All and Land All in Order, in the Worktrees modal's footer and in
 the session pane's Worktrees section (§chat.composer/worktrees-control, §chat.worktrees/pane-queue),

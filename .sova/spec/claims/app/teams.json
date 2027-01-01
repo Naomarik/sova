@@ -34,7 +34,9 @@
       "server/settings-proof/receiver-subagents-teams.test.ts",
       "server/settings-proof/receiver-subagents-index.test.ts",
       "server/settings-proof/handoff-team-member.test.helper.ts",
-      "pi-config/extensions/subagents/agreed-handout.test.ts"
+      "pi-config/extensions/subagents/agreed-handout.test.ts",
+      "pi-config/extensions/subagents/review-brief.ts",
+      "pi-config/extensions/subagents/review-start.ts"
     ],
     "agreed": {
       "by": "naomarik",

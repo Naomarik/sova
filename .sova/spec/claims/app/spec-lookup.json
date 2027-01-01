@@ -54,7 +54,8 @@
       "§tools.spec/census-note",
       "§tools.spec/mode-reading",
       "§chat.mode-menu/minor-toggle-keeps-prompt",
-      "§app.harness/state"
+      "§app.harness/state",
+      "§tools.spec-agreed/review-record"
     ],
     "authority": "accepted",
     "agreed": {
@@ -65,9 +66,6 @@
     "code": [
       "server/spec-coding-tool.ts",
       "server/spec-tools.ts",
-      "server/spec-review.ts",
-      "server/spec-review.test.ts",
-      "server/spec-review.integration.test.ts",
       "server/spec-history.ts",
       "server/spec-comparison.ts",
       "server/modes/tests/cases.fixture.ts",
@@ -99,7 +97,24 @@
       "server/modes/engine-hooks.test.ts",
       "pi-config/extensions/spec/WRITING.md",
       "server/modes/golden/cases/c14-toggles.json",
-      "server/modes/golden/cases/w09-tree-config-parent-spec-off.json"
+      "server/modes/golden/cases/w09-tree-config-parent-spec-off.json",
+      "server/spec-work/tool.ts",
+      "server/spec-work/answers.ts",
+      "server/spec-work/review-ops.ts",
+      "server/spec-work/acts.ts",
+      "server/review-callers.ts",
+      "server/review-callers.test.ts",
+      "server/review-tool-words.ts",
+      "server/review-tool-words.test.ts",
+      "server/chat-handle-remote.ts",
+      "server/chat-handle-remote.test.ts",
+      "server/chat-handle.test.ts",
+      "pi-config/extensions/subagents/mailbox.ts",
+      "shared/chat-runtime-wire.ts",
+      "server/spec-work/desk.ts",
+      "server/spec-work/works.ts",
+      "server/spec-work/review-ops.test.ts",
+      "server/spec-work/acts.test.ts"
     ],
     "evidence": "reviewed",
     "decisions": [

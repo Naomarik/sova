@@ -461,11 +461,16 @@
   },
   "§chat.composer/land-confirm": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
-    "recordSha": "c384ace09d23b235f45c5bccc8d8e726c900b8df6eb6d52fb0e6a50790a96bed",
-    "wordsSha256": "d00a7e0009c8fea7d6005c0c73911241ffec2b39b3dc2b634e70f70e150efec6",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "23f8d1bf9c19695ef045be5cdc30ef0755fbf545ed47473159c0f1051122b219",
+    "wordsSha256": "74a55b725c4d9811d04a457ce8a2f1d49824087d12369f8eefc14bdde15c32b1",
     "files": [
+      {
+        "path": "server/merge-queue-confirm-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "cbcb920ebba00e11301379f1598db1d1d440999c748d1188efe42babd1039e88"
+      },
       {
         "path": "server/merge-queue-strict-ui.integration.test.ts",
         "state": "present",
@@ -479,12 +484,12 @@
       {
         "path": "server/merge-queue/wire.ts",
         "state": "present",
-        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+        "sha256": "0a0517afd4c83b33a055c356298d1109604f47a06ba866f9b29128c4bf727a13"
       },
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "4c7f37373faa0890d7ac61e44a257ee8f28d69cd24a381d83421370875b13207"
+        "sha256": "6de18bc8791bc2655ee6128e1db218e566da72489182265d753dac173d1643fc"
       },
       {
         "path": "server/ready-ask-browser.integration.test.ts",
@@ -504,12 +509,12 @@
       {
         "path": "shared/merge-queue.ts",
         "state": "present",
-        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+        "sha256": "e229f0faa2ea6b43283fa2442510e790ae30b0fe42e460be1ac057982021007a"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+        "sha256": "08ddbfa845b148d2475a31fe35627dd04c4e79f6102fa98bd9d7b8a527c6aa9c"
       },
       {
         "path": "shared/ready-asks.ts",
@@ -539,22 +544,32 @@
       {
         "path": "src/components/MergeQueueTab.tsx",
         "state": "present",
-        "sha256": "46b565678713fde54c29765aed30e348992ae98400f0987efc2165f0e7df4229"
+        "sha256": "2f029df88fea4db61f1ae8ec208940c12aae9c98752c4ae9eff4f404ff11100f"
       },
       {
         "path": "src/components/ProjectSessionsTab.tsx",
         "state": "present",
-        "sha256": "b9358635d102822a382a17356425186a6e01a4ddb73914cef69b8ba0c93fc6c1"
+        "sha256": "312feffe401f3bd537175ee30b191bbe326002720348105dfed22d561ce1d814"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "2bb9e3a60fc8c2db5919678133dbc223cff089ec2d2847af9dd6644226da8a4f"
       },
       {
         "path": "src/components/SessionList.tsx",
         "state": "present",
-        "sha256": "fe67dab1f086b58e22ef993694cf551cc595bf1b28e9fed0155c7cb86a79a941"
+        "sha256": "368fbe2df3e7d511f7e317b198e2899051a3cb29a83d3ea30484016c388baaed"
       },
       {
         "path": "src/components/WorktreesModal.tsx",
         "state": "present",
-        "sha256": "073e9c1bd6462bc002f52d401a206164118baa7215df5e55c95a464b5ada9dc9"
+        "sha256": "e20b43de93b888f17b6673490b2a2a7473f47790128f2348e657cc0c07d7d432"
+      },
+      {
+        "path": "src/lib/for-key.ts",
+        "state": "present",
+        "sha256": "fe52aa6307a0612b384a36a4fe40c0e1970331a0f13517c273d99d9feec50c7e"
       },
       {
         "path": "src/lib/land-all.test.ts",
@@ -564,7 +579,7 @@
       {
         "path": "src/lib/land-all.ts",
         "state": "present",
-        "sha256": "011beaf9b4a270e3d89de4c36a3f48ef69db510aea97c7493c0d569d45a3af08"
+        "sha256": "fe1f0746ad4f2db49d5af4bc1e5aa312594da6fd968de4faf64308df6e6e0204"
       },
       {
         "path": "src/lib/land-confirm.test.ts",
@@ -599,7 +614,12 @@
       {
         "path": "src/lib/merge-queue.ts",
         "state": "present",
-        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
+        "sha256": "a4eb1b8eee1f9dc8343ad3337b542726f7068df9bd8a95fe6019480287936499"
+      },
+      {
+        "path": "src/lib/session-row-land.browser.test.ts",
+        "state": "present",
+        "sha256": "8cae560f29c50928277b1ea582c73a82faace11a20bc447d864e2676d4f19c69"
       },
       {
         "path": "src/lib/worktrees.ts",
@@ -607,7 +627,7 @@
         "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
       }
     ],
-    "note": "Compared the changed words with the code. Tests cover the lines in Land's question and Land All's, and that a passed one isn't repeated. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "By the spec writer's own comparison with 0cf4e9f41, going by what changed since fc938815a, on top of earlier comparisons: read how the Sessions lists close an open confirmation, and its test. Not looked at: the page in a browser."
   },
   "§chat.composer/sandbox-shield": {
     "by": "the user (Land)",
@@ -886,10 +906,10 @@
   },
   "§chat.composer/worktrees-control": {
     "by": "the user (Land)",
-    "at": "2026-12-30T08:02:35.523Z",
-    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
-    "recordSha": "e4ca51ccf48970fccdc8d92750d3f9b6901b9b62d81d863fd68eb319b04149a4",
-    "wordsSha256": "3879dcc84ea3dfbd229db62c602b0427f04a65ce9d2bf6d21aa51c1586249968",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "522d4b40225041f5d84c5ba68ff5bc031d29edfb9ee2bf34544fa87eddcb301c",
+    "wordsSha256": "03e19ffecdfd820e03eba89f83680389cf58db3093dd6d1a3c515e4239a33e24",
     "files": [
       {
         "path": "public/icons/check-double.svg",
@@ -899,7 +919,7 @@
       {
         "path": "server/docs-preview.ts",
         "state": "present",
-        "sha256": "7cfc91d0b7715c49a30317d9d23c72629f0a4d6111e152274dd8e375e541dab4"
+        "sha256": "2784eac4816ad6d1e3c658f99913b8de319f5022ba787c1457ae98bf2f21ac0c"
       },
       {
         "path": "server/insights.ts",
@@ -929,7 +949,7 @@
       {
         "path": "server/merge-queue/queue.ts",
         "state": "present",
-        "sha256": "98694a0141fc7157ca85c75ac5e9ffc87e4dfa46ccb7d8f4d7ec1250d3c3d25c"
+        "sha256": "b30e860a60ffbf4d25e863a23fb0934ceaf5850808004e3c1fd0eadaecbec064"
       },
       {
         "path": "server/merge-queue/verbs.test.ts",
@@ -944,7 +964,7 @@
       {
         "path": "server/merge-queue/wire.ts",
         "state": "present",
-        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+        "sha256": "0a0517afd4c83b33a055c356298d1109604f47a06ba866f9b29128c4bf727a13"
       },
       {
         "path": "server/ready-ask-browser.integration.test.ts",
@@ -962,14 +982,19 @@
         "sha256": "5bdd12d80bc5f721da986d20df9cf6b5a40c29a7a31fb13e3bdb67f6c73aa522"
       },
       {
+        "path": "shared/mark-line.ts",
+        "state": "present",
+        "sha256": "096b5e63e42a9b635da3536e36cf1d73f96e1d2145cb9a928fc8cf6b3e786bf7"
+      },
+      {
         "path": "shared/merge-queue.ts",
         "state": "present",
-        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+        "sha256": "e229f0faa2ea6b43283fa2442510e790ae30b0fe42e460be1ac057982021007a"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
+        "sha256": "08ddbfa845b148d2475a31fe35627dd04c4e79f6102fa98bd9d7b8a527c6aa9c"
       },
       {
         "path": "shared/ready-asks.ts",
@@ -1029,7 +1054,7 @@
       {
         "path": "src/components/WorktreesModal.tsx",
         "state": "present",
-        "sha256": "68821e0600caa08bbdaa8124b4fc86a5c5189f7ab614551183e2a99904ebb608"
+        "sha256": "e20b43de93b888f17b6673490b2a2a7473f47790128f2348e657cc0c07d7d432"
       },
       {
         "path": "src/lib/branch-place.test.ts",
@@ -1059,7 +1084,7 @@
       {
         "path": "src/lib/land-all.ts",
         "state": "present",
-        "sha256": "011beaf9b4a270e3d89de4c36a3f48ef69db510aea97c7493c0d569d45a3af08"
+        "sha256": "fe1f0746ad4f2db49d5af4bc1e5aa312594da6fd968de4faf64308df6e6e0204"
       },
       {
         "path": "src/lib/land-order.test.ts",
@@ -1112,19 +1137,24 @@
         "sha256": "a0fd315e18b03b239e85708a82093948e1d4827b1657e0e2b1ebb7f132921b3a"
       },
       {
+        "path": "src/lib/ready-mark-moves.browser.test.ts",
+        "state": "present",
+        "sha256": "3491f4524b09dd3b95aab06cb37aeb2b937136fab22ddc1dd3bc00a53609955a"
+      },
+      {
         "path": "src/lib/ready-mark-row.test.ts",
         "state": "present",
-        "sha256": "a34c3728ceaa2a66fd41698baa9e2a9ed6569b6c69ac1c5862c02489c500b187"
+        "sha256": "01888afccef8fb930df562720f3a15b4c6074a689336e9bd46893b0737701ab0"
       },
       {
         "path": "src/lib/ready-mark.test.ts",
         "state": "present",
-        "sha256": "5f875c24118bd9890be3fd81f6126b3f79dafb4b1cad55528ffe2a9664bcbf5e"
+        "sha256": "4b5d7bd815c11cff18010701d64356b80bf4bcbdc8a8215404ed449ddab05343"
       },
       {
         "path": "src/lib/ready-mark.ts",
         "state": "present",
-        "sha256": "18b3c2db53d7ed5ee2b1282dd51a2a7a3dc0f816cf25f6ee2d6128ecb21aed31"
+        "sha256": "57ede4f3f6c2a3d8974f964fa594c0b34f897e93eb907052d16330aa5060c92a"
       },
       {
         "path": "src/lib/run-status.test.ts",
@@ -1157,7 +1187,7 @@
         "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
       }
     ],
-    "note": "Read src/lib/ready-mark.ts chatActivityNote and ready-mark/ready-mark-row tests: the quiet note reads 'Its chat has N open questions' and 'Its chat is working now' without 'on other work'; row rendering uses the same note; mark lines stay unchanged."
+    "note": "By the result of a reviewer who didn't build it: matches at fc938815a; the reviewer read its changed sentence and ran the window and the session pane. Its words are unchanged since. None of its listed files changed since. Not looked at: rows in the queue, Land All, a phone's width."
   },
   "§chat/composer": {
     "by": "the user (Land)",

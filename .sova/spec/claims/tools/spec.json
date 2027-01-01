@@ -54,11 +54,9 @@
       "pi-config/extensions/spec/DRAFTS.md",
       "pi-config/extensions/spec/PROMOTE.md",
       "pi-config/extensions/spec/tests/agree-command.test.mjs",
-      "pi-config/extensions/spec/core/open-difference.mjs",
-      "pi-config/extensions/spec/core/open-difference.d.mts",
-      "pi-config/extensions/spec/tests/open-difference.test.mjs",
       "pi-config/extensions/spec/core/README.md",
-      "pi-config/extensions/spec/docs/MODE.md"
+      "pi-config/extensions/spec/docs/MODE.md",
+      "pi-config/extensions/spec/tests/open-findings.test.mjs"
     ],
     "evidence": "verified",
     "agreed": {
@@ -204,7 +202,8 @@
       "§tools.spec/context-packets",
       "§tools.spec/inspection-safety",
       "§tools.spec/kept-check",
-      "§tools.spec/freshness"
+      "§tools.spec/freshness",
+      "§tools.spec-agreed/open-findings"
     ],
     "code": [
       "pi-config/extensions/spec/core/toc.mjs",
@@ -217,11 +216,9 @@
       "pi-config/extensions/spec/core/freshness.mjs",
       "pi-config/extensions/spec/core/fields.mjs",
       "pi-config/extensions/spec/tests/decision-entries.test.mjs",
-      "pi-config/extensions/spec/core/open-difference.mjs",
-      "pi-config/extensions/spec/core/open-difference.d.mts",
-      "pi-config/extensions/spec/tests/open-difference.test.mjs",
       "pi-config/extensions/spec/docs/MODE.md",
-      "site/src/content/docs/modes/spec.md"
+      "site/src/content/docs/modes/spec.md",
+      "pi-config/extensions/spec/tests/open-findings.test.mjs"
     ],
     "agreed": {
       "by": "user",
@@ -342,7 +339,9 @@
       "pi-config/extensions/spec/tests/draft-official.test.mjs",
       "server/spec-drafts-state.ts",
       "server/spec-drafts-state.test.ts",
-      "server/merge-queue/scenarios-committed-drafts.integration.test.ts"
+      "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
+      "pi-config/extensions/spec/tests/open-findings.test.mjs",
+      "pi-config/extensions/spec/DRAFTS.md"
     ],
     "agreed": {
       "by": "naomarik",
@@ -371,18 +370,33 @@
     "authority": "accepted",
     "evidence": "verified",
     "requires": [
-      "§tools.spec/span-promotion"
+      "§tools.spec/span-promotion",
+      "§tools.spec-agreed/open-findings"
     ],
     "code": [
       "pi-config/extensions/spec/core/sova-spec-draft.mjs",
       "pi-config/extensions/spec/tests/refresh.test.mjs",
-      "pi-config/extensions/spec/DRAFTS.md"
+      "pi-config/extensions/spec/DRAFTS.md",
+      "pi-config/extensions/spec/tests/open-findings.test.mjs",
+      "pi-config/extensions/spec/core/official.mjs",
+      "pi-config/extensions/spec/core/layout.mjs"
     ],
     "agreed": {
       "by": "naomarik",
       "at": "2026-10-28T16:31Z",
       "source": "pi-session:e71bdc07-0b42-4cbc-89dd-c261c9e10dd3#c123538a"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_f36ef04a-f17a-4237-8da7-b17e45a61c11",
+        "at": "2027-01-01T07:19:29.670Z",
+        "statement": "The agent's own choice, not put to the user: refresh keeps what only this folder has official as the draft's own change instead of refusing.",
+        "reason": "Refusing would stop honest work where End review is off.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§tools.spec/field-promotion": {
     "kind": "behavior",
@@ -535,12 +549,14 @@
       "pi-config/extensions/spec/tests/check-fingerprint.test.mjs",
       "pi-config/extensions/spec/tests/kept-check.test.mjs",
       "pi-config/extensions/spec/tests/land.test.mjs",
-      "site/src/content/docs/modes/spec.md"
+      "site/src/content/docs/modes/spec.md",
+      "pi-config/extensions/spec/tests/open-findings.test.mjs"
     ],
     "evidence": "unreviewed",
     "kind": "behavior",
     "requires": [
-      "§tools.spec/inspection-safety"
+      "§tools.spec/inspection-safety",
+      "§tools.spec-agreed/open-findings"
     ],
     "tests": [
       "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a decision-only promotion writes no check and leaves the check file byte for byte",
@@ -806,7 +822,8 @@
     "requires": [
       "§tools.spec/context-packets",
       "§tools.spec/contents-view",
-      "§tools.spec/single-read"
+      "§tools.spec/single-read",
+      "§tools.spec-agreed/open-findings"
     ],
     "code": [
       "pi-config/extensions/spec/core/fields.mjs",
@@ -818,7 +835,8 @@
       "pi-config/extensions/spec/core/README.md",
       "pi-config/extensions/spec/README.md",
       "pi-config/extensions/spec/tests/map-not-owned.test.mjs",
-      "pi-config/extensions/spec/core/map.mjs"
+      "pi-config/extensions/spec/core/map.mjs",
+      "pi-config/extensions/spec/tests/open-findings.test.mjs"
     ]
   },
   "§tools.spec/record-layout": {
@@ -913,11 +931,9 @@
       "pi-config/extensions/spec/core/README.md",
       "pi-config/extensions/spec/core/parts.mjs",
       "pi-config/extensions/spec/tests/parts.test.mjs",
-      "pi-config/extensions/spec/core/open-difference.mjs",
-      "pi-config/extensions/spec/core/open-difference.d.mts",
-      "pi-config/extensions/spec/tests/open-difference.test.mjs",
       "pi-config/extensions/spec/docs/MODE.md",
-      "site/src/content/docs/modes/spec.md"
+      "site/src/content/docs/modes/spec.md",
+      "pi-config/extensions/spec/tests/open-findings.test.mjs"
     ],
     "agreed": {
       "by": "user",
@@ -964,11 +980,9 @@
       "pi-config/extensions/spec/tests/map-not-owned.test.mjs",
       "pi-config/extensions/spec/core/freshness.mjs",
       "pi-config/extensions/spec/core/checks.mjs",
-      "pi-config/extensions/spec/core/open-difference.mjs",
-      "pi-config/extensions/spec/core/open-difference.d.mts",
-      "pi-config/extensions/spec/tests/open-difference.test.mjs",
       "pi-config/extensions/spec/docs/MODE.md",
-      "site/src/content/docs/modes/spec.md"
+      "site/src/content/docs/modes/spec.md",
+      "pi-config/extensions/spec/tests/open-findings.test.mjs"
     ],
     "agreed": {
       "by": "naomarik",

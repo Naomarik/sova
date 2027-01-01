@@ -869,6 +869,121 @@
     ],
     "note": "Compared the changed words with the code. Browser tests cover an extension's group, the question that stays open while the menu reads again, and a late answer. Not tried: a screen reader. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
+  "§chat.mode-menu/minor-toggle-keeps-prompt": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "cffef582e15b943a542a81cf7f063a967f04c46111dab96586a043c4b946709d",
+    "wordsSha256": "a3b74386f536008924acd548e5384537457398bfa2497775e9b9da5bcb2ba001",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/provider/bridge.test.ts",
+        "state": "present",
+        "sha256": "f410214c5f4126ce62761b752659a584fbbc4a5fce000978d54767ebfd64406a"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/session-bridge.ts",
+        "state": "present",
+        "sha256": "64f6a1dd50703eb6a4ce6be381bd2db48ebea3870f2acfb48f01b1ab13e20e59"
+      },
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "8c70bd92710e0fddac868c01dffbb384a063d2f8499919811a895879a8ee452a"
+      },
+      {
+        "path": "pi-config/extensions/mode/minor.ts",
+        "state": "present",
+        "sha256": "8cab677603dcadc28269e9f59deb8547610b58695190484d8e2657103563d190"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "6dba5ae89237bd120a834c00fba74557c13d42b6c21f825afcafa453877fe0e9"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "aac7fd7f8ff3316a361d92f7deff312495a2f05873fad19ef763040ae4f4f46f"
+      },
+      {
+        "path": "pi-config/extensions/mode/state.ts",
+        "state": "present",
+        "sha256": "9d43390ee812a9d2e7b2593170698de3d59af2a19dbde476a5c536831ea6f52e"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis-guide-tool.ts",
+        "state": "present",
+        "sha256": "57827747379f4bf1f8f3d8765c3145222857b09605782d96429ce476449c6f4f"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "41f23c00fca063e393fa5da775cc2b22ea322a8e75e5ffa2a30f33fdc9e2dd35"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "000d4e78cc5bd84f7fc9b636c98c3efc3cb7677b6d88eeff9edaecb3268c76c1"
+      },
+      {
+        "path": "server/harness/pi/modes.ts",
+        "state": "present",
+        "sha256": "e058167380e63a3112e0845d73308a33e2eb7a70a66311a70fd60368c0a8f911"
+      },
+      {
+        "path": "server/harness/pi/run-start.ts",
+        "state": "present",
+        "sha256": "67a272d436cb5b7ff2d1320fe771f986098d9f30a8403f9f9fa8ca041939f6fe"
+      },
+      {
+        "path": "server/mode-state.test.ts",
+        "state": "present",
+        "sha256": "5e1c227db0bdd745b50fc7f43c01b8b62aed96341c5a4a3025896135421adf23"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "e095112ccf28fc8b079be58bde75d760f12fc04f2413d6c3f75ace21b3644bb0"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "61dc5dcd4a15b26813c041142bd68108e04fe205dbae082a539574d7b073ab4c"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "87176f490032522c143f5a5d1d7e5c4f626cde9f9aba32ebfcb7c9e01247d12b"
+      },
+      {
+        "path": "server/modes/golden/cases/c18-extension-turn.json",
+        "state": "present",
+        "sha256": "46fb8d3e229869de7943b13475da3917499414ee8b739aab1df3d9772aa40e1b"
+      },
+      {
+        "path": "server/modes/modes-sova.golden.test.ts",
+        "state": "present",
+        "sha256": "64e901b6fb383ac487ffe06df6ae825ec395cb39f408559a12690abaac9209ce"
+      },
+      {
+        "path": "server/served-tools.ts",
+        "state": "present",
+        "sha256": "458d4f1d21d2a31489d140a58f4eeb00843bbe32febfe233a02e367aa46cb26c"
+      },
+      {
+        "path": "server/vis-check.ts",
+        "state": "present",
+        "sha256": "11c1191092a9d2b0b377cd2b07c88232fb64597f3c3340c8de4676f6794f44bf"
+      },
+      {
+        "path": "server/vis-tools-sync.test.ts",
+        "state": "present",
+        "sha256": "8e0199c862a9db7ca084d3862c479b202f1e81988ccf2972d9a95344e2ff5425"
+      }
+    ],
+    "note": "By the result of a reviewer who didn't build it: matches at e3871b1e0; the reviewer read what this work changes in it; its tests passed. Its words are unchanged since. None of its listed files changed since. Not looked at: the rest, which this work didn't change."
+  },
   "§chat.mode-menu/project-modes": {
     "by": "the user (Land)",
     "at": "2026-12-24T12:50:10.465Z",

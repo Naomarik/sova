@@ -77,15 +77,23 @@ Done and dropped are terminal; everything else is **open**, and counts in the co
 session's count unless it is a card of differences (below).
 
 **A card of differences** (§tools.spec-agreed/differences-card) is an alignment marked, when it is
-made, with the draft it is about. The mark stays through every later change, and can't be added or
-taken off afterwards. Making one titled "{n} places where this work differs from what you agreed"
-without the mark is refused, and so is a marked one with a question that names no promise; the refusal
-says what is missing. It is optional, so it looks calm (§chat.alignment/card) and never counts as
-waiting for the user (§chat.alignment/session-mark). Beside an answer that asks for a change it can
-hold how far the change got: gone back to be made, fixed, and what the second check found, with when
-and by whom (§tools.spec-agreed/differences-card). That belongs to that one answer: a new answer to
-the question starts without it. In everything else it is an alignment like any
-other, and a document without the mark reads as before.
+made, with the draft and the piece of work it is about (§tools/spec-agreed). The mark stays through
+every later change, and can't be added or taken off afterwards. A piece of work has one such card,
+held by one chat at a time: a second is refused, naming the first. Making one titled "{n} places
+where this work differs from what you agreed" without the mark is refused, and so is a marked one
+with a question that names no promise, or not the recorded difference it asks about, or whose
+options don't each say whether they accept or change; the refusal says what is missing. It is
+optional, so it looks calm (§chat.alignment/card) and never counts as waiting for the user
+(§chat.alignment/session-mark). An answer on it says whether it accepts what was built or asks for a
+change. Beside one that asks for a change it can hold who has the change now, and when it went back
+to be made. That it was fixed, and what the new review found, are the fixer's and the reviewer's own
+records and never typed here (§tools.spec-agreed/reports, §tools.spec-agreed/review-record). Who has
+it belongs to that one answer: reopening the question starts a new round, and the earlier answer
+keeps it in the question's history. Each step of an answer, given, released, replaced or dropped,
+goes into the work's own record (§tools.spec-agreed/review-record), which alone says what was
+answered and which answers the user released to be acted on (§chat.alignment/worker-handoff). The
+card saves no list of those, and going back in the chat changes nothing of it. In everything else it
+is an alignment like any other, and a document without the mark reads as before.
 
 ## §chat.alignment/decision — A decision's statement, basis, who and history
 
@@ -141,13 +149,16 @@ missing or foreign field by name. The schema with one branch per op that chats o
 also `review` and `close_blocker`, and their refusals of implementing and done,
 §chat.alignment-review/op):
 
-- **create** `{title, summary, findings?, approach?, rejected?, technical?, questions?, differences?}`
-  — a new document, `al_N`. `differences` names the draft a card of differences is about; when it is
-  needed and when it is refused is §chat.alignment/document's. Every question needs a topic, an ask and a recommendation, and may carry its
-  links `basedOn?` and `shapes?`, and the promise it decides `spec?` (§chat.alignment/document). In a session started
-  with Visuals on, create also takes the document's `visual?` and each question a `visual?`
-  (`{kind, source}`, §chat.alignment/visuals); without it neither field is in the schema or
-  accepted.
+- **create**
+  `{title, summary, findings?, approach?, rejected?, technical?, questions?, differences?}` — a new
+  document, `al_N`. `differences` names the draft a card of differences is about, and each question
+  on it takes `finding`, the difference it asks about; each of its options says its `outcome`,
+  accept or change, at least one of each; when it is needed and when it is refused is
+  §chat.alignment/document's. Every question needs a topic, an ask and a recommendation, and may
+  carry its links `basedOn?` and `shapes?`, and the promise it decides `spec?`
+  (§chat.alignment/document). In a session started with Visuals on, create also takes the document's
+  `visual?` and each question a `visual?` (`{kind, source}`, §chat.alignment/visuals); without it
+  neither field is in the schema or accepted.
 - **import** `{path}` — a new document read from a JSON file (the create fields, `technical`
   included, and in a session started with Visuals on also the document's and each question's
   `visual?`, exactly as create takes them; without Visuals a `visual` in the file is refused as an
@@ -161,16 +172,16 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
   target, so `import` is refused with a reason, and the agent uses `create` with the file's fields.
   create or import comes first in its call, once.
 - **add** `{findings?, approach?, rejected?, technical?, questions?}` (at least one); **edit**
-  `{id, text}` replaces a finding's, step's or technical note's whole text; **edit_question** `{q,
-  topic?, ask?, context?, options?, recommendation?, basedOn?, shapes?, spec?}` (at least one;
-  `context: ""`, `options: []`, `basedOn: []`, `shapes: []` and `spec: ""` remove them, and a list
-  given replaces the old one; on a card of differences, an add or an edit_question that
-  would leave a question still on the card without a promise is refused;
-  with Visuals on also `visual`, `null` removing it); **edit_rejected** `{id, option?,
-  why?}`; **edit_doc** `{title?, summary?}` (with Visuals on also `visual`, `null` removing it);
-  **remove** `{ids}` (findings, steps, rejected alternatives and technical notes; a question is
-  dropped instead, so its id keeps its meaning). A fourth visual, counting the questions' and the
-  document's, is refused.
+  `{id, text}` replaces a finding's, step's or technical note's whole text; **edit_question**
+  `{q, topic?, ask?, context?, options?, recommendation?, basedOn?, shapes?, spec?, finding?}` (at
+  least one; `context: ""`, `options: []`, `basedOn: []`, `shapes: []` and `spec: ""` remove them,
+  and a list given replaces the old one; on a card of differences, an add or an edit_question that
+  would leave a question still on the card without a promise, or one it writes without the
+  difference it asks about or those options, is refused; with Visuals on also `visual`, `null`
+  removing it); **edit_rejected** `{id, option?, why?}`; **edit_doc** `{title?, summary?}` (with
+  Visuals on also `visual`, `null` removing it); **remove** `{ids}` (findings, steps, rejected
+  alternatives and technical notes; a question is dropped instead, so its id keeps its meaning). A
+  fourth visual, counting the questions' and the document's, is refused.
 - **Links are checked once the call's ops have run**, so a create, or an add, may link a question to
   the findings and steps it adds in the same call (in a create or an import's file, `f1` is the first
   finding listed and `a1` the first step). A link of the wrong kind, or one naming no finding or step
@@ -213,29 +224,46 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
   When a private reference, including a home path wrapped in quotes or markup, rules out keeping
   an optional explanation or source, the answer stands and the tool names the omission without
   repeating the private detail.
-- **fix** `{q, step, worker?}` records, on a card of differences (§chat.alignment/document), how far
-  the change an answer asked for got. `step` is `sent` (gone back to be made; `worker` may say who has
-  it), `fixed` (`worker`: who fixed it), then what the second check found, `matches` or `differs`
-  (`worker`: who checked). It belongs to the answer the question has now, so `reopen` clears it. It is
-  refused: on any other alignment; on a question that is open or dropped, or whose answer has no id
-  (it says to decide it first); for any other step; for a step after `sent` with no `worker`, or a
-  name over 80 characters or holding a private detail; for `matches` or `differs` when the newest step
-  before the call isn't `fixed`, so a fix and its second check are never recorded in one call; and for
-  either under the name of the one who fixed it, in any case. It records what the chat says, never
-  that the worker did it. `get` shows the step. What the tool answers on such a card, with spec on or
-  off, says what comes next: after an answer, whether to act yet, and how once every question is
-  answered, a follow-up after a landing whose folder is gone included: on a new branch, with a newly
-  named draft; after `fixed`, that someone else checks again; after `matches`, that the promise may
-  now say what was agreed; after `differs`, to ask it as a new question. Once the answers are to be
-  acted on, and after `fixed`, it also says that no promise changes while the branch's landing is
-  queued or checking.
+- **fix** `{q, step, worker?}` records, on a card of differences (§chat.alignment/document), that
+  the change an answer asked for went back to be made: `step` is `sent`, and `worker` says who has
+  it: a worker of this chat by its id or a name only one of them has, or the chat itself. Without it
+  nobody can record the fix. A name of no such worker is refused, and so is one that has taken
+  review work of it; a limit: one started to review it that has taken none yet isn't told apart. It
+  belongs to the answer the question has now. It is refused: on any other alignment; on a question
+  that is open or dropped, or whose answer has no id (it says to decide it first) or accepts what
+  was built; on an answer the user hasn't released yet (§chat.alignment/worker-handoff), or that no
+  longer stands on the work's record; for a difference that is settled; for any other step; for a
+  name over 80 characters or holding a private detail. That the change was made and what the new
+  review found are not the chat's to type: `fixed`, `matches` and `differs`, which older cards hold,
+  are refused with where each is recorded now, and what an older card holds still shows. `get` shows
+  who has it. A `decide` on such a card also takes `outcome`, accept or change, and is refused
+  without it. The difference a question asks about can't be changed once it ever had an answer: it
+  is dropped and a new one asked. Each call on such a card goes into the work's record before the
+  card is saved (§tools.spec-agreed/review-record), and the record alone says what was answered and
+  released: `get` and what a worker is handed are read from it. So where the card, after going back
+  in the chat, has for a question an answer the record has already replaced, or none where the
+  record has one, nothing of that question is dropped, released or sent, and a card that still names
+  who had a change before the record gave it to somebody else moves nothing: only a new `fix` does.
+  For such a question the tool says what the record holds and that the user can answer again, and a
+  new answer counts as ever. Where the record can't be reached, a new card, what a question asks
+  about and who has a change are refused; the rest is saved on the card, the answer says that the
+  record lacks it, no answer counts as released for a worker until it is there, and the next call
+  makes up for it. What the tool answers on such a card, with spec on or off, says what comes next:
+  after an answer, whether to act yet, and how once every question is answered, a follow-up after a
+  landing whose folder is gone included: on a new branch, with a newly named draft. For a change it
+  says the order: the fix, the promise reworded to what was agreed, then a new review by someone
+  else; and, where that review finds the same difference again, to `reopen` its question, which
+  keeps the earlier round. Once the answers are to be acted on, it also says that no promise changes
+  while the branch's landing is queued or checking.
 - **status** `{to: implementing | done | open}` — the lifecycle moves the data can't show.
   Implementing and done need every question decided or dropped first (an `accept` earlier in the
-  same call does it), but for a card of differences: once at least one question on it is answered, it
-  may be set implementing with others open, on the user's go-ahead with what they answered, and again
-  for a later one. Its open questions still take answers, and done still needs all of them. The tool's
-  answer on a half-answered card says so. A document that is done or dropped takes nothing but `status
-  open`; a card of differences that is done still takes `fix`.
+  same call does it), but for a card of differences: once at least one question on it is answered,
+  it may be set implementing with others open, on the user's go-ahead with what they answered, and
+  again for a later one. Each time, that releases the answers it has then, and no later one. Its
+  open questions still take answers, and done still needs all of them. The tool's answer on a
+  half-answered card says so. A document that is done or dropped takes nothing but `status open`; a
+  card of differences that is done still takes `fix`, and a new question or a `reopen` once it is
+  set open.
 - **exempt** `{reason}` — alone in its call, touching no document: the agent records why a work
   request needs no alignment.
 - **The change-request mark** — an op of its own (the code names it), touching no document,
@@ -841,11 +869,12 @@ more before the change, is read again from its start). After a restart Sova know
 (§app.session-list/saved-listing) whether a file has an `align` result and its open questions, but not its parsed
 lines: a file with one that changed while Sova was stopped is read once from its start, then as above.
 
-**A card of differences is optional and never counts here** (§chat.alignment/document). It is in
-neither count, so it is not in the row's sigil, Needs you, the Overseer's badge, briefs, push, or the
-note on a branch's row about its chat. An `align` call that changes only such a card never makes
-another alignment's questions wait again. What it holds back of Sova's guesses is
-§app.decisions/asks-user's. What follows is about the other alignments.
+**A card of differences is optional and never counts here** (§chat.alignment/document). One from
+before such cards were marked, whatever its title, is an ordinary alignment and counts, here and in
+the Spec tab alike. A marked card is in neither count, so it is not in the row's sigil, Needs you,
+the Overseer's badge, briefs, push, or the note on a branch's row about its chat. An `align` call
+that changes only such a card never makes another alignment's questions wait again. What it holds
+back of Sova's guesses is §app.decisions/asks-user's. What follows is about the other alignments.
 
 - **The row's sigil.** A session row shows its open questions as the number in its sigil, at the
   row's right (§app.session-list/content-rules), by the composer's own rule rather than the waiting
@@ -1059,10 +1088,25 @@ options or trade-offs, its recommendation, a drawing or the document's visual, a
 (`basedOn`, `shapes`), a review record, or a dropped question. A line of the user's agreed list,
 when the worker has one, outranks both the brief and the plan (§tools.spec-agreed/handout). An
 implementing alignment has no open question — the tool refuses implementing while one is open — so
-nothing in the slice is half-decided. Only a card of differences may have some (§chat.alignment/tool):
-they stand in the slice, and in a coordinator's whole card, by id and topic under "Open (not decided,
-never work to do)". Set implementing and left with a question open, it stays so, and later workers are
-handed it too, answers already applied included.
+nothing in the slice is half-decided. Only a card of differences may have some
+(§chat.alignment/tool): they stand in the slice, and in a coordinator's whole card, by id and topic
+under "Open (not decided, never work to do)". Set implementing and left with a question open, it
+stays so, and later workers are handed it too, answers already applied included.
+
+**On a card of differences a worker gets only the answers the user released**: those given when the
+user last said to go ahead, or all of them once every question is answered or dropped. An answer
+given or changed after that go-ahead isn't handed over: its question stands by id and topic alone,
+as answered and waiting for the user's go-ahead, never as decided and never as work to do, until
+every question is answered or the user goes ahead again. Which those are is read from the work's own
+record (§tools.spec-agreed/review-record), never from the card, which can be older after going back
+in the chat; where the record can't be read as the worker starts, it is told that the released
+answers aren't known, and is handed none as decided. This holds for a single worker, for a
+coordinator's whole card and for a card the chat names only for reference. On a card whose questions
+name no recorded difference, one from before there were any, it is worked out from the go-aheads in
+the chat; where that can't be done, the plan says that it isn't known which answers were released,
+and hands over none of them as decided. For an answer to be changed it says what was agreed and
+which recorded difference it is, so the fixer can record the fix (§tools.spec-agreed/reports). Any
+other alignment hands over every answer it has, one given while it is being implemented included.
 
 **Which plan, and how many.** Only an alignment whose status is `implementing` on the chat's branch
 qualifies automatically; an `aligning`, `confirmed`, `done` or `dropped` one is not handed over on
@@ -1145,12 +1189,14 @@ record holds. Nothing unpicked, recommended, earlier or rejected reads as a deci
   and the recorded date; `Decision <id>` and the promise it names; `Reason given:` and who gave it;
   then `Asked:` and its context; `Promise this question names:` its §; `Options offered (none is
   open; the question is decided):` each lettered label with its trade-off; `Taken:` the letter only
-  when the recorded decision names an option, else saying it was not recorded and the decision
-  above counts; `Recommended before the decision (not a decision):` the choice, why and by whom;
-  `The proposal as recorded with the decision (not a decision):` the choice, why and by whom;
-  `Earlier answers, replaced and void:` each earlier decision with its id, text, basis and date;
-  `Rests on findings:` and `Shapes steps:`; and its drawing as `Drawing for this question (context;
-  the decision wins over it)`. A question with no decision is labelled open, never decided.
+  when the recorded decision names an option, else saying it was not recorded and the decision above
+  counts; `Recommended before the decision (not a decision):` the choice, why and by whom; `The
+  proposal as recorded with the decision (not a decision):` the choice, why and by whom; `Earlier
+  answers, replaced and void:` each earlier decision with its id, text, basis and date; `Rests on
+  findings:` and `Shapes steps:`; and its drawing as `Drawing for this question (context; the
+  decision wins over it)`. A question with no decision is labelled open, never decided. On a card of
+  differences, one whose answer the user hasn't released yet is labelled as waiting for their
+  go-ahead, without the answer (§chat.alignment/worker-handoff).
 - **Sections after the questions.** `Steps`, `Technical notes`, `Findings`; `Turned down: do not
   build these` with each rejected alternative and why; `Dropped questions: not part of this plan`
   last, each with its id, dropped date, topic, why dropped, `Any answer below is void`, and its

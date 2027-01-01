@@ -431,10 +431,10 @@
   },
   "§chat.worktrees/landing-specs": {
     "by": "the user (Land)",
-    "at": "2026-12-31T16:10:24.798Z",
-    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
     "recordSha": "39139d37f48e232dbcf594938b87f61c9eee054f4a6ad324350e6dade24f2d8a",
-    "wordsSha256": "1e6eea793fae48a70227b2194eadac90a22429ee7cf9898eea7dc14b0e69c09c",
+    "wordsSha256": "580160c57bfe9d05a762ff25d82fc8e3c4ff98267346564b3d9c20ab55fecb02",
     "files": [
       {
         "path": "AGENTS.md",
@@ -474,7 +474,7 @@
       {
         "path": "server/merge-queue/queue.ts",
         "state": "present",
-        "sha256": "98694a0141fc7157ca85c75ac5e9ffc87e4dfa46ccb7d8f4d7ec1250d3c3d25c"
+        "sha256": "b30e860a60ffbf4d25e863a23fb0934ceaf5850808004e3c1fd0eadaecbec064"
       },
       {
         "path": "server/merge-queue/scenarios-landed-drafts.integration.test.ts",
@@ -489,7 +489,7 @@
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "165aa604985848e1147b6a40c14b00c41fa996f908a21e313b143b34036282ba"
+        "sha256": "6de18bc8791bc2655ee6128e1db218e566da72489182265d753dac173d1643fc"
       },
       {
         "path": "server/ready-to-land.landing.test.ts",
@@ -499,7 +499,7 @@
       {
         "path": "server/ready-to-land.ts",
         "state": "present",
-        "sha256": "96a044a04e4e8fe5c883273a75f22fd44c4e6953ed7a8e92b2a1c54807d94cd4"
+        "sha256": "1798a1961e03b66626f19ccc2bb7357bd06b8935f64a2122d2e0e40f06866b87"
       },
       {
         "path": "server/spec-drafts-state.test.ts",
@@ -514,7 +514,7 @@
       {
         "path": "src/lib/ready-mark.ts",
         "state": "present",
-        "sha256": "18b3c2db53d7ed5ee2b1282dd51a2a7a3dc0f816cf25f6ee2d6128ecb21aed31"
+        "sha256": "57ede4f3f6c2a3d8974f964fa594c0b34f897e93eb907052d16330aa5060c92a"
       },
       {
         "path": "src/lib/worktrees.ts",
@@ -522,7 +522,7 @@
         "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
       }
     ],
-    "note": "Compared when and from what the request is sent with askAboutDrafts and nudgeSpecs (server/merge-readiness.ts), server/docs-preview.ts and server/ready-to-land.ts. Read, not run. The part on send-backs not re-read."
+    "note": "By the result of a reviewer who didn't build it: matches at fc938815a; the reviewer read it whole. Its words are unchanged since. None of its listed files changed since."
   },
   "§chat.worktrees/merge-card": {
     "by": "the user (Land)",
@@ -1151,10 +1151,10 @@
   },
   "§chat.worktrees/ready-to-land": {
     "by": "the user (Land)",
-    "at": "2026-12-31T16:10:24.798Z",
-    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
-    "recordSha": "bb5e6ee5755a946808599094a0939988534a45f655d5c3c9220d46203b4d3ead",
-    "wordsSha256": "a203b07a0cd6d9a26120e8d18c354ddde6068f9892d1ae0eba2b064862cbf62e",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "6d45f23bed9442c7130045c2ec723f43b098e47a9ad084e2900580d172a1aa05",
+    "wordsSha256": "7f90d9b9d7d391dce2d2f345d1916d9a77126f4a485598467106dea0e424048e",
     "files": [
       {
         "path": "pi-config/extensions/mode/end-review.ts",
@@ -1164,17 +1164,7 @@
       {
         "path": "pi-config/extensions/spec/core/agreed.mjs",
         "state": "present",
-        "sha256": "8f4e37a49d364d41bf740b04a8e83bbfffb83ae753d8c413c126042dbf896917"
-      },
-      {
-        "path": "pi-config/extensions/spec/core/open-difference.d.mts",
-        "state": "present",
-        "sha256": "4c9fed9766444d9f452ffaebc0bad0d79a7d0ccb9366c580eceb61f832096a56"
-      },
-      {
-        "path": "pi-config/extensions/spec/core/open-difference.mjs",
-        "state": "present",
-        "sha256": "5f19458c420c4153821f06b1dc1217901a534ad87ebe15b167ba10b390638a60"
+        "sha256": "f1321bc6859e6b448e4fe2846e9dacfc059038597d6add183bad34de77359f58"
       },
       {
         "path": "pi-config/extensions/spec/core/porcelain.mjs",
@@ -1182,19 +1172,14 @@
         "sha256": "439bd2030bc85c0a453d9a0d73842087024df70c02eecf1c3c093e71889ec53b"
       },
       {
-        "path": "pi-config/extensions/spec/tests/open-difference.test.mjs",
-        "state": "present",
-        "sha256": "ab440b43db4ee3b04f9e1ece3ba1ded159c816522104a775ca88982937841837"
-      },
-      {
         "path": "pi-config/extensions/worktrees/mark.ts",
         "state": "present",
-        "sha256": "06e14cc9aae21d38152e3be1b8fef27a2cbb71ffacc9b6ee1a04cda90aa69faa"
+        "sha256": "3dbe62fcdb8d053b9cc2d3edbc1b4c449ccc21b2b2b0508be4700245cd3575dc"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
+        "sha256": "81a77aa72ba53865a3a48cdd1250c23e5e144df976ed5d711040423650384802"
       },
       {
         "path": "server/docs-preview.ts",
@@ -1202,9 +1187,9 @@
         "sha256": "2784eac4816ad6d1e3c658f99913b8de319f5022ba787c1457ae98bf2f21ac0c"
       },
       {
-        "path": "server/done-check-gate.test.ts",
+        "path": "server/done-mark-review.test.ts",
         "state": "present",
-        "sha256": "12e9008ef921623ea9e8c757d671b3c05474752b5a72d4e37bfd96bb7b241495"
+        "sha256": "3e88e68d5c3fd2b9f4b6b8c8d73bc8eadbccac2d698e6f66a6fc564f4724c820"
       },
       {
         "path": "server/end-review.ts",
@@ -1217,6 +1202,11 @@
         "sha256": "019cae4a7a44987ce1848ace5b4d0402963ffcbf9aed4d83a3394526e2cfae3a"
       },
       {
+        "path": "server/merge-queue/queue-ready-marks.test.ts",
+        "state": "present",
+        "sha256": "cd15d00645c4548728990b7ebfedc9ef916aea4dcc7fd4bc6b5e73f723c0e3c2"
+      },
+      {
         "path": "server/merge-queue/queue.test.ts",
         "state": "present",
         "sha256": "945e5470e5dca8e890a2bb5857ede9c260955ad40860fe07a148f115bcd55c6d"
@@ -1224,7 +1214,7 @@
       {
         "path": "server/merge-queue/queue.ts",
         "state": "present",
-        "sha256": "98694a0141fc7157ca85c75ac5e9ffc87e4dfa46ccb7d8f4d7ec1250d3c3d25c"
+        "sha256": "b30e860a60ffbf4d25e863a23fb0934ceaf5850808004e3c1fd0eadaecbec064"
       },
       {
         "path": "server/merge-queue/scenarios-approval.integration.test.ts",
@@ -1234,7 +1224,7 @@
       {
         "path": "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
         "state": "present",
-        "sha256": "3f81bed84e907296ffdfc41901b7f216464106ab0936c152f2cd254761aa8402"
+        "sha256": "bd49f643acb6851e66b326b4c7b63d7ac5d989133ef5324a1d6586e7f1a0c9e0"
       },
       {
         "path": "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
@@ -1249,7 +1239,7 @@
       {
         "path": "server/merge-queue/scenarios-unanswered-difference.integration.test.ts",
         "state": "present",
-        "sha256": "54ede510ab991a37ec9352f217a313e8e8a4f279481565b21c6ef524c8942532"
+        "sha256": "b5222653e1ea3d3b191daf030ae68b75ccaced388ab9bd3f9180bbe0feac898c"
       },
       {
         "path": "server/merge-queue/served.test.ts",
@@ -1274,7 +1264,7 @@
       {
         "path": "server/merge-queue/wire.ts",
         "state": "present",
-        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+        "sha256": "0a0517afd4c83b33a055c356298d1109604f47a06ba866f9b29128c4bf727a13"
       },
       {
         "path": "server/merge-readiness.test.ts",
@@ -1284,7 +1274,7 @@
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "165aa604985848e1147b6a40c14b00c41fa996f908a21e313b143b34036282ba"
+        "sha256": "6de18bc8791bc2655ee6128e1db218e566da72489182265d753dac173d1643fc"
       },
       {
         "path": "server/ready-ask.marks.test.ts",
@@ -1299,12 +1289,12 @@
       {
         "path": "server/ready-to-land.mark.test.ts",
         "state": "present",
-        "sha256": "d39c4c06654ebe2f940c3e79ccca278741ff7c6a64bcffa680b88d10f22481e3"
+        "sha256": "c07a2aec606607826c14e182bd22168c1d29613279de33671e8d37a5f0f74ff6"
       },
       {
         "path": "server/ready-to-land.ts",
         "state": "present",
-        "sha256": "96a044a04e4e8fe5c883273a75f22fd44c4e6953ed7a8e92b2a1c54807d94cd4"
+        "sha256": "1798a1961e03b66626f19ccc2bb7357bd06b8935f64a2122d2e0e40f06866b87"
       },
       {
         "path": "server/session-branches.test.ts",
@@ -1317,9 +1307,34 @@
         "sha256": "5bdd12d80bc5f721da986d20df9cf6b5a40c29a7a31fb13e3bdb67f6c73aa522"
       },
       {
+        "path": "server/spec-review-needed.test.ts",
+        "state": "present",
+        "sha256": "fff81ab37c7a77fafad178afd00b22d5c572a8a0beb81dc5b1c02d98d640f5af"
+      },
+      {
+        "path": "server/spec-review-needed.ts",
+        "state": "present",
+        "sha256": "75fd400e1193b3ba0e113f55409b5da451939de08563123f6eb5cb316a890d5b"
+      },
+      {
+        "path": "server/spec-work/landed.ts",
+        "state": "present",
+        "sha256": "c0dc44a65969e858b1072b3a1f985dc092aad3c3e37d160b7d6ba48afbc86828"
+      },
+      {
+        "path": "server/spec-work/marks.test.ts",
+        "state": "present",
+        "sha256": "1d404aa6136911bf2d64e1d05dca61c4c7a5ab764d4cab5d5e748fe6ff176ed4"
+      },
+      {
+        "path": "server/spec-work/marks.ts",
+        "state": "present",
+        "sha256": "81d74043895746ca78bd733ec4ffc5ee2421654c53fe48211614d485676cb153"
+      },
+      {
         "path": "server/worktree-mark.integration.test.ts",
         "state": "present",
-        "sha256": "1e983ed851a36770b0c54cd9cdcc0dc972a4ec2c130a214bef783c9c43bc080a"
+        "sha256": "0f703d53f46d58b3adeed2765a416d5fe1c21ddddae9cd1d2390155b3e5d7a3c"
       },
       {
         "path": "server/worktrees.ts",
@@ -1339,17 +1354,22 @@
       {
         "path": "shared/mark-line.ts",
         "state": "present",
-        "sha256": "3cbb0411ce478e78b28bd6fb6d32411e2dce2a4228e245d14f01e6f81cee6d71"
+        "sha256": "096b5e63e42a9b635da3536e36cf1d73f96e1d2145cb9a928fc8cf6b3e786bf7"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "e229f0faa2ea6b43283fa2442510e790ae30b0fe42e460be1ac057982021007a"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
+        "sha256": "08ddbfa845b148d2475a31fe35627dd04c4e79f6102fa98bd9d7b8a527c6aa9c"
       },
       {
         "path": "src/components/WorktreesModal.tsx",
         "state": "present",
-        "sha256": "68821e0600caa08bbdaa8124b4fc86a5c5189f7ab614551183e2a99904ebb608"
+        "sha256": "e20b43de93b888f17b6673490b2a2a7473f47790128f2348e657cc0c07d7d432"
       },
       {
         "path": "src/lib/merge-queue.ts",
@@ -1357,19 +1377,24 @@
         "sha256": "a4eb1b8eee1f9dc8343ad3337b542726f7068df9bd8a95fe6019480287936499"
       },
       {
+        "path": "src/lib/ready-mark-moves.browser.test.ts",
+        "state": "present",
+        "sha256": "3491f4524b09dd3b95aab06cb37aeb2b937136fab22ddc1dd3bc00a53609955a"
+      },
+      {
         "path": "src/lib/ready-mark-row.test.ts",
         "state": "present",
-        "sha256": "a34c3728ceaa2a66fd41698baa9e2a9ed6569b6c69ac1c5862c02489c500b187"
+        "sha256": "01888afccef8fb930df562720f3a15b4c6074a689336e9bd46893b0737701ab0"
       },
       {
         "path": "src/lib/ready-mark.test.ts",
         "state": "present",
-        "sha256": "5f875c24118bd9890be3fd81f6126b3f79dafb4b1cad55528ffe2a9664bcbf5e"
+        "sha256": "4b5d7bd815c11cff18010701d64356b80bf4bcbdc8a8215404ed449ddab05343"
       },
       {
         "path": "src/lib/ready-mark.ts",
         "state": "present",
-        "sha256": "18b3c2db53d7ed5ee2b1282dd51a2a7a3dc0f816cf25f6ee2d6128ecb21aed31"
+        "sha256": "57ede4f3f6c2a3d8974f964fa594c0b34f897e93eb907052d16330aa5060c92a"
       },
       {
         "path": "src/lib/worktrees.test.ts",
@@ -1382,7 +1407,7 @@
         "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
       }
     ],
-    "note": "Compared the quiet note's count with server/merge-readiness.ts and server/align-state.ts. Read, not run. The rest not re-read."
+    "note": "By the result of a reviewer who didn't build it: matches at fc938815a; the reviewer read its changed sentence and ran marks, the row and the mark's answer. Its words are unchanged since. None of its listed files changed since."
   },
   "§chat.worktrees/retirement": {
     "by": "the user (Land)",
@@ -1556,25 +1581,30 @@
   },
   "§chat.worktrees/tool": {
     "by": "the user (Land)",
-    "at": "2026-12-28T18:06:14.126Z",
-    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
-    "recordSha": "6b4e4666be8d1d6ac0cf907387ec1efc15d811cb931bf05c16860664703c5f38",
-    "wordsSha256": "5e79dd9107e3b6c8cf4e2b63d16b98fe52682bc2f596d9513db2bced76c35343",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "5115dfe243dfb3f3a0051d8de56304eb96984fd64fff56b1c963597a9db67455",
+    "wordsSha256": "2a7daf3a9c0966993063d1e125ff8f52424d9dc4fc3ba0ded7c5a6604930b283",
     "files": [
       {
         "path": "pi-config/README.md",
         "state": "present",
-        "sha256": "08e9ed0d2e465ba113904ddb8d96dc0619fde17310c44826f055ca2ece4dcb7d"
+        "sha256": "e59dd236f178180bf7a2ce4633db4eb95ae86687e91e09365a9d218ede80be44"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/layout.mjs",
+        "state": "present",
+        "sha256": "297f896fc2b56236dbd0625d09a0e815d36b23ecbfb003bac7bc19439fbb89b8"
       },
       {
         "path": "pi-config/extensions/subagents/index.ts",
         "state": "present",
-        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+        "sha256": "e4ebb86acafd4f0da5ce50ffa52bbef94853f161f41f46dbd2cc8925baa13e36"
       },
       {
         "path": "pi-config/extensions/worktrees/README.md",
         "state": "present",
-        "sha256": "5a1d31b634c6b8311b9c4e39b7d853bb1fd9f250f093c667b21cb5350b8f8c25"
+        "sha256": "20203ed51d94fc251b5a21244bd0b7c428cfb40fc944fc5ceef24675149c456a"
       },
       {
         "path": "pi-config/extensions/worktrees/git.test.ts",
@@ -1584,17 +1614,17 @@
       {
         "path": "pi-config/extensions/worktrees/git.ts",
         "state": "present",
-        "sha256": "afc1915aa796509525e186d09753ea04834f2c3bfb07245d2333a62c6548b7c8"
+        "sha256": "9d5bdeb3a53f371dc6d986eb5fef6344296f20d41e950b3861eae66d507ae584"
       },
       {
         "path": "pi-config/extensions/worktrees/index.test.ts",
         "state": "present",
-        "sha256": "68ad2087aa01f0a3f533904b89a698b9158c962b682fc9895dd812553e05fc4f"
+        "sha256": "3cb1dfe61f3fb5d0d896eaeab26d80f22ea5c0e2d6652582bb35a230dba8bc4a"
       },
       {
         "path": "pi-config/extensions/worktrees/index.ts",
         "state": "present",
-        "sha256": "962efe9378a4f5f70f611c87dafd194c40937423e55d640c94172e86f64e1dc8"
+        "sha256": "72d8370bd9bba5991736effa727883623a7b40719ce1df8c8cafbbb9842cbbc6"
       },
       {
         "path": "pi-config/extensions/worktrees/land-word.ts",
@@ -1619,12 +1649,12 @@
       {
         "path": "pi-config/extensions/worktrees/mark.test.ts",
         "state": "present",
-        "sha256": "69b72c5db042e7666c3ed5fa39dce24a1cef0e410c10a953815bf351b12635df"
+        "sha256": "8b5a39b388ee548dcc1fe06f6c2ce24cabc45104e6d62aec09c87bf0706a4264"
       },
       {
         "path": "pi-config/extensions/worktrees/mark.ts",
         "state": "present",
-        "sha256": "06e14cc9aae21d38152e3be1b8fef27a2cbb71ffacc9b6ee1a04cda90aa69faa"
+        "sha256": "3dbe62fcdb8d053b9cc2d3edbc1b4c449ccc21b2b2b0508be4700245cd3575dc"
       },
       {
         "path": "pi-config/extensions/worktrees/own-drafts.test.ts",
@@ -1649,12 +1679,12 @@
       {
         "path": "pi-config/extensions/worktrees/set-aside.test.ts",
         "state": "present",
-        "sha256": "86bc693e1bc1767b341e1c1b224fac515188dbf84a621540e5f8485e1962921d"
+        "sha256": "06d70568c581b599ac47b9afbb8039c93cea42b94ab2457f53d4f00feee78ac6"
       },
       {
         "path": "pi-config/extensions/worktrees/set-aside.ts",
         "state": "present",
-        "sha256": "8803780b626daa1c9aae44f08ce0c3089bf89cbc49f4f381a0c1f179ae57cdcb"
+        "sha256": "a3f944f335c9feafcfcc89af49af8603fcae76b5dff11771e578a05495b95ca0"
       },
       {
         "path": "pi-config/extensions/worktrees/setup-rule.ts",
@@ -1664,7 +1694,7 @@
       {
         "path": "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
         "state": "present",
-        "sha256": "1890802658ce62458caf29e150a63be4e1fc89650391d6b857cf2f8d79d01239"
+        "sha256": "bca06bf3fa619fcdd27497b9b935635bbe6b53ce77d916a69ab93fff08ba8a0c"
       },
       {
         "path": "pi-config/extensions/worktrees/spec-landing.test.ts",
@@ -1674,12 +1704,22 @@
       {
         "path": "pi-config/extensions/worktrees/spec.ts",
         "state": "present",
-        "sha256": "4e00fcc5cca472d98655ae85cb51e01704243ade181f8873fb32e6bc68891291"
+        "sha256": "b6852891c01448f7f6b2c7381769b7328f1728fb609d5cadfaf1c24a7f8bdfc5"
       },
       {
         "path": "pi-config/extensions/worktrees/tests/run.mjs",
         "state": "present",
         "sha256": "2dd5d176feeb3acc29e6451fb30f19db8f7b99aa865d967b066930a8520278da"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "81a77aa72ba53865a3a48cdd1250c23e5e144df976ed5d711040423650384802"
+      },
+      {
+        "path": "server/done-mark-review.test.ts",
+        "state": "present",
+        "sha256": "3e88e68d5c3fd2b9f4b6b8c8d73bc8eadbccac2d698e6f66a6fc564f4724c820"
       },
       {
         "path": "server/merge-queue/served.ts",
@@ -1689,25 +1729,45 @@
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "ed649e83e82b1597c614eeb464f41146763118f1f45749837629c28e087c1f8e"
+        "sha256": "6de18bc8791bc2655ee6128e1db218e566da72489182265d753dac173d1643fc"
       },
       {
         "path": "server/ready-to-land.mark.test.ts",
         "state": "present",
-        "sha256": "e4ebb12b8705b3f3bdb992bc9798ce8b54f14325113a364853d726e527410421"
+        "sha256": "c07a2aec606607826c14e182bd22168c1d29613279de33671e8d37a5f0f74ff6"
       },
       {
         "path": "server/ready-to-land.ts",
         "state": "present",
-        "sha256": "b4d91f44c190cc04ca21b09f62ced1388b16e1f6e3eb9e57b761dceb3be70e33"
+        "sha256": "1798a1961e03b66626f19ccc2bb7357bd06b8935f64a2122d2e0e40f06866b87"
+      },
+      {
+        "path": "server/spec-review-needed.ts",
+        "state": "present",
+        "sha256": "75fd400e1193b3ba0e113f55409b5da451939de08563123f6eb5cb316a890d5b"
+      },
+      {
+        "path": "server/spec-work/landed.ts",
+        "state": "present",
+        "sha256": "c0dc44a65969e858b1072b3a1f985dc092aad3c3e37d160b7d6ba48afbc86828"
+      },
+      {
+        "path": "server/spec-work/marks.ts",
+        "state": "present",
+        "sha256": "81d74043895746ca78bd733ec4ffc5ee2421654c53fe48211614d485676cb153"
+      },
+      {
+        "path": "server/worktree-merge-review.integration.test.ts",
+        "state": "present",
+        "sha256": "432d72af7900553131ea568467e7818d83a46c47d6db43b91c19a2e7597d53a5"
       },
       {
         "path": "shared/merge-queue.ts",
         "state": "present",
-        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+        "sha256": "e229f0faa2ea6b43283fa2442510e790ae30b0fe42e460be1ac057982021007a"
       }
     ],
-    "note": "Compared by reading with 9f5924252. mergeWorktree refuses when git can't say whether the branch changed drafts, and git.test.ts shows nothing merged; that an earlier docs or set-aside commit stays was read, not tested. Known existing gap, on master already and left for a separate fix: a git killed while the tool works out which branch is the main one makes it merge as into any other branch, which can carry drafts; the promise doesn't claim the refusal there. I reproduced the two halves apart, not through the tool. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+    "note": "By the result of a reviewer who didn't build it: matches at fc938815a; the reviewer read it whole and ran merges with the real tool. Its words are unchanged since. None of its listed files changed since. Not looked at: drafts set aside in a project that lands onto another branch; a chat Sova didn't start."
   },
   "§chat.worktrees/worktree-config": {
     "by": "the user (Land)",

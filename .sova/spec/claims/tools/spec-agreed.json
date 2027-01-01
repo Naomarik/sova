@@ -2,12 +2,18 @@
   "§tools.spec-agreed/check": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§tools.spec-agreed/list",
       "§tools.spec-agreed/first-wording",
       "§tools.spec-agreed/division",
       "§tools.spec-agreed/reports",
-      "§chat.worktrees/ready-to-land"
+      "§chat.worktrees/ready-to-land",
+      "§tools.spec-agreed/review-record",
+      "§tools.spec-agreed/review-team",
+      "§tools.spec-agreed/review-division",
+      "§tools.spec-agreed/open-findings",
+      "§tools.spec/land"
     ],
     "decisions": [
       {
@@ -43,6 +49,44 @@
         "reason": "With spec mode on, the check should be enforced to happen, while a user who skips answering the end check can still land the branch.",
         "reasonBy": "user",
         "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_4d102165-b8a7-40fd-a49e-6839b4e2efa1",
+        "at": "2026-12-31T21:27:40.833Z",
+        "statement": "The agent's own choice, not put to the user: the done mark also waits for a result for every agreed line and for the whole journey, beside every changed promise.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reason": "Without that the last reviewer could be skipped.",
+        "reasonBy": "agent"
+      },
+      {
+        "id": "dec_396263e5-d8ad-49d4-afaf-d3a02056b235",
+        "at": "2026-12-31T21:43:37.395Z",
+        "statement": "The agent's own choice, not put to the user: nothing found in the second reviews has to be changed before the done mark; a new difference goes to the user, and a new choice left to us is only listed.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reason": "Otherwise each round of reviews could ask for another.",
+        "reasonBy": "agent"
+      },
+      {
+        "id": "dec_8721920e-66d2-4b84-a629-01998d42d634",
+        "at": "2027-01-01T02:18:29.114Z",
+        "statement": "The agent's own choice, not put to the user: an agreed line that is gone without being struck through, two lines with one number and an unpaired quote mark that took in a line each hold the done mark until they are mended.",
+        "reason": "Otherwise an agreed line could lose its review without a word.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_311de585-c2a1-4a05-b36c-91923a29a633",
+        "at": "2027-01-01T07:19:28.381Z",
+        "statement": "The agent's own choice, not put to the user: a draft needs no review only once its work has landed, by a landing on its record or by the default branch's own committed spec; being official in its own branch, or a receipt, is not enough.",
+        "reason": "Otherwise making a draft official before its review would let unreviewed work through.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
       }
     ],
     "code": [
@@ -54,23 +98,54 @@
       "pi-config/extensions/mode/spec-mode.test.ts",
       "pi-config/extensions/mode/spec-guard.ts",
       "server/merge-readiness.ts",
-      "server/done-check-gate.test.ts",
       "server/end-review.ts",
       "pi-config/extensions/mode/end-review.ts",
       "pi-config/extensions/mode/modes.test.ts",
       "pi-config/extensions/spec/docs/MODE.md",
-      "server/modes/engine-hooks.test.ts"
-    ]
+      "server/modes/engine-hooks.test.ts",
+      "server/spec-work/review-ops.ts",
+      "server/spec-work/standing.ts",
+      "server/spec-work/marks.ts",
+      "server/spec-review-needed.ts",
+      "server/spec-review-needed.test.ts",
+      "server/done-mark-review.test.ts",
+      "server/session-spec-review-rest-browser.integration.test.ts",
+      "server/session-spec-review-rest.test.helper.ts",
+      "server/spec-work/marks.test.ts",
+      "server/session-spec-review-halts-browser.integration.test.ts",
+      "server/session-spec-review-halts.test.helper.ts",
+      "server/session-spec-review-back-browser.integration.test.ts",
+      "server/session-spec-review-back.test.helper.ts",
+      "server/spec-work/landed.ts",
+      "server/spec-review-landed.integration.test.ts",
+      "server/spec-work/fold.ts",
+      "pi-config/extensions/subagents/review-brief.ts",
+      "server/spec-work/held.ts",
+      "server/spec-work/rests.ts",
+      "server/spec-work/works.ts",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "pi-config/extensions/spec/core/layout.d.mts",
+      "server/spec-work/ends.test.ts"
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-31T21:28Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
+    }
   },
   "§tools.spec-agreed/differences-card": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§tools.spec-agreed/check",
       "§chat.alignment/document",
       "§tools.spec/align-agree",
       "§tools.spec/decision-entries",
-      "§tools.spec-agreed/never-lands"
+      "§tools.spec-agreed/never-lands",
+      "§tools.spec-agreed/review-record",
+      "§tools.spec-agreed/open-findings",
+      "§tools.spec-agreed/reports"
     ],
     "decisions": [
       {
@@ -137,6 +212,35 @@
         "at": "2026-12-30T23:54:58.119Z",
         "recordedByModel": "claude-opus-5-6",
         "statement": "Do it as follow-up work"
+      },
+      {
+        "id": "dec_1983c249-2e21-4a63-9675-0b48261c9859",
+        "at": "2026-12-31T21:27:40.393Z",
+        "statement": "The agent's own choice, not put to the user: chats stop writing a fixed sentence about an open difference into the promise; the promise says what was built, and its record says that a difference is open.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reason": "One place says whether a difference is open, so the two can never disagree.",
+        "reasonBy": "agent"
+      },
+      {
+        "id": "dec_9906d788-6ae6-457f-90b7-e48614914a2a",
+        "at": "2027-01-01T02:18:32.194Z",
+        "statement": "The agent's own choice, not put to the user: with alignment cards off, the decision an answer becomes carries the question as the chat put it to the user, and never a reviewer's words.",
+        "reason": "The spec can be public, and a reviewer may have quoted something private.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_ff6e83ca-e440-4df6-8255-baf4d2b4f6ba",
+        "at": "2027-01-01T02:20:08.495Z",
+        "statement": "The agent's own choice, not put to the user: with alignment cards off, an accepted difference is recorded with one fixed sentence and the question as the chat put it to the user, and never with a reviewer's or the user's words.",
+        "reason": "The spec can be public, and either may hold something private.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_9906d788-6ae6-457f-90b7-e48614914a2a"
       }
     ],
     "code": [
@@ -149,9 +253,6 @@
       "server/end-review.ts",
       "server/merge-readiness.ts",
       "shared/mark-line.ts",
-      "pi-config/extensions/spec/core/open-difference.mjs",
-      "pi-config/extensions/spec/core/open-difference.d.mts",
-      "pi-config/extensions/spec/tests/open-difference.test.mjs",
       "pi-config/extensions/spec/docs/MODE.md",
       "src/lib/ready-mark.ts",
       "src/lib/ready-mark.test.ts",
@@ -161,14 +262,18 @@
       "pi-config/extensions/spec/docs/CHANGELOG.md",
       "server/session-spec-run-optional-browser.integration.test.ts",
       "server/session-spec-run-cleanup-browser.integration.test.ts",
-      "server/session-spec-run-optional-more-browser.integration.test.ts",
       "server/session-spec-run-optional.test.helper.ts",
-      "server/session-spec-run-cleanup.test.helper.ts"
+      "server/session-spec-run-cleanup.test.helper.ts",
+      "server/spec-work/card.ts",
+      "server/spec-work/card.test.ts",
+      "server/spec-work/acts.ts",
+      "server/spec-work/acts.test.ts",
+      "pi-config/extensions/mode/align-tool.ts"
     ],
     "agreed": {
       "by": "the user",
-      "at": "2026-12-31T00:09Z",
-      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#d1d85710"
+      "at": "2026-12-31T21:02Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
     }
   },
   "§tools.spec-agreed/division": {
@@ -188,7 +293,8 @@
       "pi-config/extensions/subagents/agreed-handout.test.ts",
       "pi-config/extensions/subagents/index.test.ts",
       "pi-config/extensions/subagents/teams.test.ts",
-      "server/settings-proof/receiver-subagents-teams.test.ts"
+      "server/settings-proof/receiver-subagents-teams.test.ts",
+      "server/spec-work/acts.ts"
     ],
     "decisions": [
       {
@@ -292,6 +398,17 @@
         "basis": "unknown",
         "recordedBy": "spec-writer",
         "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_034e5f34-0a51-426b-ad94-976a837bb7fc",
+        "at": "2026-12-31T21:27:39.959Z",
+        "statement": "The agent's own choice, not put to the user: a chat never reviews work it built itself, also for a one-line change; it starts one reviewer, and when none can start the work is not reviewed.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reason": "The user agreed that reviewers didn't build the work, and that small work gets one reviewer.",
+        "reasonBy": "agent",
+        "supersedes": "dec_230be6bd-6ba0-4418-a603-1438f5043f5a"
       }
     ],
     "code": [
@@ -313,6 +430,7 @@
   "§tools.spec-agreed/first-wording": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§tools.spec-agreed/list",
       "§tools.spec-agreed/never-lands"
@@ -391,6 +509,7 @@
   "§tools.spec-agreed/handout": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§tools.spec-agreed/list",
       "§chat.mode-menu/workers",
@@ -456,6 +575,16 @@
         "recordedBy": "agent",
         "at": "2026-12-29T10:27:42.936Z",
         "statement": "Keep as built"
+      },
+      {
+        "id": "dec_9d39259a-0876-44e9-9c9c-caa8c4f67875",
+        "at": "2027-01-01T07:19:31.014Z",
+        "statement": "The agent's own choice, not put to the user: a running worker is told of a changed list or promise at its next tool call, whole as far as one tool result has room, and the rest by name with its file.",
+        "reason": "A note too large for the result is taken out of the conversation whole, with the tool's own output.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_5849c63c-d407-4591-9cd1-2f9a9ee789c9"
       }
     ],
     "agreed": {
@@ -477,12 +606,14 @@
       "pi-config/extensions/subagents/index.test.ts",
       "pi-config/extensions/subagents/restore.test.ts",
       "server/modes/engine-hooks.test.ts",
-      "pi-config/extensions/subagents/tests/agreed-tree.ts"
+      "pi-config/extensions/subagents/tests/agreed-tree.ts",
+      "pi-config/extensions/subagents/review-brief.ts"
     ]
   },
   "§tools.spec-agreed/list": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
       "§tools.spec-agreed/stop-and-ask",
       "§chat.worktrees/land-own-word"
@@ -555,7 +686,8 @@
       "§chat.worktrees/landing-specs",
       "§chat.worktrees/ready-to-land",
       "§app.merge-queue/after-approval",
-      "§chat.worktrees/drafts-safety-net"
+      "§chat.worktrees/drafts-safety-net",
+      "§tools.spec-agreed/open-findings"
     ],
     "decisions": [
       {
@@ -685,14 +817,60 @@
       "pi-config/extensions/worktrees/index.ts",
       "pi-config/extensions/worktrees/git.ts",
       "server/merge-queue/testing/committed-drafts.test.helper.ts",
-      "server/done-check-gate.test.ts"
+      "server/done-mark-review.test.ts"
+    ]
+  },
+  "§tools.spec-agreed/open-findings": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/spec-work/open-lists.ts",
+      "server/spec-work/open-lists.test.ts",
+      "server/spec-work/accept.integration.test.ts",
+      "server/spec-open-lists.ts",
+      "server/spec-open-lists.test.ts",
+      "server/spec-open-lists.integration.test.ts",
+      "pi-config/extensions/spec/tests/open-findings.test.mjs",
+      "server/nothing-left.ts",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "server/spec-work/landed-open.integration.test.ts",
+      "server/spec-work/held.ts",
+      "server/spec-work/standing.ts",
+      "server/spec-work/marks.ts",
+      "server/spec-work/ends.test.ts",
+      "server/spec-work/works.ts"
+    ],
+    "requires": [
+      "§tools.spec-agreed/review-record",
+      "§tools.spec/record-fields",
+      "§tools.spec/draft-refresh"
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-31T21:43Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
+    },
+    "decisions": [
+      {
+        "id": "dec_cc50b02e-8b38-4a06-a6e7-37337fd6aa94",
+        "at": "2027-01-01T02:20:09.007Z",
+        "statement": "The agent's own choice, not put to the user: a landing decides nothing about a difference and never waits for one; what a landed removal leaves without a place goes on the area's heading the next time the lists are written.",
+        "reason": "The user's Land is never held for a difference.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      }
     ]
   },
   "§tools.spec-agreed/reports": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
-      "§tools.spec-agreed/handout"
+      "§tools.spec-agreed/handout",
+      "§app.spec-lookup/spec-tool"
     ],
     "decisions": [
       {
@@ -740,12 +918,25 @@
         "reasonBy": "user",
         "recordedBy": "spec-writer",
         "supersedes": "dec_60868335-f57d-46f2-8e25-d33e3371fec2"
+      },
+      {
+        "id": "dec_ce552602-f0f8-4b53-83a0-7366019062a3",
+        "ask": "How should the tab know what a builder says it finished, before the review?",
+        "chosenOption": "Record results as facts",
+        "recommendation": "Record results as facts",
+        "rationale": "It costs builders little because it replaces a line they already write, and it makes progress and their questions to you reliable while the work is being built.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-31T20:50:16.605Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Record results as facts"
       }
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-23T15:37Z",
-      "source": "pi-session:01a2a1df-fe56-72f0-bf7b-fb19c961fe47#fd062903"
+      "by": "the user",
+      "at": "2026-12-31T21:28Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
     },
     "code": [
       "pi-config/extensions/subagents/agreed-handout.ts",
@@ -774,19 +965,239 @@
       "pi-config/extensions/worktrees/set-aside.test.ts",
       "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
       "pi-config/extensions/subagents/teams.ts",
-      "pi-config/extensions/subagents/README.md"
+      "pi-config/extensions/subagents/README.md",
+      "server/spec-work/acts.ts",
+      "server/spec-work/acts.test.ts",
+      "server/session-spec-review-names-browser.integration.test.ts",
+      "server/session-spec-review-names.test.helper.ts"
     ]
+  },
+  "§tools.spec-agreed/review-division": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/spec-work/division.ts",
+      "server/spec-work/review-ops.ts",
+      "server/spec-work/division.test.ts",
+      "server/spec-work/division.fixture.json",
+      "server/spec-work/standing.ts",
+      "server/spec-work/receipts.ts",
+      "server/spec-work/answers.ts"
+    ],
+    "requires": [
+      "§tools.spec-agreed/check",
+      "§tools.spec-agreed/list"
+    ],
+    "decisions": [
+      {
+        "id": "dec_3500162d-5bff-4b5c-bb1e-7416cc9d1415",
+        "at": "2026-12-31T21:43:36.457Z",
+        "statement": "The agent's own choice, not put to the user: a review group holds at most about 10 promises, fewer when they are long or much of them changed; the code they list isn't counted.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reason": "Measured on ten landed drafts, counting promises alone misleads, and one promise can list more code than anyone reads whole.",
+        "reasonBy": "agent"
+      },
+      {
+        "id": "dec_d6373e34-f520-47c5-8607-2f81cc278c53",
+        "at": "2027-01-01T02:18:31.159Z",
+        "statement": "The agent's own choice, not put to the user: a review group holds at most about 10 promises, fewer when they are long or much of them changed; headings with no words of their own and the code they list aren't counted.",
+        "reason": "Headings with no words made small work ask for a whole team.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_3500162d-5bff-4b5c-bb1e-7416cc9d1415"
+      }
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-31T21:44Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
+    }
+  },
+  "§tools.spec-agreed/review-record": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/spec-work/store.ts",
+      "server/spec-work/fold.ts",
+      "server/spec-work/held.ts",
+      "server/spec-work/standing.ts",
+      "server/spec-work/works.ts",
+      "server/spec-work/desk.ts",
+      "server/spec-work/forget.ts",
+      "server/spec-work/index.ts",
+      "server/spec-work/sessions.ts",
+      "server/spec-work/acts.ts",
+      "server/spec-work/store.test.ts",
+      "server/spec-work/standing.test.ts",
+      "server/spec-work/acts.test.ts",
+      "server/spec-work/ends.test.ts",
+      "server/spec-work/crossing.test.ts",
+      "server/spec-work/look.test.ts",
+      "server/spec-work/work.test.helper.ts",
+      "shared/spec-ledger.ts",
+      "server/spec-work/receipts.ts",
+      "server/spec-work/receipts.integration.test.ts",
+      "server/spec-work/shape.ts",
+      "server/spec-work/marks.test.ts",
+      "server/index.ts",
+      "server/spec-work/forget.integration.test.ts",
+      "server/worktree-remove.ts",
+      "server/spec-work/snapshots.ts",
+      "server/spec-work/review-ops.ts",
+      "server/spec-work/review-ops.test.ts"
+    ],
+    "requires": [
+      "§tools.spec-agreed/check",
+      "§app.spec-lookup/spec-tool"
+    ],
+    "decisions": [
+      {
+        "id": "dec_9ded5f77-43fa-49e6-9760-132287d3b267",
+        "at": "2026-12-31T21:43:36.940Z",
+        "statement": "The agent's own choice, not put to the user: Sova's server keeps one record for each piece of work and is the only one that writes it; it stays on this computer when the draft, the worktree, the workers and the chat are gone.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reason": "With one writer and one order, retries, restarts and switched histories can't lose, repeat or reorder a review.",
+        "reasonBy": "agent"
+      },
+      {
+        "id": "dec_9fb57816-b077-4b0c-ba48-34f7f7d59bca",
+        "at": "2026-12-31T22:16:08.084Z",
+        "statement": "The agent's own choice, not put to the user: a difference can end as found by mistake, when a reviewer who neither built nor fixed the work says so with why; the chat may ask for one such second look, and a difference the user has answered can't end this way.",
+        "reason": "Otherwise a reviewer's mistake would stay open on a promise until the user accepted it.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_5efed86b-605a-4b94-992e-832c79b4ff19",
+        "at": "2027-01-01T02:18:29.630Z",
+        "statement": "The agent's own choice, not put to the user: a difference can end as found by mistake, when a reviewer who neither built nor fixed the work says so with why; the chat may ask for one such second look, and a difference the user has answered in any round can't end this way.",
+        "reason": "A change the user asked for would otherwise go away without them after a failed fix.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_9fb57816-b077-4b0c-ba48-34f7f7d59bca"
+      },
+      {
+        "id": "dec_3e5538a3-de84-44f1-bd4f-a23e05cfabee",
+        "at": "2027-01-01T02:18:30.147Z",
+        "statement": "The agent's own choice, not put to the user: an acceptance written in a follow-up settles the earlier difference only while that draft has it, and for good once it has landed.",
+        "reason": "A follow-up can be thrown away before it lands.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_4259377f-6ef0-4d4a-87cb-6cbbaedceccd",
+        "at": "2027-01-01T02:18:30.660Z",
+        "statement": "The agent's own choice, not put to the user: the labels that say how far a promise is stay out of what its review is of.",
+        "reason": "The chat sets them after the review, and that would ask for every review again.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_f956b0c7-9f98-4756-b63e-33dad6a674a7",
+        "at": "2027-01-01T02:20:07.966Z",
+        "statement": "The agent's own choice, not put to the user: what a follow-up does to an earlier difference, a review or an accepting decision, settles it only while its draft is there, and for good once it has landed.",
+        "reason": "A follow-up can be thrown away before it lands.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_3e5538a3-de84-44f1-bd4f-a23e05cfabee"
+      }
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-31T21:43Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
+    }
+  },
+  "§tools.spec-agreed/review-team": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/spec-work/review-ops.ts",
+      "server/spec-work/tool.ts",
+      "server/spec-work/standing.ts",
+      "server/spec-work/review-ops.test.ts",
+      "server/spec-work/look.test.ts",
+      "server/review-callers.ts",
+      "server/review-callers.test.ts",
+      "pi-config/extensions/subagents/review-brief.ts",
+      "pi-config/extensions/subagents/review-start.ts",
+      "server/chat-runtime/trial-review.integration.test.ts",
+      "server/chat-runtime/host.ts",
+      "server/chat-runtime/worker-port.ts",
+      "shared/chat-runtime-wire.ts",
+      "server/session-spec-review-halts-browser.integration.test.ts",
+      "server/session-spec-review-halts.test.helper.ts",
+      "server/spec-work/answers.ts"
+    ],
+    "requires": [
+      "§tools.spec-agreed/review-division",
+      "§tools.spec-agreed/review-record",
+      "§app.teams/briefing"
+    ],
+    "decisions": [
+      {
+        "id": "dec_85bc80e5-32cf-4fca-8931-985c37f47c96",
+        "ask": "How many reviewers should check the promises?",
+        "recommendation": "One reviewer per group",
+        "rationale": "Related promises share code, so grouping keeps most of the speed without paying for the same reading many times.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-31T20:14:37.080Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "A review team does the end check: one member divides the work using the promise graph and flags areas that are too large, and more than one reviewer can be added to cover such an area"
+      },
+      {
+        "id": "dec_9ac3fe49-10c5-4762-b797-da80a2a56bde",
+        "at": "2026-12-31T21:27:41.271Z",
+        "statement": "The agent's own choice, not put to the user: one group of promises gets one reviewer; a review team starts from two groups on.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reason": "A team adds a coordinator and a monitor to its reviewers, which small work doesn't need.",
+        "reasonBy": "agent"
+      },
+      {
+        "id": "dec_dc5df423-46f0-427a-80e9-6aa33a516350",
+        "at": "2026-12-31T21:27:41.722Z",
+        "statement": "The agent's own choice, not put to the user: at most 6 reviewers work at once and take the groups one after another.",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      }
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-31T21:28Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
+    }
   },
   "§tools.spec-agreed/stop-and-ask": {
     "kind": "behavior",
     "authority": "accepted",
+    "evidence": "reviewed",
     "requires": [
-      "§tools.spec-agreed/list"
+      "§tools.spec-agreed/list",
+      "§tools.spec-agreed/reports"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-23T15:37Z",
-      "source": "pi-session:01a2a1df-fe56-72f0-bf7b-fb19c961fe47#fd062903"
+      "by": "the user",
+      "at": "2026-12-31T21:28Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
     },
     "code": [
       "pi-config/extensions/subagents/agreed-handout.ts",
@@ -794,7 +1205,19 @@
       "pi-config/extensions/mode/prompt.ts",
       "pi-config/extensions/subagents/agreed-handout.test.ts",
       "pi-config/extensions/mode/spec-mode.test.ts",
-      "pi-config/extensions/subagents/README.md"
+      "pi-config/extensions/subagents/README.md",
+      "server/spec-work/acts.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_1ef22808-7769-4326-a4f2-b164014693ec",
+        "at": "2027-01-01T07:19:30.342Z",
+        "statement": "The agent's own choice, not put to the user: a question asked before is known by its number alone, never by its words; a stop in words on the same promise or line is refused with both ways on.",
+        "reason": "Comparing words would be a guess, and the user would see one question twice or lose a second one.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      }
     ]
   },
   "§tools/spec-agreed": {

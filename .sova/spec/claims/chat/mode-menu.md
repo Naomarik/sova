@@ -558,10 +558,16 @@ once, as their net change.
   run in one hidden note of its own, the same way, even though no minor mode switched
   (§chat.alignment/style); the align block in the head is never rewritten for it.
 - **Spec-writer routing.** If spec was enabled by a note rather than included in the head, a later
-  change to its configured writer reaches the next run in a new hidden note, even though the set
-  of active minor modes did not change. It supersedes the earlier route without resending the
-  whole spec guide. A worker-wake run refreshes it too. Clearing the writer explicitly returns
-  drafting to the session; the status and the model's instructions must not silently disagree.
+  change to its configured writer reaches the next run in a new hidden note, even though the set of
+  active minor modes did not change. It supersedes the earlier route without resending the whole
+  spec guide. A worker-wake run refreshes it too. Clearing the writer explicitly returns drafting to
+  the session; the status and the model's instructions must not silently disagree.
+- **End review.** In any chat with spec on, whether its block is in the head or came in a note, a
+  change of **End review** (§app.settings-dialog/end-review) reaches the next run the same way, in a
+  hidden note that replaces what it was told before. A reopened chat is told of a change it had not
+  heard of yet. Where the spec block is in the head, its paragraph there is rewritten for the new
+  setting as well, so that chat sends its conversation uncached once. A chat whose spec came in a
+  note keeps its prompt.
 - **Reopen.** The head is persisted additively in the session's `mode` entries (`head`, recorded
   while it differs from that entry's `active.minorModes`; entries Sova writes with `pinEntryFor`
   never carry it) and each note's details record what the model was told. A reopened session, after
@@ -575,9 +581,10 @@ once, as their net change.
 changes is the history every request sends from the next turn on (§chat.memory/turn), plus its `zoom`
 and `date` tools.
 
-Not covered: `align`, `vis` and project modes with tools also add or remove their tools, and a tool-set change
-breaks the cached prefix on every provider and restarts the claude-code CLI, note or not. A
-major-mode switch still changes the section, as before.
+Not covered: `align`, `vis` and project modes with tools also add or remove their tools, and a
+tool-set change breaks the cached prefix on every provider and restarts the claude-code CLI, note or
+not. A major-mode switch still changes the section, as before, and so does a change of **End
+review** where spec is in the head.
 
 Observable: toggling `spec` in a chat on the claude-code provider starts no new CLI (no "restarted"
 fold) and the next request's cache read covers the previous context; on any provider the session

@@ -85,6 +85,14 @@ a sibling's message cannot wake an uninstructed member — today's rules below
   members wait for its brief." Members read Waiting for brief then.
   It is settled at creation, kept across reload, `team_add` and successors. A
   team created before the list existed stays as it was.
+- **A review team** is one the chat creates for the review of a piece of work
+  (§tools.spec-agreed/review-team), and says so when it creates it. It starts briefed like every
+  other. A task the chat writes for a member goes to its coordinator, as in a team that builds from
+  an agreed list, so nobody takes work before the groups are settled. Every member runs as a kind
+  that edits nothing (§teams.defaults/member-kinds), each reviewer is told how to take work and
+  record a review, and its coordinator settles how the review is divided instead of dividing work to
+  build. What makes a member a reviewer is settled when it starts, is never given to a running one,
+  and holds across a reload and for a successor. The coordinator and the monitor review nothing.
 
 ## §app.teams/requests — How team and helper requests are read
 
@@ -300,13 +308,14 @@ they join the main chat's own queue, which never refuses.
   member). An item is open while it is new or read and has not been returned; an `instruction`
   item is never open.
 - **Sending answers at once.** `team_msg` to one member, several or `all` replies as soon as the
-  items are stored, without waiting for any member to take them: `Queued for <role> (<ag_NN>):
-  item i_41`, one line per recipient. `all` is one copy for each live member (working, idle or
-  starting), the sender excluded; members that have stopped or were ejected are skipped and named
-  on one info line (`skipped (stopped): monitor (ag_29)`), never reported as a failure. When a
-  recipient has more than 50 open items the queued line says so (`builder has 63 open items`).
-  There is no cap on sending. The descriptions of `team_msg`, `team_ask` and `team_steer` say
-  "At most 8,000 characters; for longer, write a file and send its path."
+  items are stored, without waiting for any member to take them:
+  `Queued for <role> (<ag_NN>): item i_41`, one line per recipient. `all` is one copy for each live
+  member (working, idle or starting), the sender excluded; members that have stopped or were ejected
+  are skipped and named on one info line (`skipped (stopped): monitor (ag_29)`), never reported as a
+  failure. When a recipient has more than 50 open items the queued line says so
+  (`builder has 63 open items`). There is no cap on sending. The descriptions of `team_msg`,
+  `team_ask` and `team_steer` say "At most 8,000 characters; for longer, write a file in the chat's
+  shared folder ($SOVA_SHARED_DIR) and send its path."
 - **Waking the member.** An idle member's normal items are gathered for about 3 seconds, then it
   is woken once with one list; an urgent item wakes it at once. A busy member is never
   interrupted: on the pi backend (every team member today, Claude models included, which run as

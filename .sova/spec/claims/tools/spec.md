@@ -245,66 +245,69 @@ a remote target, which never receives it and finds its own machine's tools or sa
 Sova never lets it leak: a server ignores one it was started with, and its tests never inherit a
 chat's.
 
-The procedure requires a verification note per changed promise (`evidence --note`, §tools.spec/land).
-Landing picks doc-only cases per record; a test bars `--doc-only` without the draft tool's cases.
-A decision rewrites its promise in place (§tools.spec/rewrite-in-place). Drafts become official at
-landing; fix returned drafts without committing (`refresh` for clashes, §tools.spec/draft-refresh).
-Branch commits can include drafts for pull requests. Land sets them aside locally; only official
-spec reaches the default branch. Edit kept drafts uncommitted; merging the default branch in is safe.
-Where nothing lands branches, keep drafts uncommitted (ignored in the main checkout even across
-branch switches, §chat.worktrees/drafts-never-land, §tools.spec/main-checkout-drafts) and run `land`
-once before the last commit; PROMOTE.md keeps the manual path. For Git conflicts follow the census note. `agree` (§tools.spec/agree-command) is only for
-a decision the user made in the chat, and a Land is never agreement.
-Its step for behavior no claim covers says that when the user decided it in the chat, the
-agent runs `agree` on it right then, before the first code edit, not at the end; a worker's spec brief
-carries that step too. The exemption from drafts is decided from passages read, and the
-census note's `No draft yet` line says the same. While coding, the guide relies on the census note
+The procedure requires a verification note per changed promise (`evidence --note`,
+§tools.spec/land). Landing picks doc-only cases per record; a test bars `--doc-only` without the
+draft tool's cases. A decision rewrites its promise in place (§tools.spec/rewrite-in-place). Drafts
+become official at landing; fix returned drafts without committing (`refresh` for clashes,
+§tools.spec/draft-refresh). Branch commits can include drafts for pull requests. Land sets them
+aside locally; only official spec reaches the default branch. Edit kept drafts uncommitted; merging
+the default branch in is safe. Where nothing lands branches, keep drafts uncommitted (ignored in the
+main checkout even across branch switches, §chat.worktrees/drafts-never-land,
+§tools.spec/main-checkout-drafts) and run `land` once, after any review, before the last commit;
+PROMOTE.md keeps the manual path. For Git conflicts follow the census note. `agree`
+(§tools.spec/agree-command) is only for a decision the user made in the chat, and a Land is never
+agreement. Its step for behavior no claim covers says that when the user decided it in the chat, the
+agent runs `agree` on it right then, before the first code edit, not at the end; a worker's spec
+brief carries that step too. The exemption from drafts is decided from passages read, and the census
+note's `No draft yet` line says the same. While coding, the guide relies on the census note
 (§tools.spec/census-note), with no rule of one file per edit and no census run by hand. Before
 finishing it reads each § the census note's unread line (§tools.spec/unread-landed) marks read
 first; its command lists the rest. Before landing the chat or its writer compares affected promises
-with the implementation. Update only approved changes and differences shown on the card
-(§tools.spec-agreed/differences-card), ask before correcting pre-existing drift and
-flag shortfalls for decision rather than silently weakening promises. With spec on, use `spec_review` per §
-and version (it is listed only then, §app.spec-lookup/spec-tool), and its description says the same rule;
-repeat after edits and record intent separately. The guide names no project's merge
-process: report what wasn't verified, and don't call a branch done or ready to land until each
-changed promise has its note. It says too that a draft its branch landed without lands
-with that branch's next Land.
-Its go-ahead paragraph says that the task's go-ahead covers its drafts and notes, and the user's
-go-ahead to build or merge covers committing the docs with the code on its branch, never asked for
-separately; where the user said not to commit, nothing is, and the chat says what is ready. A worker
-is told that its branch's landing makes the drafts official, to record its notes in its draft, and
-to commit only when its brief says to, and then only on its brief's branch, never by landing on the
-default branch. A worker's spec brief lists `where`, `map`, `toc`,
-`read` and `impact --near` among its read-only commands. The short part rides every turn, so a test
-caps its word count a few words above its length (320), and growing it is a deliberate change; the
-writing procedure has a cap of its own (1290).
+with the implementation; where the done mark needs the review (§tools.spec-agreed/check), the
+reviewers do, and the chat's own comparison doesn't replace theirs. Update only approved changes and
+differences shown on the card (§tools.spec-agreed/differences-card), ask before correcting
+pre-existing drift and flag shortfalls for decision rather than silently weakening promises. With
+spec on, use `spec_review` per § and version (it is listed only then, §app.spec-lookup/spec-tool),
+and its description says the same rule; repeat after edits and record intent separately. The guide
+names no project's merge process: report what wasn't verified, and don't call a branch done or ready
+to land until each changed promise has its note. It says too that a draft its branch landed without
+lands with that branch's next Land. Its go-ahead paragraph says that the task's go-ahead covers its
+drafts and notes, and the user's go-ahead to build or merge covers committing the docs with the code
+on its branch, never asked for separately; where the user said not to commit, nothing is, and the
+chat says what is ready. A worker is told that its branch's landing makes the drafts official, to
+record its notes in its draft, and to commit only when its brief says to, and then only on its
+brief's branch, never by landing on the default branch. A worker's spec brief lists `where`, `map`,
+`toc`, `read` and `impact --near` among its read-only commands. The short part rides every turn, so
+a test caps its word count a few words above its length (320), and growing it is a deliberate
+change; the writing procedure has a cap of its own (1290).
 
 ## §tools.spec/no-turn-end-check — A turn ends when the model stops
 
-Nothing checks a reply for what it says of the spec. It carries "Also updates §X: <what>" (below) and,
-where the chat keeps an agreed list, that list (§tools.spec-agreed/list), the one line saying the work
-was checked and all of it is met, and, when no card carries them, the lists **Choices made**,
-**Reworded** and **Still open** (§tools.spec-agreed/differences-card). The agent's instructions ask for these; no
-`Also changes:`, `Plumbing:`, `Deferred:` or `Spec check override:` line is asked for or checked. A turn with spec on ends when the model stops, as one
-with spec off does: nothing re-prompts it, and ending a turn adds no warning, toast, hidden note,
-session record or card about its spec changes, in a pi session, a pi worker or a Claude Code worker.
-No worker ledger passes to the parent. In Sova each actor's own session can keep draft changes and
-explicit reviews as they happen for Session detail (§app.subagents-pane/spec-tab); reading those
-records neither checks nor resumes a turn. The one line a finished worker's
-summary carries naming where its changes landed (§tools.spec/worker-landed) is read from the
-worker's census state, checks nothing and asks for nothing. A Claude Code worker is a pi worker and gets the pi
-worker's census, never a hook of its own. A foreign § (one that existed before the task
-started) whose text the task's change contradicts, or where it changes what a user sees beyond
-that text, is updated in the task's draft without asking, the task's go-ahead covering it, and
-listed in the reply or report as "Also updates §X: <what>". This permission covers the approved
-change, not a pre-existing discrepancy (§tools.spec/mode-reading). Spec mode stands alone: its guide, notes and
-tools never rely on any one lander, Sova's merge queue included: a branch's drafts become official when it
-lands, by whatever lands it (the draft tool's `land`, §tools.spec/land), and before it calls that
-branch done or ready to land a session has a note on each promise it changed; with spec mode on, in
-any project, that is what ready means, and the user's go-ahead to build or merge covers it.
-In the web app, an older reply shows any closing lines it was written with, as written, and an
-older session's spec-turn records draw nothing.
+Nothing checks a reply for what it says of the spec. It carries "Also updates §X: <what>" (below)
+and, where the chat keeps an agreed list, that list (§tools.spec-agreed/list), the one line saying
+the work was checked and all of it is met, when that is so, the list **Fixed back to what you
+agreed** when something was, and, when no card carries them, the lists **Choices made**,
+**Reworded** and **Still open** (§tools.spec-agreed/differences-card). The agent's instructions ask
+for these; no `Also changes:`, `Plumbing:`, `Deferred:` or `Spec check override:` line is asked for
+or checked. A turn with spec on ends when the model stops, as one with spec off does: nothing
+re-prompts it, and ending a turn adds no warning, toast, hidden note, session record or card about
+its spec changes, in a pi session, a pi worker or a Claude Code worker. No worker ledger passes to
+the parent. In Sova each actor's own session can keep draft changes, and Sova the reviews of a piece
+of work (§tools.spec-agreed/review-record), as they happen, for Session detail
+(§app.subagents-pane/spec-tab); reading those records neither checks nor resumes a turn. The one
+line a finished worker's summary carries naming where its changes landed (§tools.spec/worker-landed)
+is read from the worker's census state, checks nothing and asks for nothing. A Claude Code worker is
+a pi worker and gets the pi worker's census, never a hook of its own. A foreign § (one that existed
+before the task started) whose text the task's change contradicts, or where it changes what a user
+sees beyond that text, is updated in the task's draft without asking, the task's go-ahead covering
+it, and listed in the reply or report as "Also updates §X: <what>". This permission covers the
+approved change, not a pre-existing discrepancy (§tools.spec/mode-reading). Spec mode stands alone:
+its guide, notes and tools never rely on any one lander, Sova's merge queue included: a branch's
+drafts become official when it lands, by whatever lands it (the draft tool's `land`,
+§tools.spec/land), and before it calls that branch done or ready to land a session has a note on
+each promise it changed; with spec mode on, in any project, that is what ready means, and the user's
+go-ahead to build or merge covers it. In the web app, an older reply shows any closing lines it was
+written with, as written, and an older session's spec-turn records draw nothing.
 
 ## §tools.spec/promotion-integrity — Publication and its receipt recover together
 
@@ -446,38 +449,34 @@ Sova's own spec is in version 2.
 A behavior or surface record may carry `agreed: {by, at, source}`: who made the decision it records,
 when (an ISO date, optionally with a time), and where that go-ahead can be found (`source`: a
 non-empty, single-line reference of at most 200 characters, such as a transcript and message id, a
-review comment's address or a meeting note). A promotion that gives a record
-an `agreed` current doesn't have, or replaces current's, is refused (`agreed-unsourced`) when the new
-`agreed` has no `source`, or a `source` that is a description rather than a reference in the form
-`agree` takes (§tools.spec/agree-command), and refused (`agreed-source-unresolved`) when that source is
-a `pi-session:` reference that does not resolve to a user message as `agree` checks it; an `agreed` current already has, kept as it is, needs none. It names who decided and when, not that they read the
-record's current words; no tool checks what the prose means. When the record's text contains the fixed
-open-difference sentence pattern "It was agreed that <what was agreed>; this is not settled yet."
-word for word, with whitespace between words collapsed across single newlines and indentation (not
-blank lines; `\s+` within the sentence, with <what was agreed> in one sentence;
-§tools.spec-agreed/differences-card), its
-`agreed` stamp is shown as older than the text, never as simply agreeing with it. It is shown that way
-only when that fixed sentence pattern is present, never for other wording such as unanswered,
-unsettled, not answered, haven't answered or without an answer. A later promotion may reword the prose
-and keep `agreed`. A change of meaning needs a new agreement: the go-ahead of the task that changes it
-is that agreement, with `by` set to whoever gave it, and it replaces `agreed`: a promotion may replace the `agreed` of a record current already has only when
-the same promotion also changes that record's prose and the new `at` is not earlier than the old
-one. A promotion that changes `agreed` on unchanged prose, or that removes it without deleting the
-whole record, is refused, so the later build updates the same record and still says who decided,
-and nobody re-stamps a decision silently. A record with `agreed` and no `code` may be
-promoted on doc-only evidence, as notes and sections are: that records the decision, not that
-anything was built. A record reads as built only when it has `code` and the `evidence` label
-`reviewed` or `verified`, so doc-only evidence for an agreed record that declares either one is
-refused, and an agreed record that maps code still needs commit or snapshot evidence of that code.
-An `agreed` that is not an object with a non-empty `by`, a valid date `at` and, when present, a
-valid `source` and no other key, or that sits on a
-note or section, is refused at evidence and at promotion. `agreed` is a record field, not a label
-value, so a core that predates it still loads a manifest carrying it.
-When a promotion changes an agreed record's prose but keeps the `agreed` current has, and a number
-or a backticked token in that prose was added or removed, the promotion carries a note
-(`agreed-kept-on-change`, never a refusal) naming who the kept `agreed` credits, and when, and the
-changed tokens: a change of meaning needs a new agreement (§tools.spec/agree-command), while a
-rewording that changes no number or token gets no note.
+review comment's address or a meeting note). A promotion that gives a record an `agreed` current
+doesn't have, or replaces current's, is refused (`agreed-unsourced`) when the new `agreed` has no
+`source`, or a `source` that is a description rather than a reference in the form `agree` takes
+(§tools.spec/agree-command), and refused (`agreed-source-unresolved`) when that source is a
+`pi-session:` reference that does not resolve to a user message as `agree` checks it; an `agreed`
+current already has, kept as it is, needs none. It names who decided and when, not that they read
+the record's current words; no tool checks what the prose means. While a difference is open on the
+record (§tools.spec-agreed/open-findings), its `agreed` stamp is shown as older than the text, never
+as simply agreeing with it. No wording of the promise does that. A later promotion may reword the
+prose and keep `agreed`. A change of meaning needs a new agreement: the go-ahead of the task that
+changes it is that agreement, with `by` set to whoever gave it, and it replaces `agreed`: a
+promotion may replace the `agreed` of a record current already has only when the same promotion also
+changes that record's prose and the new `at` is not earlier than the old one. A promotion that
+changes `agreed` on unchanged prose, or that removes it without deleting the whole record, is
+refused, so the later build updates the same record and still says who decided, and nobody re-stamps
+a decision silently. A record with `agreed` and no `code` may be promoted on doc-only evidence, as
+notes and sections are: that records the decision, not that anything was built. A record reads as
+built only when it has `code` and the `evidence` label `reviewed` or `verified`, so doc-only
+evidence for an agreed record that declares either one is refused, and an agreed record that maps
+code still needs commit or snapshot evidence of that code. An `agreed` that is not an object with a
+non-empty `by`, a valid date `at` and, when present, a valid `source` and no other key, or that sits
+on a note or section, is refused at evidence and at promotion. `agreed` is a record field, not a
+label value, so a core that predates it still loads a manifest carrying it. When a promotion changes
+an agreed record's prose but keeps the `agreed` current has, and a number or a backticked token in
+that prose was added or removed, the promotion carries a note (`agreed-kept-on-change`, never a
+refusal) naming who the kept `agreed` credits, and when, and the changed tokens: a change of meaning
+needs a new agreement (§tools.spec/agree-command), while a rewording that changes no number or token
+gets no note.
 
 ## §tools.spec/agree-command — One command agrees; the landing makes it official
 
@@ -547,15 +546,17 @@ including one replaced in the same batch. It needs no extra question, confirmati
 the status change. This is not a new go-ahead and does not repeat the Agree step. Export takes the original facts from Align once, not another account
 reconstructed by the writer.
 
-**A card of differences has words of its own here** (§tools.spec-agreed/differences-card), in place of
-both paragraphs, since what it decides is built already. They come when every question on it is
+**A card of differences has words of its own here** (§tools.spec-agreed/differences-card), in place
+of both paragraphs, since what it decides is built already. They come when every question on it is
 answered, or dropped with at least one answered, and when it is set implementing on the user's
-go-ahead with some left open; never on a half-answered card without that. They tell the agent to
+go-ahead with some left open; never on a half-answered card without that. Where the work's record
+couldn't take the release then, they come with the call that makes up for it. They tell the agent to
 record each answer's decision once, intact, on its promise at the moment that promise's words are
-settled: an accepted one when the promise says only what was built, a change only once the second
-check matches, none while the branch's landing is queued or checking, and none for a question left
-open. They carry the same decision records, for the answered questions alone, each answer once; `get`
-on the card has them again once its answers are acted on. Every other alignment gets the words above.
+settled: an accepted one when the promise says only what was built, a change only once its new
+review found it settled, none while the branch's landing is queued or checking, and none for a
+question left open. They carry the same decision records, only for the answers the user has released
+(§chat.alignment/worker-handoff), each answer once; `get` on the card has those again once they are
+acted on. Every other alignment gets the words above.
 
 With spec off, or align off, nothing is added, and neither mode's prompt block carries this step:
 it rides the relevant tool result. With align off, spec alone records a decision directly in its draft,
@@ -729,18 +730,25 @@ prose, with their total count and the core `foreign --landing` command that list
 A draft is **official** in a work tree when every claim it changed reads, in that tree's current
 spec, either what the draft says or what a promotion recorded in that tree wrote for it, other than
 the text the draft started from (an earlier promotion its baseline already held speaks for nothing
-it changed). Prose also counts when its blocks carry the draft's change: every block (a paragraph,
-a list item, a table row, a heading; the units a Git merge of claim files merges by,
+it changed). Prose also counts when its blocks carry the draft's change: every block (a paragraph, a
+list item, a table row, a heading; the units a Git merge of claim files merges by,
 §tools.spec/git-merge) the draft added is there, and every one it removed is gone, as a merge of
-another change to the same claim leaves it. A claim here is one § id's record, read wherever
-the tree keeps it (`manifest.json`, or its area's record file, §tools.spec/record-layout), or its prose, its declaration's span in its claim file; the non-blank lines of a claim file outside
-every declaration, and each other manifest key, count as one claim more. A draft changed a claim when its proposal differs from its baseline there. A promotion
+another change to the same claim leaves it. A record's list of open differences
+(§tools.spec-agreed/open-findings) is judged apart from the rest of the record. Until the draft has
+landed it, the differences it added have to be there and those it took off gone, so a draft whose
+only change is such a list hasn't landed before it has. Once it has landed, whatever other work
+settles or finds on that record leaves the draft official; a later change of the draft's own list
+counts again. A limit: a record two landings changed at once, whose list a merge from another work
+tree with no receipt here then settled, can still read as not landed in the draft tool. A claim here
+is one § id's record, read wherever the tree keeps it (`manifest.json`, or its area's record file,
+§tools.spec/record-layout), or its prose, its declaration's span in its claim file; the non-blank
+lines of a claim file outside every declaration, and each other manifest key, count as one claim
+more. A draft changed a claim when its proposal differs from its baseline there. A promotion
 recorded in the tree is any promotion receipt of any draft in its `.sova/spec/drafts/`, in the
-draft's `draft.json` or kept for it in the work tree's receipt store (`<git-dir>/sova/
-landed-drafts.json`, where a landing marks a draft whose `draft.json` Git tracks,
-§app.merge-queue/land): each
-promotion records, beside the files it wrote, a hash of each claim it wrote as the draft said it
-and as it wrote it. So:
+draft's `draft.json` or kept for it in the work tree's receipt store
+(`<git-dir>/sova/ landed-drafts.json`, where a landing marks a draft whose `draft.json` Git tracks,
+§app.merge-queue/land): each promotion records, beside the files it wrote, a hash of each claim it
+wrote as the draft said it and as it wrote it. So:
 
 - a draft promoted as it stands is official, and so is one whose claim a later draft of the same
   tree reworded and promoted;
@@ -753,8 +761,9 @@ A receipt written before claims were recorded counts, for each id it names, what
 says there. The rule is one function of the draft tool, run on the drafts' and the spec's files
 alone, with no Git and no other process. The tool's `drafts` and `prune --official`
 (§tools.spec/draft-hygiene) and Sova's readiness (§chat.worktrees/readiness) call it, and so does
-the merge queue's docs step (§app.merge-queue/run). A draft the rule can't
-read is never official, for each of them.
+the merge queue's docs step (§app.merge-queue/run). The done mark asks whether the work has landed,
+which is more (§tools.spec-agreed/check). A draft the rule can't read is never official, for each of
+them.
 
 ## §tools.spec/declaration-cap — A claim over 6 KB is warned about, never refused
 
@@ -920,21 +929,23 @@ record and that the record's own fingerprint never covers, so a check can never 
 every reader of records and prose reads the spec as it did before.
 
 The check's record fingerprint covers the record's behavior: its kind, labels, links, code, every
-other record field, and the words it reads. It leaves out the record's two metadata lists:
-`decisions`, the history of the decision, and `tests`, the names of the tests that show the behavior
-(§tools.spec/named-tests). Neither is behavior a check verified, so with the behavior fingerprint
-adding or replacing a decision, or naming or renaming a test, never makes a check stale. A record
-carrying neither list fingerprints exactly as it always did, so a check written before either field
-existed still binds the same record
-and words. A check an older landing wrote with the whole record's fingerprint — the installed landing
-that knew neither exclusion — also still binds, but only while that whole-record fingerprint matches
-the record exactly, decisions and tests included; a change to either list leaves that older check
-stale, and the next landing that writes a check writes the behavior fingerprint. Draft integrity is
-unchanged: a
-draft's evidence still binds the whole record it promotes, history and named tests included. A
-decision or a test name neither verifies nor invalidates a behavior: it changes no label. A
-promotion that changes only a record's decisions or its tests writes no check, replaces none and
-keeps the check already beside the record.
+other record field, and the words it reads. It leaves out the record's three metadata lists:
+`decisions`, the history of the decision, `tests`, the names of the tests that show the behavior
+(§tools.spec/named-tests), and `openFindings`, the differences still open on it
+(§tools.spec-agreed/open-findings). None of them is behavior a check verified, so with the behavior
+fingerprint adding or replacing a decision, naming or renaming a test, or a difference being opened
+or settled never makes a check stale. A record carrying none of these lists fingerprints exactly as
+it always did, so a check written before either field existed still binds the same record and words.
+A check an older landing wrote with the whole record's fingerprint — the installed landing that knew
+neither exclusion — also still binds, but only while that whole-record fingerprint matches the
+record exactly, decisions and tests included; a change to either list leaves that older check stale,
+and the next landing that writes a check writes the behavior fingerprint. One limit: a check written
+by tools from before the open differences were left out, on a record that already listed some, can
+read `unchecked` until the promise next lands, though nothing it checked has changed. Draft
+integrity is unchanged: a draft's evidence still binds the whole record it promotes, history and
+named tests included. A decision or a test name neither verifies nor invalidates a behavior: it
+changes no label. A promotion that changes only a record's decisions, its tests or its open
+differences writes no check, replaces none and keeps the check already beside the record.
 
 Only a landing writes a check. A draft made from current carries none of current's checks into its
 tree, so a draft can never show an old check beside new words, and each landing writes a new check
@@ -1052,17 +1063,31 @@ and the rule is never committed: drafts made there stay uncommitted on this comp
 ## §tools.spec/draft-refresh — `refresh` moves a draft onto the current spec
 
 `draft refresh <draft> [--write]` makes the current spec the draft's base: its `base/` becomes
-current byte for byte, and its `spec/` is the per-declaration three-way merge promotion computes
-(§tools.spec/span-promotion), so current's changes come in beside the draft's own. A declaration
-both changed is written into the draft's file as one block for the chat to rewrite: a line
+current byte for byte, but for what only this folder has official, and its `spec/` is the
+per-declaration three-way merge promotion computes (§tools.spec/span-promotion), so current's
+changes come in beside the draft's own. A declaration both changed is written into the draft's file
+as one block for the chat to rewrite: a line
 `<<<<<<< current: <§id> changed here since the draft was made`, current's text, a line `=======`,
 the draft's text, and a line `>>>>>>> draft`; a file that can't be merged per declaration gets the
-block around the whole file, and a record or setting both changed keeps the draft's. Promotion and
-`land` refuse a declaration that still holds those marker lines (`conflict-markers`). The draft's
-notes and evidence stay bound to what the chat wrote. Its answer names whether the base moved, the
-§ current's changes brought in and each conflict (§, file and whether prose, a whole file or a
-record), exiting 1 when there is one. Without `--write` it only answers; with it, it writes under
-the drafts lock, and the draft's old folders go only once the new ones are whole.
+block around the whole file, and a record or setting both changed keeps the draft's, but for its
+list of open differences (§tools.spec-agreed/open-findings): there the ones either side added stay,
+and one goes only when a side took it off. Promotion and a merge of two branches' records do the
+same. Promotion and `land` refuse a declaration that still holds those marker lines
+(`conflict-markers`). The draft's notes and evidence stay bound to what the chat wrote. **What only
+this folder has official** is a promise that this draft's own landing or promotion wrote and that
+the default branch's committed spec (§tools.spec-agreed/check) doesn't say as this folder does, also
+where other work's change to it was merged in since. It stays the draft's own change, so its review
+is still asked for, unless the draft itself put it back (a limit, §tools.spec-agreed/check); the
+answer names it with why. Its base is the default branch's text as far as this branch has merged it
+in, never a newer one: work that landed and was changed there since, or put back there on purpose,
+proposes nothing against that. Once the default branch says it, the next refresh takes it into
+`base/`. Where no default branch can be told, `base/` is current whole. A limit: a promise that
+landed squashed or with its commits rewritten, that other work reworded on the default branch since,
+and that is refreshed before that was merged in, is kept in the same way until the refresh after the
+merge. The answer names whether the base moved, the § current's changes brought in and each conflict
+(§, file and whether prose, a whole file or a record), exiting 1 when there is one. Without
+`--write` it only answers; with it, it writes under the drafts lock, and the draft's old folders go
+only once the new ones are whole.
 
 ## §tools.spec/inspection-safety — Refused inputs are not inspected
 
@@ -1174,32 +1199,30 @@ The read-only `map` command is an orientation view computed from the manifest an
 Without an argument it lists each namespace and, under it, each H1 area with its § id, its heading
 title, its lede's first sentence (the contents view's **what**), its number of claims, its counts by
 declared `authority` and `evidence` label, and how many `requires` and `embeds` edges leave it for
-other areas and arrive from them. After the areas come the hubs, the ten code files the most records list, each
-with that count, and the gap counts: behaviors with no `requires` key, records with no `code`,
-passages with no prose sentence, and records with no interface token (as §tools.spec/where-lookup
-defines one). It also counts the promises in view that read current, out of date and unknown
-(§tools.spec/freshness) and names the worst few that are out of date, at most ten, by § id, worst
-first, each with its reason and how many commits; and it counts the promises labelled `verified`
-that have no kept check (§tools.spec/kept-check), beside the gap counts. Each claim line carries
-the record's check's mark and its freshness reading in its label spot. `map <namespace>` limits
-all of it to one namespace; a namespace with no area is refused. `map '§ns/name'` shows one area: its H1, then its H2s in declaration order, each with kind,
-labels, code count, its declared `requires` count (or "uninvestigated" when it has no `requires` key)
-and how many claims require or embed it, with its agreement when it has one, as "agreed (decision) <at>
-by <by>", and whether it is built; then every `requires` or `embeds` edge that crosses the area's
-boundary, out and in, by § id with its kind; then the interface tokens it defines, those in one of its claims' heading or first
+other areas and arrive from them. After the areas come the hubs, the ten code files the most records
+list, each with that count, and the gap counts: behaviors with no `requires` key, records with no
+`code`, passages with no prose sentence, and records with no interface token (as
+§tools.spec/where-lookup defines one). It also counts the promises in view that read current, out of
+date and unknown (§tools.spec/freshness) and names the worst few that are out of date, at most ten,
+by § id, worst first, each with its reason and how many commits; and it counts the promises labelled
+`verified` that have no kept check (§tools.spec/kept-check), beside the gap counts. Each claim line
+carries the record's check's mark and its freshness reading in its label spot. `map <namespace>`
+limits all of it to one namespace; a namespace with no area is refused. `map '§ns/name'` shows one
+area: its H1, then its H2s in declaration order, each with kind, labels, code count, its declared
+`requires` count (or "uninvestigated" when it has no `requires` key) and how many claims require or
+embed it, with its agreement when it has one, as "agreed (decision) <at> by <by>", and whether it is
+built; then every `requires` or `embeds` edge that crosses the area's boundary, out and in, by § id
+with its kind; then the interface tokens it defines, those in one of its claims' heading or first
 sentence, with how many claims elsewhere use each. An H2 given to `map` shows its area, with a note
 saying so. Every view counts its claims whose record carries `agreed` and that are not built, built
-meaning a `code` list plus the `evidence` label `reviewed` or `verified` (the draft tool's rule), with
-the earliest and latest `agreed.at` among them as dates, never as ages, and how many claims carry
-`agreed` in all. `agreed` records who made the decision and when, never that anyone read the
-current words. When a promise's text contains the fixed open-difference sentence pattern, "It was
-agreed that <what was agreed>; this is not settled yet." word for word, with whitespace between
-words collapsed across single newlines and indentation (not blank lines; `\s+` within the sentence,
-<what was agreed> in one sentence; §tools.spec-agreed/differences-card), any `agreed` stamp on it is
-shown as older than the
-text, never as simply agreeing with its current words; it is shown that way only for that fixed
-sentence pattern, never for other wording. When no record in view carries `agreed`, the map says so and the JSON has no count, so
-an absent count never reads as zero.
+meaning a `code` list plus the `evidence` label `reviewed` or `verified` (the draft tool's rule),
+with the earliest and latest `agreed.at` among them as dates, never as ages, and how many claims
+carry `agreed` in all. `agreed` records who made the decision and when, never that anyone read the
+current words. A claim with differences open on its record says how many
+(§tools.spec-agreed/open-findings), and any `agreed` stamp on it is then shown as older than the
+text, never as simply agreeing with its current words; no wording does that. Every view counts the
+claims with one open; with none in view it says nothing of it. When no record in view carries
+`agreed`, the map says so and the JSON has no count, so an absent count never reads as zero.
 
 Each area whose record carries `notOwned` (§tools.spec/record-fields) shows, under its what line, a
 "doesn't own" line: each owner, in record order, or "nothing declared" for `[]`. The overview's text names
@@ -1396,42 +1419,38 @@ code files its record lists (which `read` names), and its own "what"; for an are
 carries `notOwned`, then its "doesn't own" line, as `read` shows it, on every direction. Every
 line's label spot also carries the record's kept check and, when it reads out of date or unknown,
 its freshness reading (§tools.spec/kept-check, §tools.spec/freshness). Then each neighbour gets one
-line, grouped under a heading per kind of link and ordered by id
-(`down` keeps declaration order, and notes about an H2 come before the notes about its H1): the § id and its heading title; **what**; for `out`, `in` and
-`mentions`, **why**; and **size** in UTF-8 bytes, which is what reading it alone costs, and for an H1
-its lede's bytes and its whole file's bytes. **What** is the passage's first prose sentence after its
-heading, verbatim with whitespace collapsed: fenced code, HTML comments, tables, thematic breaks and
-headings are skipped, list markers are dropped, a sentence ends at `.`, `?`, `!` or `:` followed by a space (never
-inside a code span or an open quote, nor at a closing quote the sentence runs on past in lowercase,
-and a `:` never inside open parentheses or brackets) and runs on until it
-has 20 characters, not counting the list marker, and anything past 200 characters is cut
-with `…`. A blockquote is used only when the passage has no other prose; a passage with none says
-"no prose sentence", with its code's size when it has code, and never quotes code. **Why** is the
-first visible-prose sentence of the linking claim's text that names the other one (the requested
-claim's for `out`, the neighbour's for `in` and `mentions`, naming the H1 for a line reached through
-it; for a note linked by its `about` field, the note's text naming the claim it serves, and failing
-that the requested claim's text naming the note), led by the short run-in label that directly
-precedes it in the same paragraph or list item when there is one (at most three plain words, no code
-or brackets, ending in a colon, such as "Not here:"), its emphasis kept as written. The label is
-always shown whole; the sentence is cut to fit what is left of 240 characters, around its own
-mention of the link, at word boundaries, with `…` where it is cut; failing that, an HTML comment naming it, labelled as a comment;
-failing that, for a note linked by its `about` field, "about §x (declared on the note)", since the
-field itself is the written reason;
-failing that, exactly "not mentioned in this claim's text". The JSON says which (`whatSource`, and
-`whySource` `prose`, `comment`, `declared` or `none`). A line, and the requested claim, whose record
-carries `agreed` shows who made the decision and when, never that they read its current words, and
-whether it is built (it maps `code` and its
-`evidence` is `reviewed` or `verified`), as "agreed (decision) <at> by <by>, not built" or ", built", the wording `map` uses, so an
-agreed promise not yet built never reads like a built one. When the promise's text contains the fixed
-open-difference sentence pattern, "It was agreed that <what was agreed>; this is not settled yet."
-word for word, with whitespace between words collapsed across single newlines and indentation (not
-blank lines; `\s+` within the sentence, <what was agreed> in one sentence;
-§tools.spec-agreed/differences-card), the
-stamp is shown as older than the text, never as simply agreeing with its current words; it is shown
-that way only for that fixed sentence pattern, never for other wording. The decision references in JSON, here
+line, grouped under a heading per kind of link and ordered by id (`down` keeps declaration order,
+and notes about an H2 come before the notes about its H1): the § id and its heading title; **what**;
+for `out`, `in` and `mentions`, **why**; and **size** in UTF-8 bytes, which is what reading it alone
+costs, and for an H1 its lede's bytes and its whole file's bytes. **What** is the passage's first
+prose sentence after its heading, verbatim with whitespace collapsed: fenced code, HTML comments,
+tables, thematic breaks and headings are skipped, list markers are dropped, a sentence ends at `.`,
+`?`, `!` or `:` followed by a space (never inside a code span or an open quote, nor at a closing
+quote the sentence runs on past in lowercase, and a `:` never inside open parentheses or brackets)
+and runs on until it has 20 characters, not counting the list marker, and anything past 200
+characters is cut with `…`. A blockquote is used only when the passage has no other prose; a passage
+with none says "no prose sentence", with its code's size when it has code, and never quotes code.
+**Why** is the first visible-prose sentence of the linking claim's text that names the other one
+(the requested claim's for `out`, the neighbour's for `in` and `mentions`, naming the H1 for a line
+reached through it; for a note linked by its `about` field, the note's text naming the claim it
+serves, and failing that the requested claim's text naming the note), led by the short run-in label
+that directly precedes it in the same paragraph or list item when there is one (at most three plain
+words, no code or brackets, ending in a colon, such as "Not here:"), its emphasis kept as written.
+The label is always shown whole; the sentence is cut to fit what is left of 240 characters, around
+its own mention of the link, at word boundaries, with `…` where it is cut; failing that, an HTML
+comment naming it, labelled as a comment; failing that, for a note linked by its `about` field,
+"about §x (declared on the note)", since the field itself is the written reason; failing that,
+exactly "not mentioned in this claim's text". The JSON says which (`whatSource`, and `whySource`
+`prose`, `comment`, `declared` or `none`). A line, and the requested claim, whose record carries
+`agreed` shows who made the decision and when, never that they read its current words, and whether
+it is built (it maps `code` and its `evidence` is `reviewed` or `verified`), as "agreed (decision)
+<at> by <by>, not built" or ", built", the wording `map` uses, so an agreed promise not yet built
+never reads like a built one. A line whose record has differences open says how many
+(§tools.spec-agreed/open-findings), and the stamp is then shown as older than the text, never as
+simply agreeing with its current words; no wording does that. The decision references in JSON, here
 and in `where`, identify current choices only, newest first, by id, basis and time. They count
-replaced entries separately from current entries left out for space; the references carry no
-answer or identity (§tools.spec/single-read).
+replaced entries separately from current entries left out for space; the references carry no answer
+or identity (§tools.spec/single-read).
 
 Mentions are found in prose only: text inside fenced code, HTML comments and double-backtick spans
 is masked; single backticks are not, and `§a.b` reads as `§a/b`. A claim never counts as mentioning
@@ -1457,24 +1476,21 @@ project code is run, and the `packet` and `scope` outputs are unchanged.
 The read-only `read '§id'` command returns exactly one declared passage and nothing it requires,
 contains or mentions, except the surfaces its record `embeds`: those are drawn inside it, so each
 follows as further passages, whole (lede and every H2), in the same stream, and so does each surface
-those embed in turn; and its first page
-carries the always-on frame outside the budget (§tools.spec/frame). For an H1 that passage
-is its lede, the text before its first H2; `--whole`
+those embed in turn; and its first page carries the always-on frame outside the budget
+(§tools.spec/frame). For an H1 that passage is its lede, the text before its first H2; `--whole`
 returns the lede and then every H2 of the file in declaration order, each as its own passage. The
 text is byte-for-byte the passage the `scope` API supplies, with its id, kind, title, file, lines,
-any declared labels and any `agreed` record (shown as in the contents view, including as older than the
-text only when the promise's words contain the fixed sentence pattern "It was agreed that <what was
-agreed>; this is not settled yet." word for word, with whitespace between words collapsed across
-single newlines and indentation (not blank lines; `\s+` within the sentence, <what was agreed> in one
-sentence)), and the code files its
-record lists: the first 12 paths, each marked when it is missing or refused, then how many more there
-are, so a builder learns which files keep the promise without the whole closure's code list. An
-area's H1 whose record carries `notOwned` (§tools.spec/record-fields) also shows, on the passage's
-first fragment, a "doesn't own" line: each owner's heading title and § id, in record order, or
-"nothing declared" for `[]`; an H2 never shows its area's. In the JSON form a split topic's passage
-(§tools.spec/split-topics) also names its parts (`parts`: each one's `id`, heading `title` and, when it
-has any, `labels`, in its summary's order); the text form is unchanged. A passage larger than the budget arrives as exact UTF-8 fragments,
-as packet prose does, whose concatenation recovers it.
+any declared labels and any `agreed` record (shown as in the contents view, including as older than
+the text while a difference is open on it), how many differences are open on it, and the code files
+its record lists: the first 12 paths, each marked when it is missing or refused, then how many more
+there are, so a builder learns which files keep the promise without the whole closure's code list.
+An area's H1 whose record carries `notOwned` (§tools.spec/record-fields) also shows, on the
+passage's first fragment, a "doesn't own" line: each owner's heading title and § id, in record
+order, or "nothing declared" for `[]`; an H2 never shows its area's. In the JSON form a split
+topic's passage (§tools.spec/split-topics) also names its parts (`parts`: each one's `id`, heading
+`title` and, when it has any, `labels`, in its summary's order); the text form is unchanged. A
+passage larger than the budget arrives as exact UTF-8 fragments, as packet prose does, whose
+concatenation recovers it.
 
 With the rule, `read` gives current decisions by default, newest first: those no later entry on the
 same promise supersedes. Each choice's reason and source stay separate from the recommendation
@@ -1535,6 +1551,13 @@ warning naming the record, so one misplaced field never makes the whole graph un
 record that is not a note, `notOwned` on a record that is not an H1 (`not-owned-not-area`), a target
 or owner with no record, an `embeds` target that is not a surface, an `about` target that is a note
 or section, and an owner inside the area that names it (`not-owned-inside`).
+
+**`openFindings`** is a fifth optional field, on any promise or area heading: the identities of the
+differences still open on it (§tools.spec-agreed/open-findings), sorted, each `find_` and a UUID,
+and nothing else. Only Sova writes it. It is a fact about the promise, not a relation: no view
+follows it, and a core that predates it ignores it. `check` refuses a value of another shape or an
+identity listed twice, and reads a list in any order. An absent field and an empty list both say
+that nothing is open.
 
 ## §tools.spec/frame — The always-on frame is its own stream, at most 12,000 bytes
 

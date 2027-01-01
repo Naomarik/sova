@@ -161,7 +161,9 @@
       "pi-config/extensions/mode/README.md",
       "pi-config/extensions/mode/align-tool.ts",
       "shared/wire-areas.json",
-      "agents/modes/align/overview.md"
+      "agents/modes/align/overview.md",
+      "server/spec-work/card.ts",
+      "server/spec-work/card.test.ts"
     ],
     "evidence": "verified",
     "kind": "behavior",
@@ -461,7 +463,10 @@
       "server/modes/golden/cases/w05-delegate-align-worker.json",
       "agents/modes/align/overview.md",
       "site/src/content/docs/modes/align/index.md",
-      "server/modes/engine-review.test.ts"
+      "server/modes/engine-review.test.ts",
+      "server/spec-work/card.ts",
+      "server/spec-work/card.test.ts",
+      "pi-config/extensions/mode/events.ts"
     ],
     "evidence": "verified",
     "kind": "behavior",
@@ -592,7 +597,10 @@
       "server/settings-proof/receiver-subagent-profiles.test.ts",
       "server/modes/engine-review.test.ts",
       "server/modes/tests/fixtures/align-flag-off-master.json",
-      "pi-config/extensions/mode/align-settings.test.ts"
+      "pi-config/extensions/mode/align-settings.test.ts",
+      "scripts/chat-runtime-trial/run.mjs",
+      "server/spec-work/card.ts",
+      "server/spec-work/card.test.ts"
     ],
     "requires": [
       "§chat.alignment/document",
@@ -602,9 +610,9 @@
       "§app.subagents-pane/worker-rows"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-11T18:07Z",
-      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
+      "by": "the user",
+      "at": "2026-12-31T21:02Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
     },
     "decisions": [
       {
@@ -645,6 +653,15 @@
         "statement": "The agent's own choice, not put to the user: a confirmed plan not being built is handed over only when the chat names it, as reference only, and three cards stay in full with the rest named.",
         "ask": "How should confirmed plans and more than three cards be handed over?",
         "chosenOption": "Named confirmed plans as reference only; three cards in full and the rest named",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_a19177dd-8245-45de-ac17-fdf9c4b26cdc",
+        "at": "2027-01-01T02:18:31.679Z",
+        "statement": "The agent's own choice, not put to the user: which answers on a card of differences were released is read from the work's own record, never from the card.",
+        "reason": "After going back in a chat the card can be older than the record, and work would be done on an answer the user has replaced.",
+        "reasonBy": "agent",
         "basis": "unknown",
         "recordedBy": "spec-writer"
       }

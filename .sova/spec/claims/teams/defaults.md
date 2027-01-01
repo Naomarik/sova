@@ -406,6 +406,14 @@ promises it covers, that member's part and who has the rest, and treat the tasks
 its own to divide: it may move work between members, keeps what the chat asked for, and tells the
 chat what it moved. What the chat itself sent a member stays that member's work, as above.
 
+When the team is a review team (§tools.spec-agreed/review-team), its instructions say instead to
+read the groups Sova proposes and settle them: give each agreed line a place, move promises that
+belong together, and flag and split an area too large for one reviewer, with why. Then it gets its
+reviewers going, at most 6 at a time. Each takes its groups from Sova, so its brief says how, not
+which promises. It watches how far the review is, has what an ended reviewer left handed on, hands a
+full one over to a successor, sees that the last reviewer goes once the groups are done, and asks
+the chat for another reviewer when one is needed. It reviews nothing itself.
+
 ## §teams.defaults/handover — Successors, handover notes and retirement
 
 - **Where notes go.** In the chat's shared folder (§chat.sandbox/shared-folder):

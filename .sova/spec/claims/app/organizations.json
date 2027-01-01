@@ -540,9 +540,9 @@
   },
   "§app.organizations/project-spec": {
     "agreed": {
-      "by": "user",
-      "at": "2026-12-15T23:18Z",
-      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
+      "by": "the user",
+      "at": "2026-12-31T21:28Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#fa1de638"
     },
     "authority": "accepted",
     "code": [
@@ -578,9 +578,7 @@
       "src/lib/wire-samples/peer.v1.json",
       "src/lib/wire-samples/transcript.v2.json",
       "src/spec-tab.css",
-      "pi-config/extensions/spec/core/open-difference.mjs",
-      "pi-config/extensions/spec/core/open-difference.d.mts",
-      "pi-config/extensions/spec/tests/open-difference.test.mjs"
+      "src/lib/spec-open-dom.test.ts"
     ],
     "decisions": [
       {
@@ -592,13 +590,26 @@
         "id": "dec_efe65026-acd4-4a8f-9abe-75d792117375",
         "recordedBy": "agent",
         "statement": "Pending, separate, for drafts."
+      },
+      {
+        "id": "dec_1fb988e1-e740-4a47-9785-953491ab3ded",
+        "ask": "When you land with a difference still open, should the promise say so on the project's own Spec page?",
+        "chosenOption": "Show an open difference label",
+        "recommendation": "Show an open difference label",
+        "rationale": "The promise outlives the chat. Without a label, the project page can present something as agreed when it isn't what was built.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-31T20:57:36.292Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Show an open difference label"
       }
     ],
     "kind": "behavior",
     "requires": [
       "§app.organizations/project-page",
       "§tools.spec/kept-check",
-      "§tools.spec/record-layout"
+      "§tools.spec/record-layout",
+      "§tools.spec-agreed/open-findings"
     ],
     "tests": [
       "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",

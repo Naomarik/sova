@@ -170,72 +170,85 @@ route, when it runs, blockers, and what the card shows.
 
 ## §site.docs/spec-mode — Spec (`/docs/modes/spec/`)
 
-The spec minor mode: its guide's two parts, plus a chat's `AGREED.md` (finding your way on every turn, the writing procedure
-once, before the first behavior-changing edit or with the first census note or an alignment's
-go-ahead or at the first tool call touching a draft holding an agreed list), working from the project's spec, the read-only `spec` tool every chat you code in and
-every worker but a team's monitor has for those look-ups, spec on or off (§app.spec-lookup/spec-tool), whose copy of
-the spec tools a chat, its workers, the merge queue and releases run (§tools.spec/mode-reading), the review tool
-`spec_review`, listed only with spec on, the census note and its one unread line before
-finishing, updating a claim the task didn't create without asking and listing it in the reply
-("Also updates …"), the Agree step when align is on too, drafts and promotion, the spec
-writer (a helper, set in the profile's Spec writer row, which the spec gear opens for the profile
-this chat's helpers run on; with none, the session writes the spec itself), what workers get (and
-the claims a finished worker's changes landed in), and project coding sessions. It explains how to
-find a promise by its decisions or named tests, read current choices and their replacement history,
-and distinguish a recommendation's rationale from a supplied choice reason, including when the
-agent chose. It explains the finishing review before landing: ask first about pre-existing drift, flag a shortfall against agreed
-behaviour and keep the reason for a change separate from the finding. It describes Session detail → Spec: what needs you first, then
-each branch's promises with their state in words, then what was only read. For work with an agreed
-list it adds how far the work has got, what you agreed, who has each promise and what they reported,
-how the wording moved, the end check, then the two optional steps apart from the rest, the differences
-(read there and answered in the chat) and their fixes, how far a change you asked for got, and what a
-reopened chat still shows (§app.subagents-pane/spec-tab-work). There, **No wording change needed**
-requires a review; changing the promise or implementation calls for a new one. The review neither
-promotes a draft nor blocks landing (§app.subagents-pane/spec-tab). It has a section on how spec mode
-keeps what the user agreed (§tools/spec-agreed): a chat taking over work that is already built runs
-the check before changing any code, whatever the reports say; the user's own request wins (if they
-asked to see differences before fixes, everything goes on the card and nothing is fixed
+The spec minor mode: its guide's two parts, plus a chat's `AGREED.md` (finding your way on every
+turn, the writing procedure once, before the first behavior-changing edit or with the first census
+note or an alignment's go-ahead or at the first tool call touching a draft holding an agreed list),
+working from the project's spec, the read-only `spec` tool every chat you code in and every worker
+but a team's monitor has for those look-ups, spec on or off (§app.spec-lookup/spec-tool), whose copy
+of the spec tools a chat, its workers, the merge queue and releases run (§tools.spec/mode-reading),
+the review tool `spec_review`, listed only with spec on, the census note and its one unread line
+before finishing, updating a claim the task didn't create without asking and listing it in the reply
+("Also updates …"), the Agree step when align is on too, drafts and promotion, the spec writer (a
+helper, set in the profile's Spec writer row, which the spec gear opens for the profile this chat's
+helpers run on; with none, the session writes the spec itself), what workers get (and the claims a
+finished worker's changes landed in), and project coding sessions. It explains how to find a promise
+by its decisions or named tests, read current choices and their replacement history, and distinguish
+a recommendation's rationale from a supplied choice reason, including when the agent chose. It
+explains the finishing review before landing: ask first about pre-existing drift, flag a shortfall
+against agreed behaviour and keep the reason for a change separate from the finding. It describes
+Session detail → Spec: what needs you first, then each branch's promises with their state in words,
+then what was only read. For work with an agreed list it adds how far the work has got, what you
+agreed, who has each promise and what they recorded as finished, how the wording moved, the end
+check with its progress bar and when there is none, its groups and who signed each promise off, then
+the two optional steps apart from the rest, the differences (read there and answered in the chat)
+and their fixes, how far a change you asked for got, every round of it, what shows when a draft's
+own file is missing, that work made official without a merge queue reads Landed once it is on the
+default branch, and what a reopened chat still shows (§app.subagents-pane/spec-tab-work). There,
+**No wording change needed** requires a review; changing the promise or implementation calls for a
+new one. The review neither promotes a draft nor blocks landing (§app.subagents-pane/spec-tab). It
+has a section on how spec mode keeps what the user agreed (§tools/spec-agreed): that the check is
+one review for each changed promise and each agreed line, and one of the whole journey, by reviewers
+who built none of it: one for small work, a review team for more, never the chat that built it, and
+what matches, differs and couldn't check mean; that a chat taking over work that is already built
+has it reviewed before changing any code, whatever the reports say; the user's own request wins (if
+they asked to see differences before fixes, everything goes on the card and nothing is fixed
 automatically). Otherwise, **Only after the check has reported:** the chat fixes any difference that
 only misses an agreed line and can simply be fixed (restores agreed behaviour; no trade-off, lost
 feature or cost); **Not simple, so on the card:** it changes how saved data is kept, rebuilds a page
-or flow, or removes something that was built; if unsure it is simple, it goes on the card. The checker
-still reports every difference (simple or not); the chat has the fix rechecked by someone other than
-the fixer, updates the check report before done, and says in its reply what was built and what it
-changed back in a "Fixed back to what you agreed" list distinct from Choices made, naming in a few
-words any reason a worker's report gave for building the difference; the card then carries only
-differences that cannot be met, would cost something, or need the user's choice between what was
-agreed and what was built. The agreed list (the `Replies are message ids in chat ...` header may
-appear again, each one applying to the lines below it until the next, a chat taking over from another
-adds its own header before its first new line, and a list that passes between chats is checked against
-each chat's own messages) and what "You accepted" means, what workers are given, when a worker stops
-and asks, the card of differences, which also carries the choices made (only a difference from an
-agreed line becomes a question on the card; a change to a choice left to us is not an agreed line and
-belongs under Choices made, with no card question and no fixed sentence), what was reworded and what
-wasn't checked, what each answer does, that the chat marks the branch done in the reply that shows the
-card, with "checked; N differences not settled", writing into each differing promise what was built
-and then the fixed sentence "It was agreed that <what was agreed>; this is not settled yet." word for
-word, with <what was agreed> in one sentence, and any agreed stamp is shown as older than the text
-only when that exact sentence is present; that the card is optional and never marks the chat as
-waiting for you; that the chat acts on the answers only once every question is answered or the user
-says to go ahead with what they answered (on the differences card a bare go-ahead accepts nothing — it
-means go ahead with what was answered, never taking all recommendations unless the user explicitly
-says to accept them all); that a change is fixed and checked again by someone other than the fixer,
-its promise keeping the fixed sentence until then, and the branch marked done again; that landing with
-the card open applies no answer, which the reply says when some weren't acted on, and what is answered
-after it is done as follow-up work that lands only when the user lands it; what the reply carries when
-there is no card, that **End
-review** is a normal per-computer setting on by default (Settings, not Experimental) covering the end
-check and card, that with End review on Sova enforces the check before a branch can be marked done
-only with spec mode on and a draft holding both an agreed list and its first wording (drafts without
-both, documentation-only drafts, work exempt from drafts and chats with spec mode off are marked done
-as before), that with End review off no check report is required and the chat is not told to run the
-end check or show a differences card (it compares affected promises with the code through the normal
-`spec_review` path; the agreed list, first wording, worker hand-out and reports still run, and the
-agreed-list paragraph including the read instruction beginning "Before code for a behavior change,
-or before checking or finishing work that has an agreed list, read ..." and "A small change is one
-line" stays), that Land is always the user's and
-differences not settled yet never hold it, and that what is kept beside a draft never counts as
-uncommitted files.
+or flow, or removes something that was built; if unsure it is simple, it goes on the card. The
+reviewers still report every difference (simple or not); someone other than the fixer reviews a
+fixed promise again before done, and the chat says in its reply what was built and what it changed
+back in a "Fixed back to what you agreed" list distinct from Choices made, naming in a few words any
+reason a worker's report gave for building the difference; the card then carries only differences
+that cannot be met, would cost something, or need the user's choice between what was agreed and what
+was built. The agreed list (the `Replies are message ids in chat ...` header may appear again, each
+one applying to the lines below it until the next, a chat taking over from another adds its own
+header before its first new line, and a list that passes between chats is checked against each
+chat's own messages) and what "You accepted" means, what workers are given, when a worker stops and
+asks, the card of differences, which also carries the choices made (a difference from an agreed
+line, or a promise reworded unasked, becomes a question on the card; a change to a choice left to us
+is not an agreed line and belongs under Choices made, with no card question), what was reworded and
+what wasn't checked, what each answer does, that each differing promise says what was built, that
+the chat marks the branch done in the reply that shows the card, with Sova's own counts of what the
+review found, that a difference left open stays on the promise's record and lands with it, and that
+the project's Spec page then labels the promise until it is settled; that the card is optional and
+never marks the chat as waiting for you; that the chat acts on the answers only once every question
+is answered or the user says to go ahead with what they answered, an answer given after that waiting
+in the same way (on the differences card a bare go-ahead accepts nothing — it means go ahead with
+what was answered, never taking all recommendations unless the user explicitly says to accept them
+all); that a change is fixed, its promise reworded to what was agreed and then reviewed again by
+someone other than the fixer, that one that still differs comes back as a second round of the same
+question, and that the branch is marked done again; that landing with the card open applies no
+answer, which the reply says when some weren't acted on, and what is answered after it is done as
+follow-up work that lands only when the user lands it; what the reply carries when there is no card,
+that **End review** is a normal per-computer setting on by default (Settings, not Experimental)
+covering the end check and card, that with End review on Sova refuses the done mark until the review
+has a result for everything, only with spec mode on and a draft holding both an agreed list and its
+first wording (drafts without both, documentation-only drafts, work exempt from drafts and chats
+with spec mode off are marked done as before), what counts as landed, after which a draft needs no
+review, and that making it official in its own branch doesn't, that a line agreed after a mark is
+reviewed before the next one, also where the work landed in between, and so is a change made after
+the landing for one of its differences, while any other later commit asks for no review, that a
+running chat is told of a change of that setting and one that had spec on from its start sends its
+conversation again once, that it also refuses an agreed list that can't be gone through line by
+line, that a mark covers only the work that was there when it was given, that with End review off no
+review is required and the chat is not told to run the end check or show a differences card (it
+compares affected promises with the code through the normal `spec_review` path; the agreed list,
+first wording, worker hand-out and reports still run, and the agreed-list paragraph including the
+read instruction beginning "Before code for a behavior change, or before checking or finishing work
+that has an agreed list, read ..." and "A small change is one line" stays), that Land is always the
+user's and differences not settled yet never hold it, and that what is kept beside a draft never
+counts as uncommitted files.
 
 ## §site.docs/design — Lookbook (`/docs/modes/vis/lookbook/`)
 

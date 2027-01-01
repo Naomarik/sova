@@ -360,7 +360,9 @@
       "server/harness/pi/modes.ts",
       "server/harness/pi/run-start.ts",
       "server/modes/modes-sova.golden.test.ts",
-      "server/modes/golden/cases/c18-extension-turn.json"
+      "server/modes/golden/cases/c18-extension-turn.json",
+      "server/modes/engine.ts",
+      "server/modes/engine-hooks.test.ts"
     ],
     "requires": [
       "§chat.mode-menu/prompt-holds-across-turn-starters",

@@ -894,20 +894,25 @@
       "server/merge-queue/served.ts",
       "server/merge-queue/served.test.ts",
       "server/ready-ask.marks.test.ts",
-      "server/done-check-gate.test.ts",
       "server/merge-queue/scenarios-unanswered-difference.integration.test.ts",
       "src/components/WorktreesModal.tsx",
       "src/lib/ready-mark-row.test.ts",
       "pi-config/extensions/mode/end-review.ts",
       "server/end-review.ts",
-      "pi-config/extensions/spec/core/open-difference.mjs",
-      "pi-config/extensions/spec/core/open-difference.d.mts",
-      "pi-config/extensions/spec/tests/open-difference.test.mjs",
       "pi-config/extensions/spec/core/agreed.mjs",
       "server/worktrees.ts",
       "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
       "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
-      "pi-config/extensions/spec/core/porcelain.mjs"
+      "pi-config/extensions/spec/core/porcelain.mjs",
+      "server/spec-work/marks.ts",
+      "server/spec-work/marks.test.ts",
+      "server/spec-review-needed.ts",
+      "server/done-mark-review.test.ts",
+      "server/spec-review-needed.test.ts",
+      "server/spec-work/landed.ts",
+      "server/merge-queue/queue-ready-marks.test.ts",
+      "shared/merge-queue.ts",
+      "src/lib/ready-mark-moves.browser.test.ts"
     ],
     "requires": [
       "§chat.worktrees/readiness",
@@ -920,7 +925,8 @@
       "§app.merge-queue/dry-runs",
       "§chat.worktrees/newest-commit",
       "§chat.worktrees/check-caution",
-      "§chat.worktrees/marked-held"
+      "§chat.worktrees/marked-held",
+      "§tools.spec-agreed/check"
     ],
     "agreed": {
       "by": "user",
@@ -947,6 +953,45 @@
         "basis": "stated",
         "by": "user",
         "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_f30d360b-efb7-48c6-b07a-c7859ff575ce",
+        "at": "2027-01-01T01:05:27.869Z",
+        "statement": "The done mark shows Sova's own counts of the review, how many promises match, differ and could not be checked and how many differences are open, in place of the line the chat typed.",
+        "reason": "The counts come from the record of the review, so no chat types one.",
+        "reasonBy": "agent",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_446e2e87-8e04-4659-8bef-fc0a2f63a41b",
+        "basis": "unknown"
+      },
+      {
+        "id": "dec_04cfa625-b997-4746-8326-9e91675f2fdc",
+        "at": "2027-01-01T02:18:28.136Z",
+        "statement": "The agent's own choice, not put to the user: the done mark shows Sova's own counts of the review, in the Spec tab's words, in place of the line the chat typed.",
+        "reason": "The counts come from the record of the review, so no chat types one.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_f30d360b-efb7-48c6-b07a-c7859ff575ce"
+      },
+      {
+        "id": "dec_7de037d9-4ef1-4c20-a18a-f2d6b86b36d8",
+        "at": "2027-01-01T02:18:28.609Z",
+        "statement": "The agent's own choice, not put to the user: a done mark covers exactly the pieces of work it names, so a draft that needs the review and comes in later ends it.",
+        "reason": "Otherwise a branch could read Ready to land with work nobody reviewed.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_5074dcfb-cadc-47a1-ad03-8fe7bbf6081e",
+        "at": "2027-01-01T05:52:52.537Z",
+        "statement": "The agent's own choice, not put to the user: a done mark covers exactly the pieces of work it names, so it doesn't stand while a draft is there that needs the review and that it doesn't name.",
+        "reason": "Otherwise a branch could read Ready to land with work nobody reviewed, and a draft put there by mistake would cost the mark for good.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_7de037d9-4ef1-4c20-a18a-f2d6b86b36d8"
       }
     ]
   },
@@ -1060,13 +1105,31 @@
       "pi-config/extensions/worktrees/set-aside.test.ts",
       "shared/merge-queue.ts",
       "pi-config/extensions/worktrees/landing.integration.test.ts",
-      "pi-config/extensions/worktrees/land-word.ts"
+      "pi-config/extensions/worktrees/land-word.ts",
+      "server/done-mark-review.test.ts",
+      "server/spec-work/landed.ts",
+      "server/spec-work/marks.ts",
+      "server/spec-review-needed.ts",
+      "server/worktree-merge-review.integration.test.ts",
+      "server/app.ts",
+      "pi-config/extensions/spec/core/layout.mjs"
     ],
     "agreed": {
       "by": "user",
       "at": "2026-12-10T12:36Z",
       "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#368bdb4a"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_00e88b9e-4d5d-497c-9761-f2ba258bb238",
+        "at": "2027-01-01T07:19:29.013Z",
+        "statement": "The agent's own choice, not put to the user: a merge that would make an unreviewed draft official in a branch that isn't the main one is refused.",
+        "reason": "The branch that receives it would have no draft left to review.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§chat.worktrees/workers": {
     "kind": "behavior",

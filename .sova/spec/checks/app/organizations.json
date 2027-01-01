@@ -236,6 +236,12 @@
           "day": "2026-12-30"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "2e311cf25944a033e3921963dd5e263067dc814f",
+          "day": "2026-12-31"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -464,6 +470,12 @@
           "day": "2026-12-30"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+          "state": "passing",
+          "revision": "2e311cf25944a033e3921963dd5e263067dc814f",
+          "day": "2026-12-31"
+        },
+        {
           "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -618,6 +630,12 @@
           "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
+          "state": "passing",
+          "revision": "2e311cf25944a033e3921963dd5e263067dc814f",
+          "day": "2026-12-31"
         }
       ]
     },
@@ -866,6 +884,12 @@
           "day": "2026-12-30"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "2e311cf25944a033e3921963dd5e263067dc814f",
+          "day": "2026-12-31"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1094,6 +1118,12 @@
           "day": "2026-12-30"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "2e311cf25944a033e3921963dd5e263067dc814f",
+          "day": "2026-12-31"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1322,6 +1352,12 @@
           "day": "2026-12-30"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "2e311cf25944a033e3921963dd5e263067dc814f",
+          "day": "2026-12-31"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1548,6 +1584,12 @@
           "state": "passing",
           "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
           "day": "2026-12-30"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+          "state": "passing",
+          "revision": "2e311cf25944a033e3921963dd5e263067dc814f",
+          "day": "2026-12-31"
         },
         {
           "test": "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",
@@ -4024,35 +4066,20 @@
   },
   "§app.organizations/project-spec": {
     "by": "the user (Land)",
-    "at": "2026-12-30T08:02:35.523Z",
-    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
-    "recordSha": "afbf97b9a985fb17b0ed311b1327fc4b1350acdd49b4c8a6849c0f8424368881",
-    "wordsSha256": "98f201ae08a6a089ac91765bf9dd3748dbfadda7b8beb4dd0e6c326120dd07eb",
+    "at": "2027-01-01T18:48:21.504Z",
+    "commit": "b2c3b8e3cd1c14e62f6e9eb18354fd6c3e1e7e25",
+    "recordSha": "1c06a0ddf61aa2a6a40701ce1636fde419371055070414998b58c1bce38f17ee",
+    "wordsSha256": "02c82dd98fbd983786587e634d28adcd21d8c3b552431f8aa5c12c7cf9476fc4",
     "files": [
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "6941d6ce055e8aac20e24b0fd3919261cb1f3becc9422986942a1b06bea45f47"
+        "sha256": "3e2d2ab38fea55046f6374b87dd586bc07935d63415a0122646e5f7d2a395742"
       },
       {
         "path": "pi-config/extensions/spec/core/checks.mjs",
         "state": "present",
         "sha256": "c916c29b523aaede536a194ebf0889b89d1ff21d2e4d4d147dcb7b8dc353e5e5"
-      },
-      {
-        "path": "pi-config/extensions/spec/core/open-difference.d.mts",
-        "state": "present",
-        "sha256": "4c9fed9766444d9f452ffaebc0bad0d79a7d0ccb9366c580eceb61f832096a56"
-      },
-      {
-        "path": "pi-config/extensions/spec/core/open-difference.mjs",
-        "state": "present",
-        "sha256": "5f19458c420c4153821f06b1dc1217901a534ad87ebe15b167ba10b390638a60"
-      },
-      {
-        "path": "pi-config/extensions/spec/tests/open-difference.test.mjs",
-        "state": "present",
-        "sha256": "ab440b43db4ee3b04f9e1ece3ba1ded159c816522104a775ca88982937841837"
       },
       {
         "path": "scripts/test-env.mjs",
@@ -4062,12 +4089,12 @@
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "3004e0997a8fcb81fec7c42657beb7db7f3b2a5de7dacb91ee99e28e18f0233a"
+        "sha256": "56607d8452c0bcbade8f954471125fd5007cb910075907b33b05c0d8ba7def5d"
       },
       {
         "path": "server/project-spec-ui.integration.test.ts",
         "state": "present",
-        "sha256": "a04654723a8a1c48c89af0b72ac27397084d5c9b9d373beabd633189efc5aaf7"
+        "sha256": "2d7ecf40378bc6c92f6195fe5edc835341e3865364a6b110b6f089caabff185b"
       },
       {
         "path": "server/project-spec-ui.test.helper.ts",
@@ -4102,12 +4129,12 @@
       {
         "path": "server/projects/spec.test.ts",
         "state": "present",
-        "sha256": "54189fe66e2ab487458de9c7ce16479eba2b9afe4fb615c30ea4b11eedf81df2"
+        "sha256": "fcfe5ecaf965987637b94b2c80cd8e8ae6e7914e5113633c9f73ae1099e0ea45"
       },
       {
         "path": "server/projects/spec.ts",
         "state": "present",
-        "sha256": "fa07e142da72e1f5fd88ad26702518345d29c81a6391260bcac88a1bc9ca8d95"
+        "sha256": "24faab6a17d5ce1adbdbaaa8997e2ab122ba2b3bedf8487564029e0dc753ceda"
       },
       {
         "path": "server/spec-activity.test.ts",
@@ -4127,12 +4154,12 @@
       {
         "path": "shared/spec-view.ts",
         "state": "present",
-        "sha256": "52924cde97506ddd48eed068a434ab6952be0893affa5ab5b9d6891248b52911"
+        "sha256": "ef9b481b2c93743c2712d0fee81018092360ebf749158816cf72bf61f4530aed"
       },
       {
         "path": "shared/wire-areas.json",
         "state": "present",
-        "sha256": "58f210e57a308cdb01301a595ef007af73fba1311ca7e0b4307c53b991b25e2a"
+        "sha256": "f0752b9cd4a9b863a624f8a44e2d44eba56586b4d896dfc95e2bbc90a0cf57de"
       },
       {
         "path": "src/components/ProjectPage.tsx",
@@ -4142,22 +4169,22 @@
       {
         "path": "src/components/ProjectSpecMetrics.tsx",
         "state": "present",
-        "sha256": "44d0909ab25e2b8fc9b7b4f6e8653b5c71339c852dae6a35083c20a11eaf6ef1"
+        "sha256": "664360a27626591679775df28a5c38e44ef59d99971fe89e8d6c93be03829910"
       },
       {
         "path": "src/components/ProjectSpecParts.tsx",
         "state": "present",
-        "sha256": "a21741bf6cf9ee29e9b90adc301c4d73bffc35b9525d5d5e52ec2a2739208a64"
+        "sha256": "47091686035ad45a7858df056ac9c6e4818eca00318e06b8023e8bf2f270a950"
       },
       {
         "path": "src/components/ProjectSpecPromise.tsx",
         "state": "present",
-        "sha256": "ffb34854b43a940ca056c0a4d6e51a66c21211cb20bdf55b025ecd0309a4b7e7"
+        "sha256": "5f5086bcda477590af75ebf63f23d069fdcbf52dcbbc828a39522ffdad1972ef"
       },
       {
         "path": "src/components/ProjectSpecTab.tsx",
         "state": "present",
-        "sha256": "c13487881bf07541bff2e059a3588a73956bfc8ea796a7c69dfa6f2b668d9208"
+        "sha256": "9e690d0a9595bf6af93e5f825f451aea09eada1402387e788720022ae4719016"
       },
       {
         "path": "src/components/ProjectsView.tsx",
@@ -4167,7 +4194,7 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+        "sha256": "ab900aa360ae6e5d120369b863fba50e6adcb763fd9a2bab890806986c932d63"
       },
       {
         "path": "src/lib/projects-route.ts",
@@ -4177,17 +4204,22 @@
       {
         "path": "src/lib/spec-metrics-dom.test.ts",
         "state": "present",
-        "sha256": "dd80511b353a4ef1bff341f27e39824a506519c8df8ba6213a19d69f6cbfb51d"
+        "sha256": "607eec7e06b89f8ac5ad7d593988af6df22933e38423ca55e3c07fd97100d56e"
+      },
+      {
+        "path": "src/lib/spec-open-dom.test.ts",
+        "state": "present",
+        "sha256": "8a0762339894d5e1363a9ceea93550828f23320ca9cba1cc5bdf1cff97bf910b"
       },
       {
         "path": "src/lib/spec-tab.test.ts",
         "state": "present",
-        "sha256": "37cdf764adbeae463bd9b7cc1480def6ea757f5ae89987bbb8a73d94dc271593"
+        "sha256": "3fe1d00b2f1cfcbe0bec7cc2829544dff42a30af39ce82552f8720f91188e5b8"
       },
       {
         "path": "src/lib/spec-tab.ts",
         "state": "present",
-        "sha256": "fc4de39d0e546a1e91a696715c3671b743070112a160213f65c25b6b2e1240cd"
+        "sha256": "153fc737e4019c6d017b1dfc37846303dfb1a46df4707a75cef7d535aae185d4"
       },
       {
         "path": "src/lib/wire-samples/peer.v1.json",
@@ -4202,10 +4234,10 @@
       {
         "path": "src/spec-tab.css",
         "state": "present",
-        "sha256": "103c4c9a33f947abcb3afd6a9eec402ce26d5f1bb2e6564e1373ab24119c4822"
+        "sha256": "9f7cdd8970dc840764d978696bb4515e69ae73f5a6add1d6cc36cc279b8e450b"
       }
     ],
-    "note": "At 064d9750e read hasOpenDifference unwrap (collapses single line breaks/indentation, keeps blank-line breaks), open-difference.test positives/negatives + 1,959 current claims with 0 matches, and server/projects/spec.ts, shared/spec-view.ts, ProjectSpecPromise.tsx, spec-tab.ts: agreed.older is true only through hasOpenDifference and renders ', older than the text'."
+    "note": "By the result of a reviewer who didn't build it: matches at f3f3a2356; the reviewer read only the code that changed under it, on top of an earlier matching review; its server tests passed. Its words are unchanged since. None of its listed files changed since. Not looked at: the page in a browser at that commit."
   },
   "§app.organizations/project-spec-activity": {
     "by": "the user (Land)",

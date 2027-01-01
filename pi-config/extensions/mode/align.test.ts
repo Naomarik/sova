@@ -583,6 +583,7 @@ test("a card of differences hands over its answers' records when they are acted 
 	assert.deepEqual(recordsIn(all).map((r) => [r.spec, r.decision.id]), c.doc().questions.map((q) => [q.spec, q.decision!.id]), "each with its promise and the answer's own id");
 	assert.match(all, /act on the answers now[\s\S]*Record each answer's decision below once, intact, on its promise at the moment that promise gets its settled words, not before: `node "\$core\/sova-spec-draft\.mjs" decision <draft> --id '<§id>' --from-align '<JSON>' --root <project root> --json --write`\./);
 	assert.match(all, /Then, only for answers the user made: `node "\$core\/sova-spec-draft\.mjs" agree <draft> --id '<§id>' --by <who answered> --verification "al_1 answer"/);
+	assert.match(all, /Once a record is on its promise, call `spec_review` with op `write_open` for that draft, before it lands\./);
 	assert.doesNotMatch(all, /before building|Agree step|as a promise in a spec draft/, "never the ordinary words: a change keeps its promise as it is");
 	assert.equal(all.split("queued or checking").length, 2, "the landing is said once");
 	assert.match(all, /PROCEDURE$/);

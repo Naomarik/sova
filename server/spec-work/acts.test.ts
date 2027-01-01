@@ -196,7 +196,7 @@ test("with alignments off: put to the user, answered, released, each once; an ac
   const answers = [{ difference: a!, choice: "accept" as const, text: "Fine, it's enough" }, { difference: b!, choice: "change" as const, text: "Numbers too" }];
   const wait = await w.chat.call({ op: "answer", answers });
   assert.match(wait, /waits until the user says go ahead/);
-  assert.doesNotMatch(wait, /dec_/);
+  assert.doesNotMatch(wait, /dec_|write_open/);
   assert.deepEqual([await w.state(a!), await w.state(b!)], ["waiting", "waiting"]);
   await refused(w.chat.call({ op: "sent", differences: [b!], to: "ag_1" }), /isn't released yet/);
   const free = answers.map((x) => ({ ...x, released: true })), said = await w.chat.call({ op: "answer", answers: free }), had = w.lines().length;
@@ -206,6 +206,8 @@ test("with alignments off: put to the user, answered, released, each once; an ac
   assert.match(said, /decision 'prices-\d+' --id '§shop\/total' --from-align '\{"spec":"§shop\/total".*"statement":"Keep what was built\.","ask":"Is what was built here fine\?"/);
   assert.doesNotMatch(said, /enough|Numbers|Words only/, "neither the user's words nor the reviewer's are in what gets published");
   assert.equal(said.match(/dec_[0-9a-f-]{36}/g)!.length, 1);
+  assert.match(said, /accepted\. Record it on the promise, as it is here, then call write_open for prices-\d+, both before it lands:\nnode /);
+  assert.equal(said.match(/write_open/g)!.length, 1, "the one to be changed has no decision to record");
   await refused(w.chat.call({ op: "sent", differences: [a!], to: "ag_1" }), /nothing to change/);
   w.s.record("total", { decisions: [{ id: /dec_[0-9a-f-]{36}/.exec(said)![0] }] });
   assert.equal(await w.state(a!), "settled-accepted");
@@ -255,7 +257,7 @@ test("with alignments off and the landed work's draft cleaned away: asked, answe
   await w.chat.call({ op: "shown", questions: [{ difference: b! }] });
   const kept = async (id: string) => ((await standing({ root: w.s.root, draft: w.s.draft, work: w.s.work }, { needed: true })) as Standing).findings.find((f) => f.id === id)!.state;
   const gone = await say();
-  assert.match(gone, /accepted\. This work's draft is gone, so its decision has no place yet: begin a follow-up draft, then make this same call again with that draft's name/);
+  assert.match(gone, /accepted\. This work's draft is gone, so its decision has no place yet: begin a follow-up draft, then make this same call again with that draft's name, and you get the command that records it, with write_open to call after it\./);
   assert.equal(await say({ draft: w.s.draft }), gone, "named or not");
   assert.equal(await kept(a!), "accepted");
   await w.chat.call({ op: "answer", answers: [{ difference: b!, choice: "change", text: "Numbers", released: true }] });
@@ -272,7 +274,7 @@ test("with alignments off and the landed work's draft cleaned away: asked, answe
   Object.assign(t, { now: t.was, rec, recWas: rec });
   f.writes(); f.json();
   await refused(other.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "No" }] }), /is no difference of/);
-  assert.match(await say(), new RegExp(`decision '${f.draft}' .*"ask":"Is one total enough\\?"`), "with no draft named, the one that is there, and the question as it was asked before the clean-up");
+  assert.match(await say(), new RegExp(`then call write_open for ${f.draft}, both before it lands:\nnode .* decision '${f.draft}' .*"ask":"Is one total enough\\?"`), "with no draft named, the one that is there, and the question as it was asked before the clean-up");
   assert.match(await w.ann.call({ op: "result", results: [{ id: TOTAL, result: "met", fixes: b! }] }), /Saved/);
   assert.equal(await kept(b!), "changed");
 });
@@ -286,7 +288,7 @@ test("accepted under a draft that lacks its promise and doesn't list it: recorde
   const say = (draft: string) => w.chat.call({ op: "answer", draft, answers: [{ difference: a!, choice: "accept", text: "Fine", released: true }] });
   const said = await say(other.draft);
   assert.doesNotMatch(said, /no decision is recorded/);
-  assert.match(said, new RegExp(`${other.draft} doesn't have ${TOTAL}.*Make this same call again with ${w.s.draft},`, "s"));
+  assert.match(said, new RegExp(`${other.draft} doesn't have ${TOTAL}.*Make this same call again with ${w.s.draft},.*the command that records it, with write_open to call after it\\.`, "s"));
   assert.equal(await w.state(a!), "accepted", "no decision is on any promise yet");
   assert.equal(w.lines().some((l) => l.kind === "from"), false);
   const right = await say(w.s.draft);

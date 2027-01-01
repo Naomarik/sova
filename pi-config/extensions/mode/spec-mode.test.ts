@@ -153,7 +153,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\. Land is never recorded as accepted\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
 	assert.doesNotMatch(agreed, /The chat waits|does not mark done until/, "nothing of the old order: the mark never waits for the card's answers");
 	assert.match(agreed, /one alignment for the work; later differences join it\./);
-	assert.match(agreed, /One question per difference from an agreed line, never for a choice left to us: its promise in `spec`, its `find_…` id in `finding`;.*options with `outcome` accept or change\./);
+	assert.match(agreed, /One question per difference, never for a choice left to us: its promise in `spec`, its `find_…` id in `finding`;.*options with `outcome` accept or change\./);
 	assert.match(agreed, /\| \*\*Accept\*\* \| Promise says only what was built \+ decision \+ agreed-list line\. \|/);
 	assert.match(agreed, /\| \*\*Change\*\* \|.*the brief quotes the agreed line and the `find_…` id\. Once fixed, first reword the promise to what was agreed, then §3 step 4\. Still differs: `reopen` its question, never a new one, and the promise says what was built again\. \|/);
 	assert.match(agreed, /\| \*\*Left open\*\* \| Nothing\. It lands with the promise\. \|/);

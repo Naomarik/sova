@@ -389,8 +389,8 @@ answered can't be closed this way.
 With align on, the rest comes as an ordinary alignment card, titled for example "5 places where this work
 differs from what you agreed" and marked **optional**. A piece of work has one such card, and a difference
 found later is added to it. Each difference is one question: what was agreed, what was built, why, and what
-it costs. Only a difference from a line you agreed becomes a question. Something that was left to the agent
-and came out otherwise is listed under **Choices made**.
+it costs. A difference from a line you agreed becomes a question, and so does a promise reworded without your
+asking. Something that was left to the agent and came out otherwise is listed under **Choices made**.
 
 The chat marks the branch done in the same reply, with Sova's own count of what the reviews found. Before
 that, each differing promise is reworded to say what was built and reviewed again, briefly. The difference

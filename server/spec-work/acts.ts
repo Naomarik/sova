@@ -239,11 +239,16 @@ export async function answer(caller: LedgerCaller, call: Of<"answer">, branch: (
       if (a.released && !(same && now.released)) own.push({ ...at, step: "released", choice: a.choice, decision });
       if (own.length) items.set(k.work, [...(items.get(k.work) ?? []), ...own]);
       const released = a.released || (same && now.released);
-      after.push(() => `${a.difference}: ${!released ? `${a.choice}, recorded. It waits until the user says go ahead: then make the same call with released true.` : a.choice === "change" ? "to be changed. Record who has it with sent. No decision goes on the promise." : !d.now.held && !onHeading(k.x) ? "accepted. This work's draft is gone, so its decision has no place yet: begin a follow-up draft, then make this same call again with that draft's name, and you get the command that records it." : d.undecided(k) ? "accepted. No decision can go where it is kept, so no decision is recorded." : `accepted. Record it on the promise, as it is here:\n${decisionCommand(d.place, d.known(a.difference.trim())!)}`}`);
+      after.push(() => `${a.difference}: ${!released ? `${a.choice}, recorded. It waits until the user says go ahead: then make the same call with released true.` : a.choice === "change" ? "to be changed. Record who has it with sent. No decision goes on the promise." : !d.now.held && !onHeading(k.x) ? "accepted. This work's draft is gone, so its decision has no place yet: begin a follow-up draft, then make this same call again with that draft's name, and you get the command that records it." : d.undecided(k) ? "accepted. No decision can go where it is kept, so no decision is recorded." : !d.held.open.has(k.x.finding.home!) ? elsewhere(d, k) : `accepted. Record it on the promise, as it is here:\n${decisionCommand(d.place, d.known(a.difference.trim())!)}`}`);
     }
     for (const [w, them] of items) if (w === d.place.work) d.add({ kind: "answer", items: them }); else d.addTo(w, { kind: "answer", items: them });
     return ["Saved.", ...after.map((words) => words())].join("\n");
   }, { reach: reachOf(caller, call.answers.map((a) => a.difference)) });
+}
+/** The draft the call names isn't the one its decision belongs in. */
+function elsewhere(d: Desk, { x, work }: Known): string {
+  const got = store.read(work), its = got && "header" in got ? got.header.draft : "";
+  return `accepted, and it waits: ${d.place.draft} doesn't have ${x.finding.home}, so its decision has no place there. Make this same call again with ${its}, or a follow-up's draft that has the promise, and you get the command that records it. Where no spec has that promise any more, call write_open first.`;
 }
 /** Somebody's own words stand between these. An apostrophe is no quotation mark. */
 const QUOTE = /["“”„‟«»‹›‘]/;

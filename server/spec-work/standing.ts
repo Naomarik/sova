@@ -198,11 +198,15 @@ export function carried(x: FoldedFinding, work: WorkId, own: WorkId, now: Pick<N
   return at ? at.change === "removed" || (!!decision && at.decisions.includes(decision)) : work === own;
 }
 
-/** The decisions on this record's promises: as the draft has them now, as last seen in its other checkouts, and those that
+/** Its promise isn't in this draft's spec any more. Only the draft of its own work says so, or one that lists the difference
+ * all the same, on a heading: any other may never have had that promise. */
+export const goneFrom = (held: HeldDraft, { finding: { id, home } }: FoldedFinding, own: boolean): boolean =>
+  !!home && !held.open.has(home) && (own || [...held.open.values(), ...held.openBefore.values()].some((ids) => ids.includes(id)));
+/** `own`: the draft is of this very work. The decisions on this record's promises: as the draft has them now, as last seen in its other checkouts, and those that
  * landed. A difference whose promise isn't there any more stands where no decision goes. */
-export const decisionsWith = (f: Folded, held: HeldDraft | null): ReadonlySet<string> => {
+export const decisionsWith = (f: Folded, held: HeldDraft | null, own: boolean): ReadonlySet<string> => {
   if (!held) return f.decisions;
-  const gone = [...f.findings.values()].flatMap(({ finding: { home } }) => (home && !held.open.has(home) ? [decisionAt(home, GONE)] : []));
+  const gone = [...f.findings.values()].flatMap((x) => (goneFrom(held, x, own) ? [decisionAt(x.finding.home, GONE)] : []));
   return allOf([...[...f.decided].filter(([at]) => at !== held.root).map(([, d]) => d), decisionsOn(held.promises), new Set(gone)]);
 };
 
@@ -228,10 +232,10 @@ export const landedLists = (f: Folded, root: string): Record<string, FindingId[]
 
 export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   const f = fold(ledger.lines), { work } = ledger.header, subjects = subjectsOf(f, now), reviewed = new Reviewed(f, now, subjects);
-  const plan = planOf(f, now.root), only = assignedOnly(f, now.needed), decisions = decisionsWith(f, now.held);
+  const plan = planOf(f, now.root), only = assignedOnly(f, now.needed), decisions = decisionsWith(f, now.held, true);
   const findings = [
     ...[...f.findings.values()].map((x) => findingStanding(x, f, work, work, now, decisions)),
-    ...[...now.foreign].flatMap(([id, at]) => { const x = at.from.findings.get(id); return x ? [findingStanding(x, at.from, at.work, work, now, decisionsWith(at.from, now.held))] : []; }),
+    ...[...now.foreign].flatMap(([id, at]) => { const x = at.from.findings.get(id); return x ? [findingStanding(x, at.from, at.work, work, now, decisionsWith(at.from, now.held, false))] : []; }),
   ];
   const byId = new Map(findings.map((x) => [x.id, x])), kindOf = (s: Subject) => (s === JOURNEY ? "journey" : /^A/.test(s) ? "line" : "promise");
   const place = new Map(plan?.groups.flatMap((g) => [...g.promises, ...g.lines].map((s) => [s, g.g] as const)) ?? []);

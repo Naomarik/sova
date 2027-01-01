@@ -1,6 +1,8 @@
 // What is recorded beside the reviews: results, questions, who has a fix, and with alignments off what the user was asked.
 import { dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import type { HEntry } from "../../shared/harness";
 import type { LedgerCaller, LedgerLine, ReviewCall, Standing } from "../../shared/spec-ledger";
@@ -272,6 +274,25 @@ test("with alignments off and the landed work's draft cleaned away: asked, answe
   assert.match(await say(), new RegExp(`decision '${f.draft}' .*"ask":"Is one total enough\\?"`), "with no draft named, the one that is there, and the question as it was asked before the clean-up");
   assert.match(await w.ann.call({ op: "result", results: [{ id: TOTAL, result: "met", fixes: b! }] }), /Saved/);
   assert.equal(await kept(b!), "changed");
+});
+
+test("accepted under a draft that lacks its promise and doesn't list it: recorded, and it waits for a draft that has the promise", async () => {
+  const w = shop(["total"]), [a] = await w.found({}), other = new Shop(["fee"], { root: w.s.root, draft: `${w.s.draft}-other` });
+  shops.push(other);
+  // Another draft's spec has no such promise: one from before it, or of another project.
+  const lacks = () => { for (const side of ["base", "spec"]) for (const x of ["md", "json"]) rmSync(join(other.dir, side, `claims/shop/total.${x}`), { force: true }); };
+  lacks();
+  const say = (draft: string) => w.chat.call({ op: "answer", draft, answers: [{ difference: a!, choice: "accept", text: "Fine", released: true }] });
+  const said = await say(other.draft);
+  assert.doesNotMatch(said, /no decision is recorded/);
+  assert.match(said, new RegExp(`${other.draft} doesn't have ${TOTAL}.*Make this same call again with ${w.s.draft},`, "s"));
+  assert.equal(await w.state(a!), "accepted", "no decision is on any promise yet");
+  assert.equal(w.lines().some((l) => l.kind === "from"), false);
+  const right = await say(w.s.draft);
+  assert.match(right, new RegExp(`decision '${w.s.draft}' --id '${TOTAL}'`));
+  w.s.record("total", { decisions: [{ id: /dec_[0-9a-f-]{36}/.exec(right)![0] }] });
+  lacks();
+  assert.equal(await w.state(a!), "settled-accepted");
 });
 
 test("an earlier work's question is ended by its number, its draft gone and its name used again; where two works have that number, it is named with its work", async () => {

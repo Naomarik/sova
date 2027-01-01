@@ -10,7 +10,7 @@ import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
 import { landedByTool } from "./receipts";
-import { decisionsWith, isChoice, owedAnew, landedStill, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
+import { decisionsWith, goneFrom, isChoice, landedStill, owedAnew, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken, type LedgerEntry } from "./store";
 import { byOf, ensureWork, foldNow, foreignOf, nowOf, type Reach, SERVER, store } from "./works";
 
@@ -211,10 +211,10 @@ export class Desk {
    * none can go there. */
   private accepts(): void {
     if (!this.now.held || !this.now.foreign.size) return;
-    const there = decisionsWith(this.f, this.now.held), at = lastOf(this.f.snapshots, (s) => s.root === this.place.root && !!s.rows)?.seq;
+    const there = decisionsWith(this.f, this.now.held, true), at = lastOf(this.f.snapshots, (s) => s.root === this.place.root && !!s.rows)?.seq;
     for (const [find, { work }] of this.now.foreign) {
       const x = this.known(find)?.x, r = x && roundOf(x);
-      if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere !== undefined || !this.undecided({ x: x! }) && !there.has(decisionAt(x!.finding.home, r.answer.decision)) && !there.has(decisionAt(x!.finding.home, GONE))) continue;
+      if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere !== undefined || !this.undecided({ x: x!, work }) && !there.has(decisionAt(x!.finding.home, r.answer.decision)) && !there.has(decisionAt(x!.finding.home, GONE))) continue;
       if (this.ours.has(work)) this.addTo(work, { kind: "from", work: this.place.work, line: at, root: this.place.root, accepted: [{ find, round: r.n }] }, SERVER);
     }
   }
@@ -236,7 +236,7 @@ export class Desk {
       return x && { x, work: at.work, from };
     }
   }
-  state(k: Known) { return stateOf(k.x, k.from, decisionsWith(k.from, this.now.held)); }
+  state(k: Known) { return stateOf(k.x, k.from, decisionsWith(k.from, this.now.held, k.work === this.place.work)); }
   /** This work's first, then those of others that its promises list. */
   private all(): (Known & Named)[] {
     return [...this.f.findings.keys(), ...this.now.foreign.keys()].flatMap((id) => { const k = this.known(id); return k ? [{ ...k, own: k.work === this.place.work }] : []; });
@@ -248,7 +248,7 @@ export class Desk {
   /** What is owed a review though it is as it was read, and why. */
   owed(): Promise<Map<Subject, string>> { return owedAnew(this.reviewed, this.all(), this.place.work); }
   /** No decision can go where it is kept: a released accept settles it alone. */
-  undecided({ x }: Pick<Known, "x">): boolean { return onHeading(x) || !this.held.open.has(x.finding.home!) || this.held.promises.some((p) => p.id === x.finding.home && p.change === "removed"); }
+  undecided({ x, work }: Pick<Known, "x" | "work">): boolean { return onHeading(x) || goneFrom(this.held, x, work === this.place.work) || this.held.promises.some((p) => p.id === x.finding.home && p.change === "removed"); }
   open(): Known[] { return this.unsettled().filter((k) => !isChoice(k.x)); }
 }
 /** One record's reviews and fixes, told to those of `works` whose differences they moved and that don't know yet. Inside their queues. */

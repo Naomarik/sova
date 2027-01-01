@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import type { HEntry } from "../../shared/harness";
 import { recordLanded } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
@@ -25,12 +26,12 @@ async function landed(gone: string, stays: string, o: { commit?: string; tells?:
   const [find] = await reviewer.reviews(pid(gone), { result: "differs", found: [differs()] });
   if (o.settles) await store.locked([first.work], () => {
     store.append(first.work, { kind: "answer", items: ["asked", "given", "released"].map((step) => ({ find: find!, round: 1, step: step as "asked", source: { from: "reply", session: id }, ...(step === "asked" ? {} : { choice: "accept", decision: "dec_1" }) })) }, { role: "chat", session: id, chat: id }, { draft: "" });
-    store.append(first.work, { kind: "snapshot", root: first.root, rows: [{ id: pid(gone), title: "", change: "rewritten", rev: "", words: "", decisions: ["dec_1"] }] }, { role: "server" }, { draft: "" });
+    store.append(first.work, { kind: "snapshot", root: first.root, rows: [{ id: pid(gone), title: "", change: "rewritten", rev: "", words: "", pin: "p1", decisions: ["dec_1"] }] }, { role: "server" }, { draft: "" });
   });
-  if (o.tells ?? true) await recordLanded(first.work, { root: first.root, run: "r", target: "main", commit: o.commit ?? git("rev-parse", "HEAD"), pins: {}, open: { [pid(gone)]: [find!] } });
+  if (o.tells ?? true) await recordLanded(first.work, { root: first.root, run: "r", target: "main", commit: o.commit ?? git("rev-parse", "HEAD"), pins: o.settles ? { [pid(gone)]: "p1" } : {}, open: { [pid(gone)]: [find!] } });
   first.removes();
   const next = new Shop([stays], { draft: `next-${n}`, root: first.root, work: `wk_${"abcdefgh"[n]}0000000` });
-  return { find, next, write: () => new Hands(next.chat(`${id}-b`), review).call({ op: "write_open", draft: next.draft }), list: (file: string, id: string) => (JSON.parse(readFileSync(join(next.dir, `spec/claims/shop/${file}.json`), "utf8")) as Record<string, { openFindings?: string[] }>)[id]?.openFindings };
+  return { find, next, id, write: () => new Hands(next.chat(`${id}-b`), review).call({ op: "write_open", draft: next.draft }), list: (file: string, id: string) => (JSON.parse(readFileSync(join(next.dir, `spec/claims/shop/${file}.json`), "utf8")) as Record<string, { openFindings?: string[] }>)[id]?.openFindings };
 }
 
 test("it goes on the area's heading, and stays there when the lists are written again", async () => {
@@ -38,6 +39,15 @@ test("it goes on the area's heading, and stays there when the lists are written 
   assert.match(await w.write(), /\u00a7shop\/box \(1 added\)/);
   assert.match(await w.write(), /Nothing changed/);
   assert.deepEqual([w.list("box", "\u00a7shop/box"), w.list("box", pid("box.tax"))], [[w.find], undefined]);
+});
+
+test("accepted while it is on no list: it waits, and once the lists have it on the heading the same answer settles it", async () => {
+  const w = await landed("box.total", "box.tax"), typed = [{ kind: "user", id: "aaaa1111", blocks: [] }] as unknown as HEntry[];
+  const say = () => new Hands(w.next.chat(w.id), (who, call) => review(who, call, () => typed)).call({ op: "answer", draft: w.next.draft, answers: [{ difference: w.find!, choice: "accept", text: "Fine", released: true }] });
+  assert.match(await say(), /it waits: .*call write_open first\./);
+  assert.match(await w.write(), /\u00a7shop\/box \(1 added\)/);
+  assert.match(await say(), /no decision is recorded/);
+  assert.match(await w.write(), /\u00a7shop\/box \(1 taken off\)/);
 });
 
 test("never one that didn't land, one that landed elsewhere, or one that is settled", async () => {

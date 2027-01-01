@@ -50,11 +50,11 @@ export async function wantedLists(place: { root: string; draft: string }): Promi
       if (to && records.has(to)) out.set(to, (out.get(to) ?? new Set()).add(id));
       else if (to) without.add(to);
     };
-    const known = (id: FindingId) => { const w = at.get(id), f = w === undefined ? undefined : foldOf(w), x = f?.findings.get(id); return x && { x, w: w!, state: stateOf(x, f!, decisionsWith(f!, held)) }; };
+    const known = (id: FindingId) => { const w = at.get(id), f = w === undefined ? undefined : foldOf(w), x = f?.findings.get(id); return x && { x, w: w!, state: stateOf(x, f!, decisionsWith(f!, held, w === work)) }; };
     for (const [home, ids] of Object.entries(base)) for (const id of ids) { const k = known(id); if (!k || !work || !carried(k.x, k.w, work, here, k.state)) add(home, id); }
     for (const [home, ids] of Object.entries(now)) for (const id of ids) if (!at.has(id)) add(home, id);
     const own = work === undefined ? undefined : foldOf(work);
-    for (const x of own?.findings.values() ?? []) if (x.finding.home && !isChoice(x) && !carried(x, work!, work!, here, stateOf(x, own!, decisionsWith(own!, held)))) add(x.finding.home, x.finding.id);
+    for (const x of own?.findings.values() ?? []) if (x.finding.home && !isChoice(x) && !carried(x, work!, work!, here, stateOf(x, own!, decisionsWith(own!, held, true)))) add(x.finding.home, x.finding.id);
     if (landed.size) {
       const spec = readSpecFs(place.root), official = new Set(spec.state === "present" ? Object.values(spec.records).flatMap(openOf) : []), [began, listed] = [idsOf(base), idsOf(now)];
       for (const [id, home] of landed) {

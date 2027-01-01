@@ -35,11 +35,12 @@ export async function noReviewer(t: Target) {
   assert.doesNotMatch(refusal, /§app\.boat|End review/, "a promise that was put back is asked for, or the switch is offered as a way round");
   await tab.shot("D0-no-reviewer");
   const sam = await work.worker("Sam", { review: true });
-  await work.rest(sam, ["A1", "A2", "journey"]);
+  await work.rest(sam, ["A1", "A2", "journey"], { journey: { result: "unchecked", why: "The page didn't start." } });
   await sam.ends();
-  await work.shows(tab, "reviewed", { dots: `${START} M○ L○`, sentence: ALL });
+  const UNCHECKED = "Reviewed. The whole journey couldn't be checked.";
+  await work.shows(tab, "reviewed", { dots: `${START} M○ L○`, sentence: UNCHECKED });
   await chat.say("Mark it.", [rv({ op: "write_open" }), work.done(), says("Marked done.")]);
-  await work.shows(tab, "marked", { dots: `${START} M● L○`, sentence: ALL, chip: "Ready to land" });
+  await work.shows(tab, "marked", { dots: `${START} M● L○`, sentence: UNCHECKED, chip: "Ready to land" });
   await work.lands(tab);
   await work.shows(tab, "landed", { dots: `${START} M● L●`, chip: "Landed" });
   await tab.shot("D1-no-promise-landed");

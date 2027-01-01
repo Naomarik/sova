@@ -112,7 +112,7 @@ export async function stale(t: Target, restart: () => Promise<void>) {
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("Marked done.")]);
   await work.shows(tab, "marked: the heat asks from now on", { needs: [`${OLD} The chat dropped the question about it.`, HEAT], rows: { price: "Differs · Decision needed", heat: "Differs · Decision needed" } });
   await work.chat.say("Put both on the card.", [work.align({ op: "reopen", q: "q2" }), work.addsQuestion({ topic: "The heat", promise: "heat", finding: heat }), says("Both are on the card.")]);
-  const quiet = await work.shows(tab, "all of it on the card", { needs: [], block: "3 differences · optional", entries: { "The price": "Not answered", "Its currency": "Not answered", "The heat": "Not answered" } });
+  const quiet = await work.shows(tab, "all of it on the card", { needs: [], block: "3 differences · optional", sentence: "Reviewed. 3 differences are still open. 1 couldn't be checked.", entries: { "The price": "Not answered", "Its currency": "Not answered", "The heat": "Not answered" } });
   await tab.close();
   await work.again(quiet, restart);
 }

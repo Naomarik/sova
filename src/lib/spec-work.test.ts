@@ -6,7 +6,7 @@ import { agreedBlocks } from "../../server/session-spec-work";
 import { needLine, needsAnswer, needTitle, rowName, specPage } from "./session-spec";
 import { asWritten } from "./spec-prose";
 import { card, difference as d, DRAFT, group, landed, mark, matches, owed, PLACE, progress, reply, reviewed, row, rows, signOff, view, words, work } from "./spec-record.test.helper";
-import { agreedParts, checkLines, differencePlace, differenceState, earlierViews, landingOf, lineParts, liveLine, liveNamed, needBranch, newerWork, notAnswered, notKeptLine, optionalBlocks, reportOn, resultsOf, resultWords, roundsOf, rowFacts, saidLine, type SectionKey,
+import { agreedParts, checkLines, differencePlace, differenceState, earlierViews, landingOf, lineParts, liveLine, liveNamed, moreReportsLine, needBranch, newerWork, notAnswered, notKeptLine, optionalBlocks, reportOn, resultsOf, resultWords, roundsOf, rowFacts, saidLine, type SectionKey,
   signOffWords, type StepKey, type StepsView, teamLine, unreadLine, type WorkContext, workView, type WorkView } from "./spec-work";
 
 const tree = { path: "/x/pantry-alerts", branch: "feat/alerts", status: "merged", exists: true, merge: { target: "main", sha: "9c41e07aa", how: "tool", at: 5 } } as unknown as SessionWorktreeInfo;
@@ -509,6 +509,7 @@ test("the live line, a worker's line, and why something can't be shown", () => {
   assert.equal(liveNamed([worker("a", "running"), worker("a", "waiting")], "a"), undefined, "nobody can say whose it is");
   assert.deepEqual([{ promises: 4, met: 3 }, { promises: 4, met: 0 }, { promises: 1, met: 1 }, { promises: 1, met: 0 }, { promises: 3 }, { promises: 0 }].map(t => teamLine({ name: "Ada", ...t })),
     ["4 promises · 3 met", "4 promises · 0 met", "1 promise · met", "1 promise", "3 promises · No result recorded", "No result recorded"]);
+  assert.deepEqual([moreReportsLine(1), moreReportsLine(11)], ["1 more report isn't shown.", "11 more reports aren't shown."]);
   assert.deepEqual([notKeptLine(1), notKeptLine(12)], ["1 more promise wasn't kept.", "12 more promises weren't kept."]);
   assert.deepEqual([unreadLine({ why: "it is a link" }), unreadLine({ why: "300 KB", tooLong: true })], ["Can't be read: it is a link", "This is too long to show here."]);
 });

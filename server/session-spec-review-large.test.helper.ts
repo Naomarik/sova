@@ -120,6 +120,10 @@ export async function large(t: Target, restart: () => Promise<void>) {
   await mine.end("I have to stop here.", [...results([stopped[1]!]).slice(1), says("Sent late.")]);
   for (const [i, a] of order.entries()) if (i !== 1) await work.saved(a.subjects.length, () => scriptOf(a).more(results(a.subjects)));
   assert.ok(work.given().filter((a) => a.open).length <= 6);
+  // The one that stopped is there and has no turn; it has its work until that is taken back.
+  let its = "";
+  await until("the one that stopped halfway is between turns", async () => /1 reviewed · .*between turns/.test(its = (await check.locator("[data-group]").allInnerTexts()).map((l) => l.replace(/\s+/g, " ")).filter((l) => l.includes(stops.role)).join(" | ")))
+    .catch((e: Error) => assert.fail(`${e.message}: ${its}`));
   await work.coordinator(rv({ op: "release", reviewer: work.member(stops.role) }));
   await until("its rest is free", () => work.of("release").some((r) => r.assign === stops.seq));
   assert.equal(work.of("review").filter((r) => r.by.session === stops.to).length, 1, "what it had reviewed stays");

@@ -69,15 +69,19 @@ export async function placeOf(caller: LedgerCaller, call: { draft?: string; root
     const e = [...(await store.index()).values()].filter((x) => !x.unread && isMine(caller)(x) && is(x)).sort((a, b) => ((a.header.made ?? a.header.at) < (b.header.made ?? b.header.at) ? -1 : 1)).at(-1), root = e && [...e.roots].at(-1);
     return root ? { root, draft: e.header.draft, work: e.work } : undefined;
   };
+  /** Of several drafts, the one whose work has a difference the call names, else the one that lists one; else all of them. */
+  const meant = async (of: Place[]): Promise<Place[]> => {
+    const index = await store.index(), has = of.filter((d) => { const w = d.work ?? (draftIdentity(d.root, d.draft) as { work?: WorkId } | null)?.work; return w && named.some((id) => index.get(w)?.finds.has(id)); });
+    if (has.length) return has;
+    const lists = of.filter((d) => [...holds(d.root, d.draft)?.open.values() ?? []].some((ids) => named.some((id) => ids.includes(id))));
+    return lists.length ? lists : of;
+  };
   const byFind = () => past((e) => named.some((id) => e.finds.has(id)));
   if (draft === undefined) {
     let found = roots.flatMap((root) => listedDrafts(root).map((d) => ({ root, draft: d.name })));
     // None is under way: those that landed as they are, for what comes in late. Of several, the one whose difference is named.
     if (!found.length) {
-      const index = await store.index();
-      const late = roots.flatMap((root) => withList(root).map((d) => ({ root, ...d })));
-      const its = late.filter((d) => named.some((id) => index.get(d.work)?.finds.has(id)));
-      found = (its.length ? its : late).map(({ root, draft }) => ({ root, draft }));
+      found = (await meant(roots.flatMap((root) => withList(root).map((d) => ({ root, ...d }))))).map(({ root, draft }) => ({ root, draft }));
     }
     if (found.length > 1) {
       // A main folder keeps other chats' drafts too: one of them is never meant where this chat has its own.
@@ -89,9 +93,12 @@ export async function placeOf(caller: LedgerCaller, call: { draft?: string; root
     return await byFind() ?? refuse("There is no draft with an agreed list here. Name the draft.");
   }
   if (!DRAFT_NAME.test(draft)) refuse(`${draft} is no draft's name.`);
-  const at = roots.filter((root) => draftIdentity(root, draft!));
-  if (at.length === 1) return { root: at[0]!, draft };
-  if (at.length) refuse(`${draft} is in ${at.length} folders: name one in root (${at.join(", ")}).`);
+  let at = roots.filter((root) => draftIdentity(root, draft!)).map((root): Place => ({ root, draft: draft! }));
+  if (at.length > 1) at = await meant(at);
+  if (at.length === 1) return at[0]!;
+  const folders = at.map((d) => d.root).join(", ");
+  // A card has no root to name.
+  if (at.length) refuse(call.finds ? `${draft} is in ${at.length} folders, and the differences asked about don't tell which is meant (${folders}). Ask about the differences of one piece of work, each by the id its review has for it.` : `${draft} is in ${at.length} folders: name one in root (${folders}).`);
   return await past((e) => e.header.draft === draft) ?? await byFind() ?? refuse(`There is no draft ${draft} in ${roots.join(", ")}.`);
 }
 

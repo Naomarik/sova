@@ -233,6 +233,23 @@ test("a card reaches its own work's differences and those its draft or the draft
   assert.equal(await w.state(), "asked 1");
 });
 
+test("one chat with a draft of the same name in two projects: the card is about the work whose differences it names, also one a follow-up only lists", async () => {
+  const w = await card({}), b = new Shop(["ship"], { draft: w.s.draft }), c = new Shop(["ship"], { draft: `${w.s.draft}-next` });
+  shops.push(b, c);
+  const both = (x: Shop) => ({ ...w.me, roots: [b.root, x.root] }), ask = (x: Shop, more: object = {}) => putCard(both(x), { doc: { ...structuredClone(w.doc), differences: { draft: x.draft }, ...more } });
+  // Nothing it names is of either: it says what the chat can do about it, which isn't naming a folder.
+  refusal(await ask(w.s, { questions: [{ ...Q(w.doc), finding: "find_nowhere" }] }), /is in 2 folders, and the differences asked about don't tell which.*Ask about the differences of one piece of work/);
+  const got = await ask(w.s);
+  assert.equal("work" in got && got.work, w.s.work, JSON.stringify(got));
+  assert.equal(await w.state(), "asked 1");
+  // A follow-up that lists it, beside another project's draft of that name.
+  const f = new Shop(["total", "fee"], { root: w.s.root, draft: c.draft }), t = f.words.get("total")!, rec = { code: ["src/total.ts"], openFindings: [w.ids[0]!] };
+  Object.assign(t, { now: t.was, rec, recWas: rec });
+  f.writes(); f.json();
+  const next = await putCard({ ...w.me, roots: [c.root, f.root] }, { doc: { ...structuredClone(w.doc), id: "al_2", createdAt: "2027-01-01T12:00:00Z", differences: { draft: f.draft } } });
+  assert.equal("work" in next && next.work, f.work, JSON.stringify(next));
+});
+
 test("a question dropped asks at once; opened again, or asked anew by another, it is asked", async () => {
   const w = await card();
   await w.put();

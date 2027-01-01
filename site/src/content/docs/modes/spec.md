@@ -108,7 +108,8 @@ the `spec_review` tool (listed only while spec is on; it is not in the chat's or
 with spec off). A review says **matches**, **differs** or **couldn't check**, what was tried, and which
 wording and code were read. When either changes afterwards, that promise needs a new review. For work with
 [a list of what you agreed](#keeping-what-you-agreed), people who built none of it do this, before the
-branch is marked done. For other work the chat or its spec writer does it, and nothing waits for it.
+branch is marked done. For other work the chat or its spec writer does it, and nothing waits for it. Sova's
+server keeps the results, so while it is away none is recorded, and the agent is told so.
 
 The agent updates only approved changes and differences shown on the differences card, asks before
 correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision,
@@ -121,12 +122,14 @@ that the words stayed the same. A review neither promotes a draft nor blocks lan
    open question that names a promise. **Show in Chat** goes to the place where you answer it.
 2. One block for each branch the chat worked on, with a line such as "6 promises changed, 4 checked."
    and its promises, each marked **New**, **Changed** or **Removed**. Those that need a decision come
-   first, then those that need checking, then those that were reviewed, then **Landed**. A reviewed one reads
-   **Matches**, **Differs** or **Couldn't check**, and beside it how many differences are open. An edit after a check says
+   first, then those nobody can take or whose draft conflicts, those with a difference open, those that
+   couldn't be checked, those that need checking, those that were reviewed, then **Landed**. A reviewed one reads
+   **Matches**, **Differs** or **Couldn't check**. While a difference is open on a promise, it says so beside
+   that, such as **1 difference open** or how far the change has come. An edit after a check says
    which: **Words changed since its check** or **Code changed since its check**. Open a promise for its
    wording before and after, the author's reason when given, and its history. **Signed Off** says who reviewed
-   it and when, which wording they read, what they tried and what they found. Past 25 promises, filters
-   and **Show More** appear.
+   it and when, which wording they read, what they tried and what they found, and when a review doesn't count
+   for the done mark. Past 25 promises, filters and **Show More** appear.
 3. **Read, not changed**: the promises the chat or its workers only read.
 4. Notes on activity that is missing and lookups that failed.
 
@@ -136,33 +139,36 @@ written, divided, built, end check, marked done, landed. When differences were p
 apart from the rest, in another colour: **Differences** and **Fixes**. They are optional. They come after
 Landed, or before it when you settled the differences before you landed anything. A step with nothing on
 record is left out once a later one is ticked. Open the line for each step's fact and time. A step is ticked
-for what is on record, never as a sign that the result is right. The rest is in sections that fold, in this
-order:
+for what is on record, never as a sign that the result is right. When later work takes over the name of work
+that landed, the first keeps a line of its own, **Earlier work**, with how its differences ended. The rest is in
+sections that fold, in this order:
 
 - **Differences** from what you agreed: for each, what was agreed, what was built, why, what it costs, and
-  how far it is, such as **Not answered**, **Answered** with your answer, or **Left open** once the branch
-  has landed. A change you asked for says how far it got: **To be changed**, **Being changed**,
+  how far it is, such as **Not answered**, **Answered** with your answer, **Accepted**, or **Left open** once
+  the branch has landed. A change you asked for says how far it got: **To be changed**, **Being changed**,
   **Changed, not reviewed again yet**, **Changed and reviewed again**, or **Reviewed again: it still
   differs**, and then a second round begins under the same difference, with the first still shown. Those
   the chat fixed before asking you stand under a line of their own, and one that was no difference after all
-  reads **Found by mistake**, with why. You read them here and answer them on
+  reads **Found by mistake**, with why. One found on another computer says that its details aren't on this one.
+  You read them here and answer them on
   the card in the chat, or with align off in the chat itself.
 - **What you agreed**: the whole list, word for word, with what you said in quotes. **Show Reply** goes to the
   message of yours a line cites, when it is in this chat.
-- **Promises**, as above, with every promise the draft changes, however it was edited. Each one also says
-  what its worker recorded: **Met**, **Met in part**, **Part met** when only a part was theirs, **Not met**,
-  that it stopped with a question, or that no result was recorded. That is the worker's own word, not a
-  check. It says when its wording moved: **Reworded since first written**, **Added after the first wording**
-  or **Removed since first written**. An opened promise has the wording **Since First Written**, **Since the
-  Draft Began** and **As It Is Now**, and what each report says about it.
+- **Promises**, as above, with every promise the draft changes, however it was edited. Until a promise is
+  reviewed, its row also says what its worker recorded: **Met**, **Met in part**, **Part met** when only a part
+  was theirs, **Not met**, that it stopped with a question, or that no result was recorded. That is the worker's
+  own word, not a check. A row says when the wording moved: **Reworded since first written**, **Added after the
+  first wording** or **Removed since first written**. An opened promise has the wording **Since First Written**,
+  **Since the Draft Began** and **As It Is Now**, and what each report says about it.
 - **Team**: how the work was divided, what each worker finished, and its report to read whole.
 - **End check**: a progress bar while the review runs ("31 of 43 reviewed"), then how many match, differ and
   couldn't be checked. Opened, it shows each group of promises with its reviewer, the lines you agreed, the
-  links between groups and the whole journey, and what the chat said wasn't checked.
+  links between groups and the whole journey, what the chat said wasn't checked, and a summary when the
+  reviewers wrote one.
 
 Looking at the differences is optional. While one is unanswered and the branch hasn't landed, a
 plain block marked **optional** near the top of the tab says how many there are, and **Review in Chat**
-goes to the card.
+goes to the card. After the landing, the work's own block says how many you can still answer, with the same button.
 They never sit under Needs you, never mark the chat as waiting for you and never hold a landing. With
 align off, **Open the Reply** goes to the reply that has them, also after the landing and in a reopened
 chat. With **End review** off, no review is needed, and one line says so.
@@ -386,8 +392,8 @@ for all of them only when you say so. What you answer decides what happens:
 | Change it to what was agreed | It goes back to be fixed. The promise is reworded to what you agreed, and someone other than the fixer reviews it again, with every other promise whose code the fix changed. If it matches, the difference is settled. If it still differs, the same question comes back for a second round, and the first stays shown. |
 | Left open | Nothing is accepted, and no decision is recorded. The difference stays on the promise and lands with it. |
 
-Then the chat marks the branch done again. A fix is new work, so the branch isn't marked done while it is
-made; a decision alone changes nothing about the mark.
+After a change, the chat marks the branch done again: a fix is new work, so the branch isn't marked done while
+it is made. Accepting alone needs no new mark, and no new review unless the promise's words change.
 
 There are two ways to use the card:
 
@@ -402,7 +408,9 @@ While a landing is waiting its turn or being checked, the chat changes no promis
 writes the promises once the branch has landed.
 
 A promise that lands with a difference open says so on the project's Spec page: **Differs from what was
-agreed**, with how many are open. The label stays until the difference is settled and that has landed.
+agreed**, with how many are open. A difference that no promise covers stands on its area's heading. The page
+never says what differs: that is in the Spec tab of the chat that did the work, on its computer. The label
+stays until the difference is settled and that has landed.
 
 The card is the whole report of what remains different. Under **Findings** it also lists the small **choices
 made** along the way, the promises **reworded** since they were first written, each with why, and anything that

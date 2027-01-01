@@ -5,10 +5,9 @@ import type { SpecActivity, SpecSignOff } from '../shared/session-spec';
 import type { KeptDraft, LedgerUnread, LineBy, OfficialStanding, Standing, WorkRef } from '../shared/spec-ledger';
 import type { AlignCard } from './session-spec-differences';
 import { listChats, type WorkFacts, type WorkRecord } from './session-spec-work';
-import { asItLanded } from './session-spec-record';
 import { copyOf, type WorkCopy } from './spec-kept';
 import { draftNeed } from './spec-review-needed';
-import { keptDraft, officialStanding, standing, worksOf } from './spec-work';
+import { asItLanded, keptDraft, officialStanding, standing, worksOf } from './spec-work';
 
 /** Where the records are read, so that a test can hand in one. */
 export const liveRecords = {

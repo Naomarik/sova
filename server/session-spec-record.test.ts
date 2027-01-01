@@ -7,7 +7,8 @@ import type { Finding, FindingStanding, GroupStanding, LineBy, ResultStanding, R
 import { SPEC_LEAST_FAR, type SpecDifferenceState } from '../shared/session-spec';
 import { differenceState } from '../src/lib/spec-work';
 import type { AlignCard } from './session-spec-differences';
-import { asItLanded, asksUser, type ChatSide, countResults, differenceNeed, differing, factsOf, metWhole, namedIn, openOf, optionalSteps, placed, progressOf, resultsOf, signOffs, wasPut } from './session-spec-record';
+import { asItLanded } from './spec-work/index';
+import { asksUser, type ChatSide, countResults, differenceNeed, differing, factsOf, metWhole, namedIn, openOf, optionalSteps, placed, progressOf, resultsOf, signOffs, wasPut } from './session-spec-record';
 
 const T = (m: number) => new Date(Date.UTC(2027, 0, 1, 9, m)).toISOString();
 const P = '§shop/prices', Q = '§shop/tax', AREA = '§shop/shop';
@@ -41,7 +42,7 @@ const subject = (id: string, state: SubjectStanding['state'], more: Partial<Subj
 const review = (s: number, more: Partial<ReviewStanding> = {}): ReviewStanding =>
   ({ seq: s, at: T(s), by: ANN, subject: P, counts: true, verdict: 'matches', tried: [{ how: 'read', what: 'its code' }], version: { rev: 'r1', words: 'w1', commit: 'c' }, found: [], still: [], settled: [], ...more });
 const stands = (more: Partial<Standing> = {}): Standing => ({
-  work: 'wk_1', root: '/w', draft: 'prices', upto: 40, groups: [], subjects: [], links: { of: [], checked: 0 }, findings: [], results: [], questions: [], reasons: [],
+  work: 'wk_1', root: '/w', draft: 'prices', upto: 40, needed: true, groups: [], subjects: [], links: { of: [], checked: 0 }, findings: [], results: [], questions: [], reasons: [],
   counts: { matches: 0, differs: 0, unchecked: 0, open: 0, done: 0, of: 0, again: 0 }, earlier: [], landed: [], missing: [], ...more,
 });
 const key = (...parts: string[]) => parts.join('/');

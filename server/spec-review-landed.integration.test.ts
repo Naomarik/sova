@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { scratchRoot } from "./test-scratch";
-import { completeMark, prepareMark, recordLanded, standing } from "./spec-work/index";
+import { completeMark, prepareMark, recordLanded, saveSnapshot, standing } from "./spec-work/index";
 import { holds } from "./spec-work/held";
 import { review } from "./spec-work/tool";
 import { Hands, pid, Shop } from "./spec-work/work.test.helper";
@@ -310,6 +310,51 @@ test("a follow-up's promise that depends on a landed one: its reviewer, and the 
     if (groups > 1) assert.match(last, new RegExp(`${TOTAL} \\(matches\\) depends on ${TAX} \\(matches\\)\n[^]*It has landed[^]*The tax is shown in words and numbers`));
     await end.reviews("journey");
     assert.ok("id" in await w.mark(), `${groups}`);
+  }
+});
+
+test("the done mark, status and the last part say the same of each: landed and resting, a follow-up, a landed promise whose code changed, a line agreed since the last mark, a promise still owed", async () => {
+  const TAX = pid("tax"), TOTAL = pid("total"), A3 = "the total may stay as it is";
+  type Work = ReturnType<typeof work>;
+  const marks = async (w: Work) => { const got = await w.mark(); assert.ok("id" in got, JSON.stringify(got)); await completeMark(got.id); };
+  const turnEnds = (w: Work) => saveSnapshot(w.lead.who, "turn-end", [{ root: w.root, draft: "mine", at: Date.now() }]);
+  const lands = async (w: Work) => { w.lands(); w.commits(); w.git("merge", "-q", "feat/one"); await w.recorded(); };
+  const cases: Record<string, [(w: Work) => Promise<unknown>, string[] | "nothing" | "divide"]> = {
+    "landed and resting": [async (w) => { await marks(w); await lands(w); }, "nothing"],
+    "landed and resting, its code changed by more work": [async (w) => { await marks(w); await lands(w); w.s.code("tax", 9); w.at("commit", "-qam", "more"); }, "nothing"],
+    "the same once refreshed": [async (w) => { await marks(w); await lands(w); w.refreshes(); w.s.code("tax", 9); w.at("commit", "-qam", "more"); }, "nothing"],
+    "a follow-up": [async (w) => { await marks(w); await goesOn(w, () => {}); }, [TOTAL, "journey"]],
+    "a follow-up, and a landed promise's code changed": [async (w) => { await marks(w); await goesOn(w, () => w.s.code("tax", 9)); }, [TOTAL, "journey"]],
+    "a line agreed since the mark, then landed": [async (w) => { await marks(w); w.s.list([...w.s.lines, A3]); await turnEnds(w); await lands(w); }, "divide"],
+    "a line agreed after the landing": [async (w) => { await marks(w); await lands(w); w.s.list([...w.s.lines, A3]); await turnEnds(w); }, "divide"],
+    "landed with no mark, a line agreed before it": [async (w) => { w.s.list([...w.s.lines, A3]); await turnEnds(w); await lands(w); }, "nothing"],
+    "a promise still owed": [async (w) => { w.s.says("tax", "The tax is shown in red."); }, [TAX, "journey"]],
+  };
+  for (const [how, [make, want]] of Object.entries(cases)) {
+    const w = work(), end = new Hands(w.s.seat("end", "last"), review);
+    await w.lead.call({ op: "plan" });
+    await w.reviewer.all();
+    await make(w);
+    const says = async () => (await w.lead.call({ op: "status" })).split("\n\n"), now = await says();
+    assert.equal(await w.needs(), want !== "nothing", `${how}: whether the mark asks`);
+    if (want === "nothing") { assert.match(now.at(-1)!, /^The done mark waits for no review of this work now\.$/, how); if (!how.startsWith("landed with no")) assert.ok(!now.some((l) => /^(No result yet|To review again)/.test(l)), `${how}: ${now.join("\n")}`); continue; }
+    const no = await w.mark();
+    assert.ok("refused" in no, how);
+    const named = no.missing!.flatMap((m) => m.missing);
+    for (const m of named) assert.ok(now.at(-1)!.includes(m.why), `${how}: status says "${m.why}"`);
+    if (want === "divide") {
+      assert.deepEqual(named.map((m) => m.subject), [undefined], how);
+      await assert.rejects(end.call({ op: "take" }), /changed since it was divided/, how);
+      await w.lead.call({ op: "again" });
+      assert.deepEqual((await end.all()).flat(), ["A3", "journey"], `${how}: a line no promise carries is the last reviewer's own`);
+    } else {
+      assert.deepEqual(named.map((m) => m.subject), want, how);
+      await assert.rejects(end.call({ op: "take" }), (e: Error) => e.message.includes(`Still missing: ${want.filter((s) => s !== "journey").join(", ")}.`), how);
+      await w.lead.call({ op: "again" });
+      assert.deepEqual((await w.reviewer.all()).flat(), want, how);
+    }
+    assert.match((await says()).at(-1)!, /^Every review the done mark needs is there/, how);
+    assert.ok("id" in await w.mark(), how);
   }
 });
 

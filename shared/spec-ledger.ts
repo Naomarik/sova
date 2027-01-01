@@ -460,6 +460,8 @@ export interface Standing {
   draft: string;
   /** The last seq it was made from. */
   upto: number;
+  /** Whether the done mark asks for this work's review now. What is `missing` is said either way, and only then waited for. */
+  needed: boolean;
   /** A newer Sova wrote in this record: there is more on it than is said here, and nothing can be written to it. */
   newer?: true;
   /** The newest division, and whether it covers what the draft has now. */

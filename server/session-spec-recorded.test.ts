@@ -225,7 +225,7 @@ test('landed, the folder caught up with the target and the draft refreshed: it c
   assert.deepEqual(await says(it), before);
   await saveSnapshot(s.chat(it.id), 'turn-end');
   const status = async (w: ReturnType<typeof chat>) => (await w.chat.call({ op: 'status' })).split('\n\n').at(-1)!;
-  assert.match(await status(it), /^Every review the done mark needs is there/, 'the journey included');
+  assert.match(await status(it), /^The done mark waits for no review/, 'the journey included');
   const opened = await it.opened();
   assert.deepEqual([opened.drafts[0]!.review, opened.reviews?.map(r => [r.verdict, r.words])], ['matches', [['matches', 'now']]], 'opened it keeps its review');
   // Its open list, a decision and a label on the official record are no other version of it.
@@ -265,7 +265,7 @@ test('landed, the folder caught up with the target and the draft refreshed: it c
     assert.doesNotMatch(await status(on.it), /^Every review/, what);
     await on.it.chat.call({ op: 'again' });
     assert.deepEqual((await on.it.ann.all()).flat(), want, what);
-    assert.deepEqual([(await on.it.work()).review?.state, /^Every review/.test(await status(on.it))], ['done', true], `${what}: and then it is whole again`);
+    assert.deepEqual([(await on.it.work()).review?.state, /^(Every review the done mark needs is there|The done mark waits for no review)/.test(await status(on.it))], ['done', true], `${what}: and then it is whole again`);
   }
 });
 test('the version the record kept is what a landing has to name, also in the queue\u2019s own history once the draft is gone: its words alone don\u2019t do', async () => {

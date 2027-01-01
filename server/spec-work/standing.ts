@@ -264,7 +264,7 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     if (changes.has(at) ? !x || (x.work !== work && x.open) : !x && (!areas || areas.has(at))) earlier.add(id);
   }
   return {
-    work, root: now.root, draft: ledger.header.draft, upto: f.upto, ...(ledger.newer ? { newer: true as const } : {}),
+    work, root: now.root, draft: ledger.header.draft, upto: f.upto, needed: now.needed, ...(ledger.newer ? { newer: true as const } : {}),
     ...(plan ? { plan: { ...plan, covers: !now.held || covers(plan, now.held, subjects.still, subjects.lines) } } : {}),
     ...(still.length ? { still } : {}),
     groups: plan?.groups.map((g) => groupStanding(f, g, subjects, waits, now)) ?? [],

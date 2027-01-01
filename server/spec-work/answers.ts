@@ -73,7 +73,7 @@ export function progress(s: Standing, whole: boolean, number: (id: string) => st
   const mistaken = s.findings.filter((f) => f.state === "settled-mistake");
   if (mistaken.length) out.push(`Found by mistake (name each in your reply; one with an open question on a card: drop that question with this reason):\n${mistaken.map((f) => `- ${f.id}${f.line ? ` from ${f.line}` : ""} on ${f.home ?? nameOf(f.subject)}: ${f.rounds.at(-1)!.ended!.why}`).join("\n")}`);
   if (s.questions.length) out.push(`Questions waiting for an answer:\n${s.questions.map((q) => `- ${number(q.id)} from ${q.by.name ?? "a worker"}, ${q.promise ?? q.line ?? ""}: ${q.text}`).join("\n")}`);
-  out.push(s.missing.length ? `The done mark waits for: ${some(s.missing.map((m) => `${m.subject ? `${nameOf(m.subject)}: ` : ""}${m.why}`))}.` : "Every review the done mark needs is there.");
+  out.push(!s.needed ? "The done mark waits for no review of this work now." : s.missing.length ? `The done mark waits for: ${some(s.missing.map((m) => `${m.subject ? `${nameOf(m.subject)}: ` : ""}${m.why}`))}.` : "Every review the done mark needs is there.");
   return out.join("\n\n");
 }
 const listed = (f: FindingStanding) => `- ${f.id}${f.line ? ` from ${f.line}` : ""} on ${f.home ?? nameOf(f.subject)}: ${stateWords(f.state)}${f.round > 1 ? `, round ${f.round}` : ""}${f.rounds.at(-1)!.sent ? ` (${f.rounds.at(-1)!.sent!.name})` : ""}. Agreed: ${f.agreed} Built: ${f.built}`;

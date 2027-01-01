@@ -11,6 +11,7 @@ import { Desk, heldBy, type Known, numberIn, placeOf, type Place, refuse, rootsF
 import { divide, settle, weightOf } from "./division";
 import { fold, type FoldedAssign, lastOf, roundOf, wasAnswered } from "./fold";
 import { draftIdentity, headingFor, holds, officialPromise, sha } from "./held";
+import { asItLanded } from "./rests";
 import { sessions } from "./sessions";
 import { assignedOnly, covers, crossed, isChoice, lacksHeading, listTrouble, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
 import { isUnread, LedgerBroken } from "./store";
@@ -29,7 +30,7 @@ const planNow = (d: Desk) => planOf(d.f, d.place.root);
 // ── dividing ─────────────────────────────────────────────────────────────────
 
 export async function status(caller: LedgerCaller, call: Of<"status">): Promise<string> {
-  return Desk.at(caller, await placeOf(caller, call, true), async (d) => progress(await standingOf(ledgerOf(d), d.now), caller.seat?.duty === "coordinator", await numberIn(caller, d.place.work)), { reading: true });
+  return Desk.at(caller, await placeOf(caller, call, true), async (d) => progress(d.now.needed ? await standingOf(ledgerOf(d), d.now) : asItLanded(await standingOf(ledgerOf(d), d.now)), caller.seat?.duty === "coordinator", await numberIn(caller, d.place.work)), { reading: true });
 }
 
 export async function plan(caller: LedgerCaller, call: Of<"plan">): Promise<string> {

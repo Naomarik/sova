@@ -63,8 +63,9 @@ export async function hasLanded(root: string, draft: string, work: WorkId | unde
     const at = await main();
     if (!(at ? mainSays(held, at) : !isOpenDraft(root, draft))) return false;
   }
-  // A line agreed after what landed had its review is owed one of its own, where the record has the list as it was then.
-  const then = f && Math.max(...[...f.landed, ...f.marks.filter((m) => m.step === "complete")].map((l) => (l.root === root ? l.seq : 0)), 0);
+  // A line agreed since the last mark is owed a review of its own, also where it landed in between: only a mark says that the
+  // lines were reviewed. Work that landed with no mark goes by the list as it was then, where the record has it.
+  const last = (of: readonly { root: string; seq: number }[]) => lastOf(of, (l) => l.root === root)?.seq, then = f && (last(f.marks.filter((m) => m.step === "complete")) ?? last(f.landed));
   const list = then ? lastOf(f.snapshots, (s) => s.root === root && !!s.list && s.seq < then)?.list : undefined, had = list && new Set(linesOf(list.text).map((l) => l.rev));
   return !had || held.lines.every((l) => had.has(l.rev));
 }

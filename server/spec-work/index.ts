@@ -2,6 +2,7 @@
 export { groupsLeft } from "./answers";
 export { type CardOnRecord, type OtherCard, putCard } from "./card";
 export { areaOf, draftIdentity, promiseRev } from "./held";
+export { asItLanded } from "./rests";
 export { releaseSeat } from "./review-ops";
 export { setSessions, type Sessions } from "./sessions";
 export { reviewTool, type ReviewWho, seatFor } from "./tool";

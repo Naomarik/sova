@@ -139,6 +139,28 @@ test("a promise nobody can take is a question of the coordinator's, and of no pl
   assert.deepEqual((await w.now()).questions.map((q) => [q.kind, q.promise, q.text]), [["nobody", TOTAL, "Nobody here knows it."]]);
 });
 
+test("one open question that nobody can take a promise: another is refused with its number, whoever asks and in whatever words; once it is answered a new one can be asked", async () => {
+  const w = shop(["total", "tax"]), lead = w.as({ ...w.ann.who, coordinator: true }), call = (why: string, id = TOTAL, more = {}) => ({ op: "nobody", id, why, ...more }) as ReviewCall;
+  const open = async () => (await w.now()).questions.map((q) => [q.id, q.text]), one = (said: string) => /question (\d+\.0)/.exec(said)![1]!, no = (id: string) => id.replace(".", "\\.");
+  const said = await lead.call(call("Nobody knows the rate.")), id = one(said), n = w.lines().length;
+  // In other words, in the same by another, and meant as one more.
+  for (const c of [() => lead.call(call("The rate is known to nobody.")), () => w.chat.call(call("Nobody knows the rate.")), () => w.chat.call(call("No one here has the table.", TOTAL, { again: true }))])
+    await refused(c(), new RegExp(`question ${no(id)} from Ann already asks .*${TOTAL}.*"Nobody knows the rate\\.".*until the user answers`));
+  assert.equal(await lead.call(call("Nobody knows the rate.")), said, "the very same call again answers as it did");
+  assert.deepEqual([w.lines().length, await open()], [n, [[id, "Nobody knows the rate."]]]);
+  // Another promise has its own, and a worker's stop on this one is another thing.
+  const tax = one(await w.chat.call(call("Nobody knows the rate.", TAX)));
+  await w.ben.call({ op: "result", results: [{ id: TOTAL, result: "stopped", question: "Which rate?" }] });
+  assert.equal((await open()).length, 3);
+  await w.chat.call({ op: "question_answered", question: id });
+  assert.match(await lead.call(call("Nobody knows the rate.")), new RegExp(`Question ${no(id)} was answered.*again: true`, "s"), "a repeat asks an answered one no second time");
+  const next = one(await w.chat.call(call("The new one left.")));
+  assert.deepEqual((await open()).map(([q]) => q).filter((q) => q === next || q === tax).length, 2);
+  await refused(lead.call(call("Nobody knows the rate.", TOTAL, { again: true })), new RegExp(`question ${no(next)} `));
+  await w.chat.call({ op: "question_answered", question: next });
+  assert.notEqual(one(await lead.call(call("Nobody knows the rate.", TOTAL, { again: true }))), next);
+});
+
 test("a fix is recorded by who has it, the chat for one it makes itself, and by nobody else", async () => {
   const w = shop(["total"]), [a, b] = await w.found({}, {}), fix = (id: string): ReviewCall => ({ op: "result", results: [{ id: TOTAL, result: "met", part: "the numbers", fixes: id }] });
   await refused(w.ann.call(fix(a!)), /wasn't given to anyone/);

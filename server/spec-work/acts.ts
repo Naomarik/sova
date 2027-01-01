@@ -89,10 +89,12 @@ export async function nobody(caller: LedgerCaller, call: Of<"nobody">): Promise<
   if (!why) refuse("Say in why nobody can take it.");
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
     if (!d.held.promises.some((p) => p.id === call.id)) refuse(`${d.place.draft} doesn't change ${call.id}.`);
-    const had = [...d.f.asked.values()].filter((q) => q.kind === "nobody" && q.promise === call.id && q.text === why).at(-1);
-    const number = await numberIn(caller, d.place.work);
+    const asked = [...d.f.asked.values()].filter((q) => q.kind === "nobody" && q.promise === call.id), open = asked.find((q) => !q.ended);
+    // The very same call of this caller again. Of any other, its words say nothing of whether it is another question.
+    const had = lastOf(asked, (q) => q.by.session === caller.session && q.text === why), number = await numberIn(caller, d.place.work);
     if (had?.ended && !call.again) return `You recorded just this before, so nothing was added. Question ${number(had.id)} was ${had.ended.how}.\n${ANEW}`;
-    return `Saved as question ${number(had && !had.ended ? had.id : `${d.add({ kind: "nobody", root: d.place.root, promise: call.id, why }).seq}.0`)}: nobody can take ${call.id}. It stays open until the user answers it.`;
+    if (open && open !== had) refuse(`Another question isn't needed: question ${number(open.id)} from ${open.by.name ?? "another worker"} already asks what becomes of ${call.id}, which nobody can take ("${open.text}"). It stays open until the user answers it.`);
+    return `Saved as question ${number(open?.id ?? `${d.add({ kind: "nobody", root: d.place.root, promise: call.id, why }).seq}.0`)}: nobody can take ${call.id}. It stays open until the user answers it.`;
   });
 }
 /**

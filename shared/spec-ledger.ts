@@ -277,7 +277,8 @@ export interface MarkLine {
   commit: string;
   /** Every work it covers, this one included. */
   works: WorkId[];
-  /** prepared only: the plan's seq, the full pin of each promise, and Sova's own counts. */
+  /** prepared only, one line for each folder it covers: that draft's folder, the plan's seq, the full pin of each promise, and Sova's own counts. */
+  draft?: string;
   plan?: number;
   pins?: Record<string, string>;
   revs?: Record<string, string>;

@@ -40,7 +40,7 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
       const id = randomUUID(), works = desks.map((d) => d.place.work), line = { kind: "mark" as const, id, root: o.root, branch: o.branch, commit: o.commit, works };
       for (const { d, plan, counts } of at) {
         const pins = d.held.promises.flatMap((p) => (p.pin ? [[p.id, p.pin] as const] : []));
-        d.add({ ...line, step: "prepared", plan, pins: Object.fromEntries(pins), revs: Object.fromEntries(d.held.promises.map((p) => [p.id, p.rev])), counts });
+        d.add({ ...line, step: "prepared", draft: d.place.draft, plan, pins: Object.fromEntries(pins), revs: Object.fromEntries(d.held.promises.map((p) => [p.id, p.rev])), counts });
       }
       return { id, covers: desks.map((d) => ({ draft: d.place.draft, work: d.place.work })), counts: together(at.map((x) => x.s), at.map((x) => x.counts)) };
     });
@@ -109,11 +109,13 @@ export async function markOf(id: string): Promise<{ state: "prepared" | "complet
   for (const { work } of at) {
     const got = store.read(work);
     if (!got || isUnread(got)) return got ?? { read: "unreadable", why: "it is gone" };
-    const f = fold(got.lines), here = stateOf(f, id), revs = lastOf(f.marks, (m) => m.id === id && !!m.revs), who = revs && draftIdentity(revs.root, got.header.draft);
+    const f = fold(got.lines), here = stateOf(f, id);
     if (here === "undone" || (here === "prepared" && state === "complete")) state = here;
-    // With the draft gone there is nothing left to differ.
-    const held = who && !("why" in who) && who.work === work ? holds(revs!.root, got.header.draft) : null;
-    if (held) for (const p of markChanges(revs!.revs!, held)) changed.add(p);
+    // Each folder it covers by itself: one work can be in several. With a folder gone there is nothing left to differ.
+    for (const { root, revs, draft = got.header.draft } of f.marks.filter((m) => m.id === id)) {
+      const who = revs && draftIdentity(root, draft), held = who && !("why" in who) && who.work === work ? holds(root, draft) : null;
+      if (held) for (const p of markChanges(revs!, held)) changed.add(p);
+    }
   }
   return { state, changed: [...changed] };
 }

@@ -411,6 +411,32 @@ test("a draft moved out of its folder, marked and put back is not covered, nor i
   assert.ok((await old.reads()).landing, "a mark from before this was kept");
 });
 
+test("a mark over a draft whose folder was renamed or copied ends when that folder's promises change, and for no other reason", async () => {
+  const at = (w: ReturnType<typeof rig>, name: string) => join(w.shop.dir, "..", name);
+  const named = (dir: string, name: string) => { const f = join(dir, "draft.json"); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, "utf8")) as object, name })); };
+  const rewords = (dir: string) => { const f = join(dir, "spec/claims/shop/total.md"); writeFileSync(f, readFileSync(f, "utf8").replace("in words and numbers", "in words only")); };
+  const renamed = rig(), to = `${renamed.shop.draft}-b`;
+  await renamed.reviewed();
+  renameSync(renamed.shop.dir, at(renamed, to));
+  named(at(renamed, to), to);
+  await renamed.done();
+  assert.deepEqual([!!(await renamed.reads()).landing, renamed.kept()!.covers!.map((c) => c.draft)], [true, [to]]);
+  rewords(at(renamed, to));
+  assert.equal((await renamed.reads()).landing, undefined, "renamed, marked, reworded");
+  assert.equal(renamed.kept(), undefined);
+  // Both folders of one work under one mark: a change in either ends it, and one of them going doesn't.
+  for (const which of ["copy", "first", "gone"] as const) {
+    const w = rig(), copy = `${w.shop.draft}-copy`;
+    await w.reviewed();
+    cpSync(w.shop.dir, at(w, copy), { recursive: true });
+    named(at(w, copy), copy);
+    await w.done();
+    assert.deepEqual([!!(await w.reads()).landing, w.kept()!.covers!.length], [true, 2], which);
+    if (which === "gone") rmSync(w.shop.dir, { recursive: true }); else rewords(which === "copy" ? at(w, copy) : w.shop.dir);
+    assert.equal(!!(await w.reads()).landing, which === "gone", which);
+  }
+});
+
 test("what is there and isn't what it should be is refused by its name, never taken as absent", async () => {
   const draft = (w: ReturnType<typeof rig>) => `.sova/spec/drafts/${w.shop.draft}`;
   for (const reviewed of [true, false]) {

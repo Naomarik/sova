@@ -376,7 +376,8 @@ function markStanding(f: Folded, now: Now): Pick<Standing, "mark" | "markTaken">
   const back = lastOf(f.unmarks, (u) => u.why === "taken-back" && here.has(u.mark)), since = back?.seq ?? 0;
   const done = lastOf(f.marks, (m) => m.step === "complete" && m.root === now.root && m.seq > since && !undone.has(m.id));
   if (!done) return back ? { markTaken: { at: back.at } } : {};
-  const { step: _, ...prepared } = lastOf(f.marks, (m) => m.id === done.id && m.step === "prepared") ?? done, reply = f.replies.get(done.seq);
+  const mine = f.marks.filter((m) => m.id === done.id && m.step === "prepared");
+  const { step: _, ...prepared } = mine.find((m) => m.draft === now.held?.draft) ?? mine.at(-1) ?? done, reply = f.replies.get(done.seq);
   const ended = lastOf(f.unmarks, (u) => u.mark === done.id)?.why ?? (now.held && prepared.revs && markChanges(prepared.revs, now.held).length ? "promise-changed" : undefined);
   return { mark: { ...prepared, step: "complete", seq: done.seq, at: done.at, by: done.by, ...(reply ? { reply } : {}), ...(ended === "new-commit" || ended === "promise-changed" ? { ended } : {}) } };
 }

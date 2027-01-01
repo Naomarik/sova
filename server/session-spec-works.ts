@@ -57,7 +57,8 @@ export async function copiesWith(kept: readonly WorkCopy[], refs: readonly WorkR
 /** What Sova recorded of one draft, or of what is left of it. */
 export async function recordOf(p: { root: string; draft: string; work: string | undefined }, needed: boolean, records: Records): Promise<WorkRecord | undefined> {
   if (!p.work) return;
-  const got = await records.standing({ root: p.root, draft: p.draft, work: p.work }, { needed });
+  // Whatever can't be read costs its own part, never the page.
+  const got = await records.standing({ root: p.root, draft: p.draft, work: p.work }, { needed }).catch((e: NodeJS.ErrnoException): LedgerUnread => ({ read: 'unreadable', why: `it couldn\u2019t be compared with the draft (${e.code ?? 'error'})` }));
   return got === null ? undefined : isUnread(got) ? { id: p.work, unread: got } : { id: p.work, st: got };
 }
 

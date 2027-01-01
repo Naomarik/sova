@@ -2,7 +2,7 @@
 // Each row state, each difference state and each step here comes from what was recorded, never from words or times.
 import { dropScratchAgentDir, scratchAgentDir } from './testing/scratch-agent-dir';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import type { SessionSpecDetail, SessionSpecView, SpecDraftStatus, SpecPart, SpecWork } from '../shared/session-spec';
@@ -466,6 +466,17 @@ test('a landing the queue never made: one the chat merged by its record, one onl
   assert.equal((await byGit.work()).landed, undefined, 'no mark: nothing says it is this work\u2019s');
   byGit.marks(1);
   assert.deepEqual((await byGit.work()).landed, { target: 'main', commit: 'aaaaaaa' });
+});
+test('a draft whose folder can\u2019t be read: the page stays, each promise with what was kept of it, and it says so', async () => {
+  const it = await begun(), spec = join(it.s.dir, 'spec');
+  await it.ann.reviews(TOTAL);
+  await saveSnapshot(it.chat.who, 'turn-end');
+  chmodSync(spec, 0);
+  try {
+    const { rows, works } = (await it.view()).groups[0]!;
+    assert.deepEqual(rows.map(r => [r.id, r.title, r.drafts[0]!.change, r.drafts[0]!.status]), [[TAX, 'tax', 'rewritten', 'unavailable'], [TOTAL, 'total', 'rewritten', 'unavailable']]);
+    assert.deepEqual([await it.words(), works![0]!.agreed.state, !!works![0]!.promisesUnread], ['Draft unavailable', 'ok', true]);
+  } finally { chmodSync(spec, 0o755); }
 });
 test('a record that broke once the draft was gone: it is said, with no count, and nothing of it is made up', async () => {
   const it = await begun();

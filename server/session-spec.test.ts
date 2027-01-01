@@ -239,10 +239,10 @@ test('later reads preserve changes, independent drafts, version reasons and revi
 });
 
 test('a later parent disagreement supersedes a worker approval of the same revision and implementation', async () => {
-  const { implementationDigest } = await import('./spec-review');
+  const { ReviewedCode } = await import('./session-spec-code');
   const files = ['a.ts'];
   writeFileSync(join(root, files[0]!), 'implementation');
-  const digest = await implementationDigest(root, files);
+  const digest = await new ReviewedCode().digest(root, files);
   const review = (at: number, outcome: string) => history({ kind: 'review', files, digest, outcome, at, reason: outcome });
   const worker = session([{ type: 'custom', customType: 'subagents-worker-session', data: { v: 1 } },
     call('c', 'spec_review', {}), review(1000, 'updated')]);
@@ -319,10 +319,10 @@ const review = (over: Entry = {}) => history({ kind: 'review', files: ['a.ts'], 
 const firstDraft = async (path: string, sources: typeof liveSessionSpec) => (await view(path, sources)).groups[0]!.rows[0]!.drafts[0]!;
 
 test('an out-of-date check names its cause, and only one the record can prove', async () => {
-  const { implementationDigest } = await import('./spec-review');
+  const { ReviewedCode } = await import('./session-spec-code');
   writeFileSync(join(root, 'cause.ts'), 'checked');
   symlinkSync('cause.ts', join(root, 'linked.ts'));
-  const digest = await implementationDigest(root, ['cause.ts']);
+  const digest = await new ReviewedCode().digest(root, ['cause.ts']);
   const checked = review({ files: ['cause.ts'], digest });
   const official = review({ draft: undefined, files: ['cause.ts'], digest });
   const cases: [string, Entry[], Entry, string][] = [

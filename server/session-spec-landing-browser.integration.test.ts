@@ -8,7 +8,7 @@ import { readFileSync, realpathSync, utimesSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { comparePromise } from "./spec-comparison";
-import { implementationDigest } from "./spec-review";
+import { ReviewedCode } from "./session-spec-code";
 import {
   MANIFEST, SPEC_HISTORY, assistant, call, git, gitIdentity, isoAgo, NOW, repo, result, seen, sessionText, specHarness, stateEntry, until, user, write, type Opened,
 } from "./session-spec-tab-browser.test.helper";
@@ -58,7 +58,7 @@ const h = specHarness({
         const v = (await comparePromise(path, on, id))!, files = [`src/${name}.ts`], callId = `review-${name}-${outcome}`;
         entries.push(
           call(isoAgo(at), callId, "spec_review", { id, outcome, ...(on ? { draft: on } : {}) }), result(isoAgo(at), callId, "spec_review", "Saved."),
-          stateEntry(isoAgo(at), SPEC_HISTORY, { kind: "review", root: path, ...(on ? { draft: on } : {}), id, title: v.title, revision: v.revision, callId, outcome, reason: "Read the code.", files, digest: await implementationDigest(path, files), at: NOW - at * 60_000 }),
+          stateEntry(isoAgo(at), SPEC_HISTORY, { kind: "review", root: path, ...(on ? { draft: on } : {}), id, title: v.title, revision: v.revision, callId, outcome, reason: "Read the code.", files, digest: await new ReviewedCode().digest(path, files), at: NOW - at * 60_000 }),
         );
       };
       // First the official words were found out of date; the draft then settles it.

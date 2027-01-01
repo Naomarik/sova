@@ -465,7 +465,9 @@ export async function nothingPrivate(chat: LiveChat) {
   for (const g of view.groups) {
     for (const r of g.rows) all.push([`the detail of ${r.id}`, await call(chat.t, "GET", `${at}&detail=${r.key}`)]);
     for (const w of g.works ?? []) {
-      for (const part of ["agreed", "division", "check", "differences"]) all.push([part, await call(chat.t, "GET", `${at}&part=${part}&work=${w.key}`)]);
+      for (const part of ["agreed", "division", "check", "summary", "differing"]) all.push([part, await call(chat.t, "GET", `${at}&part=${part}&work=${w.key}`)]);
+      for (const e of w.earlier ?? []) for (const part of ["agreed", "differing"]) all.push([`${part} of the earlier work`, await call(chat.t, "GET", `${at}&part=${part}&work=${e.key}`)]);
+      for (const key of [...(w.review?.lines.open ?? []).map((l) => l.key), w.review?.journey.key]) if (key) all.push(["a review", await call(chat.t, "GET", `${at}&part=review&work=${w.key}&subject=${key}`)]);
       for (const r of w.reports) all.push([`the report of ${r.name}`, await call(chat.t, "GET", `${at}&part=report&work=${w.key}&report=${r.key}`)]);
     }
   }

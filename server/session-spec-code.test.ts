@@ -1,13 +1,12 @@
-// The reviewed code as the Spec tab reads it: spec_review's own answer for the same files, each looked at once a reading,
+// The reviewed code as the Spec tab reads it: what the review was saved with, for the same files, each looked at once a reading,
 // and never from a hash kept of a file that moved since.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmodSync, linkSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, linkSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { scratchRoot } from "./test-scratch";
 import { filesHashed, ReviewedCode } from "./session-spec-code";
-import { implementationDigest, implementationStanding } from "./spec-review";
 
 const tmp = realpathSync(scratchRoot("reviewed-code-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -20,11 +19,24 @@ function project(files: Record<string, string>) {
   return { root, put, at: (rel: string) => join(root, rel) };
 }
 const settled = () => new Promise(resolve => setTimeout(resolve, 2100));
-const review = async (root: string, files: string[]) => ({ root, files, digest: await implementationDigest(root, files) });
+/** What a review is saved with, said plainly: each file once, in order, with its mode and its content's hash, or null for one
+ * that isn't there. Throws for a list of none or too many, and for anything but a readable file inside the root. */
+function plain(root: string, files: string[]): string {
+  const sha = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
+  assert.ok(files.length && files.length <= 512);
+  return sha([...new Set(files)].sort().map((file) => {
+    const parts = file.split("/");
+    assert.ok(!/[\\\0]/.test(file) && parts.every((p) => p && ![".", "..", ".git"].includes(p)));
+    for (let i = 1; i <= parts.length; i++) { const s = lstatSync(join(root, ...parts.slice(0, i)), { throwIfNoEntry: false }); if (!s) return JSON.stringify([file, null]); assert.ok(!s.isSymbolicLink()); }
+    return JSON.stringify([file, lstatSync(join(root, file)).mode, sha(readFileSync(join(root, file)))]);
+  }).join(""));
+}
+const review = async (root: string, files: string[]) => ({ root, files, digest: plain(root, files) });
 /** What the tab says now, which must be what hashing everything again says. */
 async function standing(of: Awaited<ReturnType<typeof review>>) {
   const said = await new ReviewedCode().standing(of);
-  assert.equal(said, await implementationStanding(of as never), "as spec_review's own hashing says");
+  const now = () => { try { return plain(of.root, of.files) === of.digest ? "current" : "code"; } catch { return "unreadable"; } };
+  assert.equal(said, now(), "as hashing it all again says");
   return said;
 }
 
@@ -46,7 +58,7 @@ test("the digest is the one a review is saved with, and every refusal is the sam
   const one = new ReviewedCode();
   const answers = [];
   for (const files of lists) {
-    const want = await answer(() => implementationDigest(p.root, files));
+    const want = await answer(async () => plain(p.root, files));
     assert.equal(await answer(() => one.digest(p.root, files)), want, JSON.stringify(files).slice(0, 80));
     assert.equal(await answer(() => new ReviewedCode().digest(p.root, files)), want);
     answers.push(want);
@@ -85,7 +97,7 @@ test("files past 128 MB in one review are refused, whatever other reviews of the
     assert.deepEqual([await one.standing(alone), await one.standing(other)], ["current", "current"]);
     assert.equal(await one.standing({ root: p.root, files: ["a.bin", "b.bin"], digest: "x" }), "unreadable");
   }
-  await assert.rejects(implementationDigest(p.root, ["a.bin", "b.bin"]));
+  await assert.rejects(new ReviewedCode().digest(p.root, ["a.bin", "b.bin"]));
 });
 
 test("a file many promises name is hashed once a reading, and not again until it moves", async () => {

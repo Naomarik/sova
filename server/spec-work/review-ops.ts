@@ -245,7 +245,8 @@ export async function releaseSeat(seat: { id: string; work: WorkId }): Promise<v
 async function assignment(d: Desk, plan: LineOf<"plan">, a: FoldedAssign, part?: number): Promise<string> {
   const { job, subjects } = a.line, left = openSubjects(d.f, a), last = job.why === "last", { held } = d, words = new Map(held.promises.map((p) => [p.id, p]));
   const promises = subjects.filter((s) => words.has(s)), lines = subjects.filter(isLine), body: string[] = [];
-  const text = (id: string) => { const p = words.get(id)!; return `${p.change === "removed" ? `[This work removes it. It said:]\n${p.before}` : p.text}`.trim(); };
+  // One it depends on that landed, and that the draft no longer changes, is as the folder's own spec has it.
+  const text = (id: string) => { const p = words.get(id); if (!p) return `[It has landed and isn't part of this work now: no review of it is asked for. It says:]\n${officialPromise(d.place.root, id)?.text ?? ""}`.trim(); return `${p.change === "removed" ? `[This work removes it. It said:]\n${p.before}` : p.text}`.trim(); };
   const said = (id: string) => { const r = lastOf(d.f.reviews, (x) => x.begin.subject === id && x.begin.root === d.place.root && x.assigned); return r ? `${SAID[r.line.verdict]}${r.line.why ? `: ${r.line.why}` : ""}` : "no result"; };
   const head = [
     `Your work in the review of ${d.place.draft}: ${last ? "the last part" : job.why === "look" ? "a second look" : `${job.why === "again" ? "a second review in " : ""}group ${job.g}`}. Give each a result of its own: begin, compare, report. One at a time.`,

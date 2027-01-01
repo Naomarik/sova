@@ -290,6 +290,29 @@ test("several groups, one of them landed: the team's last reviewer gets the last
   assert.ok("id" in await w.mark());
 });
 
+test("a follow-up's promise that depends on a landed one: its reviewer, and the last one where a link crosses groups, read the landed one's words too", async () => {
+  const TAX = pid("tax"), TOTAL = pid("total");
+  for (const groups of [1, 2]) {
+    const w = work();
+    w.s.record("total", { requires: [TAX] });
+    if (groups > 1) w.s.says("tax", `The tax is shown in words and numbers.${" So it is.".repeat(1500)}`);
+    await w.lead.call({ op: "plan" });
+    if (groups > 1) await new Hands(w.s.seat("head", "coordinator"), review).call({ op: "settle" });
+    const one = new Hands(w.s.seat("one", groups > 1 ? "reviewer" : "alone"), review), end = groups > 1 ? new Hands(w.s.seat("end", "last"), review) : one;
+    await one.all(); await end.all();
+    await goesOn(w, () => {});
+    await w.lead.call({ op: "again" });
+    const given = await one.call({ op: "take" });
+    assert.match(given, new RegExp(`${TOTAL} depends on ${TAX}\n[^]*It has landed[^]*The tax is shown in words and numbers`), `${groups}`);
+    await one.reviews(TOTAL);
+    const last = await end.call({ op: "take" });
+    assert.match(last, /- the journey as a whole/);
+    if (groups > 1) assert.match(last, new RegExp(`${TOTAL} \\(matches\\) depends on ${TAX} \\(matches\\)\n[^]*It has landed[^]*The tax is shown in words and numbers`));
+    await end.reviews("journey");
+    assert.ok("id" in await w.mark(), `${groups}`);
+  }
+});
+
 // The cases the rule was read against before it was built, each by its number there.
 test("work that really landed is asked for nothing: by the queue, by the tool, merged by hand as a merge, squashed, or picked; refreshed since, where the landing is on record", async () => {
   const merges: Record<string, (w: ReturnType<typeof work>) => void> = {

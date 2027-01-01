@@ -272,7 +272,7 @@ export class Reviewed extends Work {
     assert.deepEqual(got.twice, [], `${when}: one row for each promise`);
     assert.ok(got.bars <= 1 && (got.bars === 1) === (got.bar !== null), `${when}: ${got.bars} bars`);
     assert.doesNotMatch(got.words, /\d ?%/, `${when}: a percentage`);
-    if (got.dots.includes("M●") && !/newer work since/.test(got.facts.marked ?? "")) assert.doesNotMatch(got.chip, /not marked done|in progress/i, `${when}: "${got.chip}" beside a ticked Marked done`);
+    if (got.dots.includes("M●") && !/newer work since|by another chat/.test(got.facts.marked ?? "")) assert.doesNotMatch(got.chip, /not marked done|in progress/i, `${when}: "${got.chip}" beside a ticked Marked done`);
     if (!want.needs?.length) { assert.deepEqual(got.needs, [], `${when}: nothing needs the reader`); await this.waitsForNobody(when); }
     return got;
   }

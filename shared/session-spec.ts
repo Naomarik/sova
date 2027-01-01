@@ -135,6 +135,7 @@ export interface SpecMark {
   at?: string;
   note?: string; // the chat's own line, as written: no count is read from it
   jump?: SpecJump;
+  ended?: boolean; // of a mark another chat gave: whether the work's record has it ended since. Absent: this chat's own row says so
 }
 export interface SessionSpecGroup {
   projectKey: string;

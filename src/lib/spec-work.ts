@@ -36,8 +36,10 @@ export function landingOf(group: SessionSpecGroup, trees: readonly SessionWorktr
 }
 /** The chat's mark is on record and its branch isn't marked any more, by the worktree row the chip reads: a commit of real
     work came after it, and nothing says that landed. A landing takes the mark back too, so its absence alone proves
-    nothing: `notReady` is there only for a branch git could read, with work of its own that isn't merged. */
+    nothing: `notReady` is there only for a branch git could read, with work of its own that isn't merged. Of a mark another
+    chat gave, this chat's row says nothing: the work's record does. */
 export function newerWork(group: SessionSpecGroup, trees: readonly SessionWorktreeInfo[]): boolean {
+  if (group.mark?.ended !== undefined) return group.mark.ended;
   const tree = group.mark && treeOf(group, trees), r = tree?.readiness;
   return !!r?.notReady && !r.mark && ![...LANDED, "removed", "dropped"].includes(queueRow(tree!).key);
 }
@@ -326,7 +328,7 @@ export function workView(work: SpecWork, rows: readonly SessionSpecRow[], ctx: W
   const changed = of("settled-changed");
   return {
     sentence: [workSentence(work, ctx, n), changed > 0 && `${changed} changed and reviewed again.`].filter(Boolean).join(" "),
-    ...mainSteps(work, { n, whole: !rowsMissing([work]), unread: landingUnread(ctx.group), marked: mark && { fact: ctx.newer ? `at ${mark.commit}, newer work since` : `at ${mark.commit}`, at: mark.at } }),
+    ...mainSteps(work, { n, whole: !rowsMissing([work]), unread: landingUnread(ctx.group), marked: mark && { fact: `at ${mark.commit}${mark.ended === undefined ? "" : ", by another chat"}${ctx.newer ? ", newer work since" : ""}`, at: mark.at } }),
     ...optionalSteps(work), sections,
     opens: unanswered && !landed ? "differences" : rows.length ? "promises" : work.agreed.state !== "none" ? "agreed" : undefined,
     left: notAnswered(work), ...(note && { note }), reviewOff,

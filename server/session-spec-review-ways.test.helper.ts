@@ -45,6 +45,7 @@ export async function takenOver(t: Target) {
   assert.deepEqual(Object.values(a.entries), Object.values(b.entries));
   // The mark is the work's, so the second chat has it too.
   assert.equal(b.dots, `${START} M● L○ (D○ F○)`);
+  assert.deepEqual([a.facts.marked, b.facts.marked], ["at #", "at #, by another chat"]);
   assert.deepEqual(a.rows, want.rows);
   for (const tab of tabs) {
     const said = await text(await tab.unfold("agreed"));

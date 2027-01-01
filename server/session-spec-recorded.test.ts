@@ -719,6 +719,30 @@ test('two chats on one work: an item for what the other\u2019s reviewer, or the 
   assert.deepEqual(await seen({ kind: 'chat', session: id, name: 'Chat', worker: undefined }), [[['another chat', undefined]], ['Another chat']]);
   assert.deepEqual((await seen({ name: 'Worker 2' }))[0], [['another chat', undefined]], 'the number it has there says nothing here');
 });
+test('marked done by another chat on the work: whether that mark stands is its record\u2019s to say, not this chat\u2019s own row, which never has it', async () => {
+  const it = await chat(['total', 'tax']);
+  await it.chat.call({ op: 'plan' });
+  await it.ann.all();
+  const other = it.s.chat('another-chat'), got = await prepareMark({ root: it.s.root, branch: 'feat/x', commit: SHA, by: other, drafts: [it.s.draft] });
+  assert.ok('id' in got, JSON.stringify(got));
+  await completeMark(got.id);
+  // A new agreed line has no review yet, and takes no mark back.
+  it.s.list([...it.s.lines, 'the fee is shown too']);
+  const says = async () => {
+    const g = { ...(await it.view()).groups[0]!, branch: 'feat/x' }, row = { path: it.s.root, branch: 'feat/x', status: 'active', exists: true, readiness: { state: 'ready', merged: false, notReady: "its chat hasn't marked it done" } } as never;
+    const newer = newerWork(g, [row]), v = workView(g.works![0]!, g.rows, { group: g, endReview: 'on', newer });
+    return [v.sections.find(x => x.key === 'check')!.bar, v.steps.find(x => x.key === 'marked')!.fact];
+  };
+  assert.deepEqual(await says(), [undefined, 'at aaaaaaa, by another chat']);
+  // A worker's own tab: the mark is its chat's, and it has no row to say more.
+  const worker = join(folder, `${it.id}-w.jsonl`);
+  writeFileSync(worker, [{ type: 'session', version: 3, id: `${it.id}-ann`, cwd: it.s.root }, { type: 'custom', customType: 'subagents-worker-session', data: { v: 1, workerId: 'ag_1' } }, MODE].map((l, i) => JSON.stringify(i ? { id: `w${i}`, parentId: i > 1 ? `w${i - 1}` : null, timestamp: new Date(T0).toISOString(), ...l } : l)).join('\n') + '\n');
+  const own = await readSessionSpec(worker, it.deps());
+  assert.ok(own.read === 'ok');
+  assert.deepEqual(own.groups.map(g => [g.mark?.commit, g.mark?.ended]), [['aaaaaaa', undefined]]);
+  await undoMark(got.id, 'new-commit');
+  assert.deepEqual(await says(), [{ done: 4, of: 6 }, 'at aaaaaaa, by another chat, newer work since']);
+});
 test('a stopped worker whose question reached the chat in the team\u2019s own message has no button, whichever message came after it', async () => {
   const it = await begun();
   await result(it, [{ said: 'stopped', line: 'A1', question: 'Which paper?' }]);

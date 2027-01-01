@@ -685,7 +685,9 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const markFor = (said: SaidMark | undefined, draft: string, record: WorkRecord | undefined): SpecMark | undefined => {
     const kept = record?.st?.mark, { wire, covers } = said ?? {};
     if (wire && (!covers || (!record?.st && covers.includes(draft)))) return wire;
-    return kept && (wire?.commit === kept.commit.slice(0, 7) ? wire : { commit: kept.commit.slice(0, 7), at: kept.at });
+    if (kept && wire?.commit === kept.commit.slice(0, 7)) return wire;
+    // This chat's own row knows nothing of a mark another chat gave.
+    return kept && { commit: kept.commit.slice(0, 7), at: kept.at, ...(!isWorker && kept.by.session !== session ? { ended: !!kept.ended } : {}) };
   };
   const saidOf = (group: Group) => group.worked ? marks.newest(group.root, branchOf(group)) : undefined;
   /** The branch's own, for its block: the newest of its works'. */

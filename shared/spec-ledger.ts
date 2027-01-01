@@ -65,7 +65,7 @@ export interface LineBy {
 
 /** What a review was of. Two reviews of one subject are of the same version when `rev` and `files` are the same. */
 export interface SubjectVersion {
-  /** A promise: its id, words and record without `decisions`, `tests` and `openFindings`. A line: its text. The journey: the plan's version and the seq of the counting review of every other subject. */
+  /** A promise: its id, words and record without `decisions`, `tests`, `openFindings`, `authority` and `evidence`. A line: its text. The journey: the plan's version and the seq of the counting review of every other subject. */
   rev: string;
   /** Promise only: a hash of its words alone, to say "words changed". */
   words?: string;

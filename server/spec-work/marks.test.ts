@@ -6,10 +6,10 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import type { Standing } from "../../shared/spec-ledger";
 import { setProjectSessionRoots } from "../paths";
-import { completeMark, forget, linkReplies, markOf, openMarks, prepareMark, recordLanded, standing, undoMark } from "./index";
+import { completeMark, forget, keptDraft, linkReplies, markOf, openMarks, prepareMark, recordLanded, standing, undoMark } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
-import { differs, Hands, pid, Shop } from "./work.test.helper";
+import { differs, Hands, pid, type Rec, Shop } from "./work.test.helper";
 
 const shops: Shop[] = [];
 after(() => { for (const s of shops) s.drop(); dropScratchAgentDir(); });
@@ -194,4 +194,49 @@ test("a chat is there wherever its conversation is, archived and packed ones inc
   assert.deepEqual(await forget(), [], "what was packed can't be read");
   rmSync(store_);
   assert.deepEqual(await forget(), [w.s.work]);
+});
+
+test("relabelled after its review, as a chat is told to before the landing: still reviewed, markable, and a mark holds; what it promises, its kind, links or code list changed: not", async () => {
+  const w = shop(["total", "tax"]), labels = { authority: "accepted", evidence: "reviewed" };
+  w.s.record("total", { authority: "migrated", evidence: "unreviewed" });
+  await w.ready();
+  const pin = async () => { const k = await keptDraft(w.s.work, w.s.root); return k && "rows" in k ? k.rows!.rows.find((r) => r.id === TOTAL)!.pin : assert.fail("no rows"); }, owed = async () => (await w.now()).missing.map((m) => m.subject), was = await pin();
+  w.s.record("total", labels);
+  assert.deepEqual(await owed(), []);
+  const id = idOf(await w.prepare());
+  await completeMark(id);
+  w.s.record("total", { evidence: "verified" });
+  w.s.record("tax", { authority: "accepted" });
+  assert.deepEqual([await markOf(id), (await w.now()).mark?.ended], [{ state: "complete", changed: [] }, undefined]);
+  // The version as a landing names it is the whole record still, labels included, and is kept so.
+  await w.chat.call({ op: "intent", draft: w.s.draft, id: TOTAL, reason: "why" });
+  assert.notEqual(await pin(), was);
+  const before = { ...w.s.words.get("total")!.rec };
+  for (const change of [{ kind: "surface" }, { requires: [pid("tax")] }, { code: ["src/total.ts", "src/tax.ts"] }] as Rec[]) {
+    w.s.record("total", change);
+    assert.ok((await owed()).includes(TOTAL) || "requires" in change, JSON.stringify(change));
+    assert.deepEqual((await markOf(id) as { changed: string[] }).changed, [TOTAL], JSON.stringify(change));
+    assert.equal((await w.now()).subjects.find((s) => s.subject === TOTAL)!.state, "words", JSON.stringify(change));
+    w.s.words.get("total")!.rec = { ...before };
+    w.s.writes();
+    assert.deepEqual(await owed(), []);
+  }
+  w.s.says("total", "The total, said otherwise.");
+  assert.deepEqual(await owed(), [TOTAL, "journey"]);
+});
+
+test("a label alone is no change that could settle a difference, and a label set while a review runs doesn't send the reviewer back", async () => {
+  const w = shop(["total"]);
+  await w.chat.call({ op: "plan" });
+  await w.reviewer.call({ op: "take" });
+  const v = await w.reviewer.begin(TOTAL);
+  w.s.record("total", { evidence: "reviewed" });
+  const [a] = (await w.reviewer.report(v, { result: "differs", found: [differs()] })).match(/find_[\w-]+/g)!;
+  await w.reviewer.all();
+  w.s.says("total", "The total, said otherwise.");
+  await w.chat.call({ op: "again" });
+  w.s.says("total", "The total is shown in words and numbers.");
+  w.s.record("total", { evidence: "verified" });
+  await w.reviewer.call({ op: "take" });
+  await assert.rejects(w.reviewer.reviews(TOTAL, { settled: [a!] }), /Nothing changed since/);
 });

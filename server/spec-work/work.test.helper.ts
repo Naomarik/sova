@@ -9,7 +9,7 @@ import { scratchRoot } from "../test-scratch";
 
 const MANIFEST = JSON.stringify({ formatVersion: 2, claims: CLAIMS_POINTER, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] } });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export interface Rec { code?: string[]; requires?: string[]; decisions?: object[]; openFindings?: string[]; tests?: string[] }
+export interface Rec { code?: string[]; requires?: string[]; decisions?: object[]; openFindings?: string[]; tests?: string[]; authority?: string; evidence?: string; kind?: string }
 /** Every promise is `§shop/<name>` in `claims/shop/<name>.md`; its area is itself, unless its name is "a.b": `§shop.a/b`. */
 export const pid = (name: string) => (name.includes(".") ? `§shop.${name.split(".")[0]}/${name.split(".")[1]}` : `§shop/${name}`);
 const fileOf = (name: string) => `claims/shop/${name.split(".")[0]}`;

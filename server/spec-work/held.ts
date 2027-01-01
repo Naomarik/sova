@@ -15,9 +15,10 @@ export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export const DRAFT_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,120}$/;
 export const draftFolder = (root: string, draft: string) => join(root, ".sova/spec/drafts", draft);
 
-/** What a review of a promise is of: its id, words and record, but for the decisions, tests and open list written on it. */
+/** What a review of a promise is of: its id, words and record, but for the decisions, tests and open list written on it, and
+ * the two labels that say how far it is, which a chat sets after the review. A landing's pin has all of it. */
 export function promiseRev(id: string, text: string | undefined, record: SpecRecord | undefined): string {
-  const { openFindings: _, ...rest } = record ?? {};
+  const { openFindings: _, authority: _a, evidence: _e, ...rest } = record ?? {};
   return sha(JSON.stringify([id, text ?? null, record ? canonBehavior(rest) : null]));
 }
 export const lineRev = (text: string) => sha(JSON.stringify(["line", text]));

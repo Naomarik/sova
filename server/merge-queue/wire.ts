@@ -12,7 +12,7 @@ import { type IngestDeps, startIngest } from "./ingest";
 import { liveReorderCheck, liveTypedCheck } from "./typed-check";
 import { setLandingNoteSource, setMergeCardNoteSource } from "./card-note";
 import { MergeCards } from "./cards";
-import { MergeFailure, MergeQueues } from "./queue";
+import { marksShown, MergeFailure, MergeQueues } from "./queue";
 import { merger, recordedRoots } from "./routes";
 import { countBetween, realGit, revParse, worktreesOf } from "./guard";
 import { canonical } from "../../pi-config/extensions/worktrees/state.ts";
@@ -1282,7 +1282,7 @@ export async function startMergeQueue(
       const r = readinessReading(path);
       if (!r.known) return;
       const trees = r.value?.trees ?? [];
-      const key = JSON.stringify(trees.map((t) => [t.path, t.mark?.commit ?? "", t.mark?.unchecked ?? "", t.notReady ?? ""]));
+      const key = marksShown(trees);
       if (markKeys.get(path) === key) return;
       markKeys.delete(path);
       markKeys.set(path, key);

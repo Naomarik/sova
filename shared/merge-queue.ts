@@ -1414,7 +1414,7 @@ export interface MergeReady {
   /** A setup branch: its dry run at this commit (Land runs it first when it hasn't passed). Additive. */
   dryRun?: BranchDryRun;
   /** Its chat's done mark, while it holds for this commit (WorktreeReadiness.mark): marked rows are listed first. Additive. */
-  mark?: { commit: string; at: number; unchecked?: string };
+  mark?: { commit: string; at: number; unchecked?: string; reviewed?: import("./spec-ledger").MarkCounts };
   /** Why it isn't Ready to land, as its chat's last reading says (WorktreeReadiness.notReady). Additive. */
   notReady?: string;
 }

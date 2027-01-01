@@ -67,6 +67,7 @@ import { regenerableBetween } from "./regenerate";
 import { kitChangedBy, kitHashAt } from "./review-kit";
 import { squashes } from "./run";
 import { countRestart, decisionAnsweredEvent, noticeEvent, pauseEvent, restartCauseOf, runEndedEvent, stepEnded, stepEvent } from "./activity";
+import type { WorktreeReadiness } from "../../shared/protocol";
 import { HOOK_TIMEOUT_MAX, parseDefinition, type ProjectDef, remoteOf } from "../../shared/project-contract";
 import type { ChecksOf, EstimateRun, RunInput, RunMerge, RunOutcome, ThreadEvent, WakeThread } from "./contract";
 import { branchRows, branchTips, type BranchRow, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, type Worktree, worktreesNow, worktreesOf } from "./guard";
@@ -317,7 +318,7 @@ export interface QueueDeps {
   ownerOf?: (root: string, branch: string, worktree: string | undefined) => Promise<string | { session: string; archived?: boolean } | null>;
   /** A worktree's mark and why it isn't Ready to land, as its owning chat's last readiness reading has them (never a
    *  fresh read; merge-readiness.ts WorktreeReadiness.mark / notReady). Absent or undefined: none known. */
-  treeReading?: (worktree: string) => Promise<{ mark?: { commit: string; at: number; unchecked?: string; carried?: true }; notReady?: string; landingCommit?: string } | undefined>;
+  treeReading?: (worktree: string) => Promise<{ mark?: WorktreeReadiness["mark"]; notReady?: string; landingCommit?: string } | undefined>;
   /** The worktree's spec drafts hash (server/spec-drafts-state.ts draftsHash). */
   draftsHash?: (dir: string) => { hash: string; names: string[]; each?: Record<string, string> } | undefined;
   /** Sova's docs check of a worktree's drafts at a commit (server/docs-preview.ts previewDocs, cached by tree, commit
@@ -498,6 +499,10 @@ export const agentsHoldFor = (
   trialNow: MergeQueueView["trialNow"],
   hold: AgentCpuHold | null,
 ): AgentCpuHold | null => (v.current || trialNow ? hold : null);
+
+/** What the Ready list's rows say of their chats' marks (withMarks), as one key: the lists are sent again once it changed. */
+export const marksShown = (trees: readonly Pick<WorktreeReadiness, "path" | "mark" | "notReady">[]): string =>
+  JSON.stringify(trees.map((t) => [t.path, t.mark?.commit ?? "", t.mark?.unchecked ?? "", t.mark?.reviewed ?? "", t.notReady ?? ""]));
 
 /** A reorder in words: "feat/b now lands before feat/a" (one pair swapped), else the new order. */
 export function reorderWords(before: readonly string[], after: readonly string[]): string {
@@ -1845,7 +1850,7 @@ export class ProjectQueue {
         const t = await read(r.worktree).catch(() => undefined);
         // A mark counts for this row only at its tip: set there, or carried to a head the reading read Ready to land at.
         const holds = !!t?.mark && (t.mark.commit === r.commit || (!!t.mark.carried && t.landingCommit === r.commit));
-        const mark = holds && t?.mark ? { commit: t.mark.commit, at: t.mark.at, ...(t.mark.unchecked ? { unchecked: t.mark.unchecked } : {}) } : undefined;
+        const mark = holds && t?.mark ? { commit: t.mark.commit, at: t.mark.at, ...(t.mark.unchecked ? { unchecked: t.mark.unchecked } : {}), ...(t.mark.reviewed ? { reviewed: t.mark.reviewed } : {}) } : undefined;
         const { mark: _m, notReady: _n, ...rest } = r;
         return { ...rest, ...(mark ? { mark } : {}), ...(t?.notReady ? { notReady: t.notReady } : {}) };
       }),

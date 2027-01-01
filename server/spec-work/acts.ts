@@ -7,7 +7,7 @@ import { SENT_MARKERS } from "../../pi-config/extensions/worktrees/landing.ts";
 import { decisionTextProblem } from "../../pi-config/extensions/spec/core/fields.mjs";
 import { stateWords } from "./answers";
 import { Desk, isMine, type Known, type Place, placeOf, reachOf, Refused, refuse, rootsFor } from "./desk";
-import { fold, lastOf, onHeading, roundOf } from "./fold";
+import { fold, type Folded, lastOf, onHeading, roundOf } from "./fold";
 import { draftIdentity, officialPromise } from "./held";
 import { sessions } from "./sessions";
 import { isChoice, settled } from "./standing";
@@ -106,20 +106,26 @@ export const withdraw = (caller: LedgerCaller, call: Of<"withdraw">) => ends(cal
 export async function intent(caller: LedgerCaller, call: Of<"intent">): Promise<string> {
   const why = call.reason.trim(), authored = call.authored ? { authored: true as const } : {};
   if (!why) refuse("Say in reason why its words changed.");
+  /** The same said before of this version: nothing more is saved. What was said since stands, unless it is meant anew. */
+  const given = (f: Folded, root: string, pin: string): string | undefined => {
+    const mine = f.intents.filter((i) => i.promise === call.id && i.root === root && i.by.session === caller.session), had = lastOf(mine, (i) => i.pin === pin && i.why === why && !!i.authored === !!call.authored), last = mine.at(-1)!;
+    return !had || (had !== last && call.again) ? undefined : had === last ? "" : `You recorded just this before, so nothing was added. You recorded something newer since, which stands: "${last.why}"\n${ANEW}`;
+  };
   if (call.draft === undefined) {
     const root = rootsFor(caller, call.root)[0]!, work = officialWork(caller.chat), p = officialPromise(root, call.id);
     if (!p) refuse(`There is no promise ${call.id} in the spec of ${root}. For one in a draft, name the draft.`);
-    await store.locked([work], () => {
-      const got = store.read(work), had = got && "lines" in got ? lastOf(fold(got.lines).intents, (i) => i.promise === call.id && i.root === root && i.by.session === caller.session) : undefined;
-      if (!(had && had.pin === p!.rev && had.why === why && !!had.authored === !!call.authored)) store.append(work, { kind: "intent", root, promise: call.id, pin: p!.rev, ...authored, why }, byOf(caller), { draft: "" });
+    const had = await store.locked([work], () => {
+      const got = store.read(work), had = given(fold(got && "lines" in got ? got.lines : []), root, p!.rev);
+      if (had === undefined) store.append(work, { kind: "intent", root, promise: call.id, pin: p!.rev, ...authored, why }, byOf(caller), { draft: "" });
+      return had;
     });
-    return "Saved for the official promise. For a change in a draft, name the draft.";
+    return had || "Saved for the official promise. For a change in a draft, name the draft.";
   }
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
     const p = d.held.promises.find((x) => x.id === call.id) ?? refuse(`${d.place.draft} doesn't change ${call.id}.`), pin = p.pin ?? p.rev;
-    const had = lastOf(d.f.intents, (i) => i.promise === p.id && i.root === d.place.root && i.by.session === caller.session);
-    if (!(had && had.pin === pin && had.why === why && !!had.authored === !!call.authored)) d.add({ kind: "intent", root: d.place.root, promise: p.id, pin, ...authored, why });
-    return `Saved: why ${p.id} changed. It is no review.`;
+    const had = given(d.f, d.place.root, pin);
+    if (had === undefined) d.add({ kind: "intent", root: d.place.root, promise: p.id, pin, ...authored, why });
+    return had || `Saved: why ${p.id} changed. It is no review.`;
   });
 }
 

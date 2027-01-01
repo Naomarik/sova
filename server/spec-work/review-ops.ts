@@ -446,22 +446,24 @@ interface Saving {
 }
 async function saves(o: Saving): Promise<string> {
   const { r, b, call, caller, work } = o, f = r.f, { subject } = b, verdict = call.result, still = call.still ?? [], gone = call.settled ?? [], never = (call.mistaken ?? []).map((m) => ({ find: m.difference, why: m.why.trim() }));
+  // Saved already, it is read as it was said then: what it names may be gone since, and is no reason to refuse it.
+  const before = f.reported.get(b.seq), anew = before === undefined;
   const found = (call.found ?? []).map((x): Omit<Finding, "id"> => {
     const line = x.line?.trim() || (isLine(subject) ? subject : undefined), about = x.about?.trim(), other = x.with?.trim();
-    if (line && !o.lineOf(line) && line !== subject) refuse(`The agreed list has no line ${line} that stands.`);
+    if (anew && line && !o.lineOf(line) && line !== subject) refuse(`The agreed list has no line ${line} that stands.`);
     if (about && subject.startsWith("§") && about !== subject) refuse(`You are reviewing ${subject}: a difference about ${about} belongs in its own review, or name it in with.`);
-    for (const p of [about, other]) if (p && o.promiseOf && !o.promiseOf(p)) refuse(`There is no promise ${p} in this draft.`);
-    const home = x.kind === "choice" ? undefined : o.home(about);
+    for (const p of [about, other]) if (anew && p && o.promiseOf && !o.promiseOf(p)) refuse(`There is no promise ${p} in this draft.`);
+    const home = !anew || x.kind === "choice" ? undefined : o.home(about);
     return { kind: x.kind, ...(line ? { line } : {}), ...(about && about !== subject ? { about } : {}), ...(other ? { with: other } : {}), ...(home ? { home, ...(o.decides(home) ? {} : { undecided: true as const }) } : {}), agreed: x.agreed.trim(), built: x.built.trim(), why: x.why.trim(), ...(x.cost?.trim() ? { cost: x.cost.trim() } : {}) };
   });
   const links = call.links?.map((n) => {
     if (subject !== JOURNEY) refuse("Links are named when the journey is reported.");
-    const plan = planOf(f, b.root), l = plan?.links[Number(/^L(\d+)$/.exec(n.trim())?.[1] ?? 0) - 1];
+    const plan = lastOf(f.plans, (p) => p.root === b.root && (anew || p.seq < before)), l = plan?.links[Number(/^L(\d+)$/.exec(n.trim())?.[1] ?? 0) - 1];
     return l && crossed(plan!).some(([x, y]) => x === l[0] && y === l[1]) ? l : refuse(`${n} is no link that crosses groups.`);
   });
-  const before = f.reported.get(b.seq), bare = (l: Omit<Finding, "id"> & { id?: string }) => { const { id: _, ...rest } = l; return rest; };
+  const bare = (l: Omit<Finding, "id"> & { id?: string }) => { const { id: _, home: _h, undecided: _u, ...rest } = l; return rest; };
   const says = (l: Pick<LineOf<"review">, "verdict" | "why" | "tried" | "links"> & { found: readonly Omit<Finding, "id">[]; still: readonly string[]; settled: readonly string[]; never: readonly { find: string; why: string }[] }) => JSON.stringify([l.verdict, l.why ?? "", l.tried, l.found.map(bare), [...l.still].sort(), [...l.settled].sort(), l.links ?? [], l.never.map((x) => [x.find, x.why]).sort()]);
-  if (before !== undefined) {
+  if (!anew) {
     const l = f.reviews.find((x) => x.line.seq === before)!.line;
     if (says({ ...l, still: l.still.map((x) => x.find), settled: l.settled.map((x) => x.find), never: l.mistaken ?? [] }) !== says({ verdict, ...(call.why?.trim() ? { why: call.why.trim() } : {}), tried: call.tried, found, still, settled: gone, never, links })) refuse(`Version ${call.version.trim()} is of ${nameOf(subject)}, which has its result: ${SAID[l.verdict]}. To report another one, use the version its own begin gave you. ${caller.seat ? "This result stands." : `To change this result, begin ${nameOf(subject)} again.`}`);
     return savedWords(o, l);

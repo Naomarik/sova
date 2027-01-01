@@ -254,4 +254,14 @@ test("a reason is of the version it was given for, once; it is no review", async
   assert.notEqual(s.reasons[0]!.pin, s.reasons[2]!.pin);
   assert.equal(s.subjects[0]!.state, "never");
   assert.match(await w.ann.call({ op: "intent", id: TOTAL, reason: "Why." }), /official promise/);
+  // Sent again after another reason, it is no newer one unless that is meant.
+  for (const at of [{ draft: w.s.draft }, {}]) {
+    const one: ReviewCall = { op: "intent", id: TOTAL, reason: "First.", ...at }, reasons = async () => (at.draft ? (await w.now()).reasons : []).map((r) => r.why).slice(-3);
+    await w.ann.call(one);
+    await w.ann.call({ ...one, reason: "Second." });
+    assert.match(await w.ann.call(one), /nothing was added[^]*newer since, which stands: "Second\."[^]*again: true/);
+    if (at.draft) assert.deepEqual(await reasons(), ["It was agreed.", "First.", "Second."]);
+    assert.match(await w.ann.call({ ...one, again: true }), /^Saved/);
+    if (at.draft) assert.deepEqual(await reasons(), ["First.", "Second.", "First."]);
+  }
 });

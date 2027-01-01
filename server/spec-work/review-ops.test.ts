@@ -86,6 +86,38 @@ test("the same call again answers what was saved; another result for one version
   assert.equal(twice[0], twice[1]);
 });
 
+const kinds = (w: ReturnType<typeof shop>, kind: string) => w.lines().filter((l) => l.kind === kind).length;
+test("a saved result sent again is answered as saved, also where the list, its promises or the division are others since", async () => {
+  const w = shop(["total", "tax"], { lines: ["one", "two"] });
+  await w.chat.call({ op: "plan" });
+  await w.alone.call({ op: "take" });
+  const v = await w.alone.begin(TOTAL), said = { result: "differs" as const, found: [differs({ line: "A2", with: TAX })] }, first = await w.alone.report(v, said), had = kinds(w, "review"), [find] = first.match(/find_[\w-]+/g)!;
+  const same = async (when: string) => { assert.match(await w.alone.report(v, said), new RegExp(`^Saved: ${TOTAL} differs\\.[^]*${find}`), when); assert.equal(kinds(w, "review"), had, when); };
+  w.s.list(["one", "two"].slice(0, 1));
+  await same("the line it names is gone");
+  w.s.says("total", null);
+  await same("the work removes the promise, so what was found has another home");
+  w.s.words.delete("tax");
+  w.s.writes();
+  await same("the other promise it names is gone");
+  await refused(w.alone.report(v), /This result stands/);
+});
+
+test("the journey's result sent again after the groups changed is of the links it named then", async () => {
+  const names = many(12), w = shop(names, { rec: Object.fromEntries(names.map((x, i) => [x, { code: [`src/${x}.ts`], ...(i === 11 ? { requires: [pid(names[0]!)] } : {}) }])) });
+  await w.chat.call({ op: "plan" });
+  const lead = w.seat("lead", "coordinator"), end = w.seat("end", "last");
+  await lead.call({ op: "settle", move: [{ ids: [pid(names[11]!)], to: "alone" }] });
+  await w.seat("r1").all();
+  await end.call({ op: "take" });
+  for (const l of w.s.lines.map((_, i) => `A${i + 1}`)) await end.reviews(l).catch(() => []);
+  const v = await end.begin("journey"), first = await end.report(v, { links: ["L1"] });
+  await lead.call({ op: "settle", move: [{ ids: [pid(names[11]!)], to: (await w.now()).plan!.groups.find((g) => g.promises.includes(pid(names[0]!)))!.g }] });
+  const had = kinds(w, "review");
+  assert.equal((await end.report(v, { links: ["L1"] })).split("\n")[0], first.split("\n")[0]);
+  assert.equal(kinds(w, "review"), had);
+});
+
 test("words, the record or code that changed since begin: begin again. A decision or a new commit alone: not", async () => {
   const w = shop(["total"]);
   await w.chat.call({ op: "plan" });

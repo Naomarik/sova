@@ -312,7 +312,7 @@ export type ReviewOp =
   | { op: "result"; results: { id: string; result: ResultSaid; part?: string; question?: string; line?: string; fixes?: string }[]; /** The same as it said before, meant anew. */ again?: boolean }
   | { op: "nobody"; id: string; why: string; again?: boolean }
   | { op: "withdraw"; question: string }
-  | { op: "intent"; id: string; reason: string; authored?: boolean };
+  | { op: "intent"; id: string; reason: string; authored?: boolean; again?: boolean };
 export type ReviewOpName = ReviewOp["op"];
 export type ReviewCall = ReviewOp & { root?: string; draft?: string };
 

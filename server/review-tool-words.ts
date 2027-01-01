@@ -24,7 +24,7 @@ const OPS: { [K in ReviewOpName]: { says: string; needs?: Fields<K>[]; takes?: F
   result: { says: "what you finished of each promise you built, or the fix of a difference", needs: ["results"], takes: ["again", "draft", "root"] },
   nobody: { says: "a promise nobody can take, with why: a question for the user", needs: ["id", "why"], takes: ["again", "draft", "root"] },
   withdraw: { says: "your question no longer needs an answer", needs: ["question"], takes: ["draft", "root"] },
-  intent: { says: "why a promise's words were changed in a draft", needs: ["id", "reason"], takes: ["authored", "draft", "root"] },
+  intent: { says: "why a promise's words were changed in a draft", needs: ["id", "reason"], takes: ["authored", "again", "draft", "root"] },
 };
 
 /** What each caller is offered, in the order it uses them. */

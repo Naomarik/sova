@@ -155,7 +155,7 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
       f.results = f.results.filter((r) => !(mine(r) && named.has(r.promise ?? r.line)));
       line.items.forEach((item, i) => {
         f.results.push({ ...item, seq: line.seq, at: line.at, by: line.by, root: line.root });
-        if (item.said === "stopped") f.asked.set(`${line.seq}.${i}`, { id: `${line.seq}.${i}`, kind: "stopped", ...(item.promise ? { promise: item.promise } : {}), ...(item.line ? { line: item.line } : {}), text: item.question ?? "", at: line.at, by: line.by });
+        if (item.said === "stopped" && !item.asked) f.asked.set(`${line.seq}.${i}`, { id: `${line.seq}.${i}`, kind: "stopped", ...(item.promise ? { promise: item.promise } : {}), ...(item.line ? { line: item.line } : {}), text: item.question ?? "", at: line.at, by: line.by });
         // `part` is of the promise; the difference it names is mended either way.
         if (item.fixes && item.said === "met") fixed(line, item.fixes);
       });

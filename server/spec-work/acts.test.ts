@@ -90,6 +90,47 @@ test("a batch sent again after something else was said: one question, which its 
   assert.deepEqual((await w.now()).questions, []);
 });
 
+test("a stop that comes again in another call is told from a second question by the number it gives, never by its words", async () => {
+  const w = shop(["total", "tax"]), stop = (question: string, id = TOTAL, more = {}) => ({ id, result: "stopped" as const, question, ...more }), met = { id: TAX, result: "met" as const };
+  const ask = (...results: (ReturnType<typeof stop> | typeof met)[]): ReviewCall => ({ op: "result", results }), anew = (c: ReviewCall) => ({ ...c, again: true }) as ReviewCall;
+  const asked = (said: string) => [...said.matchAll(/is (\d+\.\d+)\. It stays open/g)].map((m) => m[1]!), open = async () => (await w.now()).questions.map((q) => q.id), total = async () => (await w.now()).results.find((r) => r.promise === TOTAL)?.said;
+  const [id] = asked(await w.ann.call(ask(stop("Which rate?")))), no = id!.replace(".", "\\.");
+  // All it has so far, sent again with one more: in the same words or others, in any order, alone with a line of the list.
+  const n = w.lines().length, both = new RegExp(`${TOTAL} before: question ${no} \\("Which rate\\?", open\\).*"${no}".*again: true`, "s");
+  for (const c of [ask(stop("Which rate?"), met), ask(met, stop("Which rate?")), ask(stop("What is the rate, then?"))]) await refused(w.ann.call(c), both);
+  assert.equal(w.lines().length, n);
+  // By its number it is that one, and the promise reads stopped.
+  await w.ann.call({ op: "result", results: [{ id: TOTAL, result: "met" }] });
+  const again = ask(stop(id!), met), said = await w.ann.call(again);
+  assert.deepEqual([asked(said), await open(), await total()], [[id], [id], "stopped"]);
+  assert.equal(await w.ann.call(again), said, "and sent again");
+  // A second question on the same promise, beside the first one.
+  const more = ask(stop(id!), stop("And from which day?")), [, second] = asked(await w.ann.call(anew(more)));
+  assert.deepEqual(await open(), [id, second]);
+  await w.ann.call(anew(more));
+  assert.deepEqual(await open(), [id, second], "that call again asks nothing more");
+  // Another worker's own question on it is its own.
+  const [bens] = asked(await w.ben.call(ask(stop("Which rate?"))));
+  assert.deepEqual(await open(), [id, second, bens]);
+  for (const q of [id!, second!, bens!]) await w.chat.call({ op: "question_answered", question: q });
+  await refused(w.ann.call(ask(stop("Which rate?"), { ...met, result: "partly" } as never)), new RegExp(`question ${no} \\("Which rate\\?", answered\\), question ${second!.replace(".", "\\.")} `));
+  assert.match(await w.ann.call(ask(stop(id!), { ...met, result: "partly" } as never)), new RegExp(`Question ${no}, about ${TOTAL}, was answered`));
+  assert.deepEqual([await open(), await total()], [[], "stopped"]);
+  const next = w.as({ ...w.ann.who, session: "ann-2", took: [w.ann.who.session] });
+  await refused(next.call(ask(stop("Which rate?"))), /before: question/);
+  // A number that is no question of this worker's on this.
+  await refused(w.ann.call(ask(stop(bens!))), /is Ben's/);
+  await refused(w.ann.call(ask(stop(id!, TAX))), new RegExp(`Question ${no} is about ${TOTAL}, not ${TAX}`));
+  await refused(w.ann.call(ask(stop("99.0"))), /no question 99\.0/);
+  // One on a line of the list, and one on a promise because of that line.
+  const [line] = asked(await w.ann.call(ask(stop("May it round?", "A1"))));
+  await refused(w.ann.call(ask(stop("May it round?", TAX, { line: "A1" }))), new RegExp(`question ${line!.replace(".", "\\.")} `));
+  // Later work that took the name: the number of an earlier work's question is none of its own.
+  w.s.removes();
+  shops.push(new Shop(["total"], { root: w.s.root, draft: w.s.draft, work: `wk_later${n}-0001` }));
+  for (const q of [id!, `${w.s.work}:${id}`]) await refused(w.ann.call(ask(stop(q))), new RegExp(`Question ${w.s.work}:${no} is of earlier work`));
+});
+
 test("a promise nobody can take is a question of the coordinator's, and of no plain worker's", async () => {
   const w = shop(["total"]), lead = w.as({ ...w.ann.who, coordinator: true }), call: ReviewCall = { op: "nobody", id: TOTAL, why: "Nobody here knows it." };
   await refused(w.ann.call(call), /can't use nobody/);

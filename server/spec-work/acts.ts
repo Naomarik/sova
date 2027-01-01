@@ -23,21 +23,27 @@ export const onCard = (k: Known): boolean => { const r = roundOf(k.x); return r.
 
 export async function result(caller: LedgerCaller, call: Of<"result">): Promise<string> {
   if (!call.results.length) refuse("Name at least one result.");
-  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+  const place = await placeOf(caller, call), told = new Map<string, { id: string; work: WorkId }>();
+  for (const r of call.results) { const q = r.question?.trim(); if (q && NUMBER.test(q)) { const at = await askedIn(caller, { question: q, draft: place.draft, root: place.root }); told.set(q, { id: at.id, work: at.place.work! }); } }
+  return Desk.at(caller, place, async (d) => {
     const isLine = (id: string) => /^A\d+$/.test(id), agreed = (x: string) => d.held.lines.some((l) => l.id === x), round = (id: string) => { const k = d.known(id.trim()); return k && { find: k.x.finding.id, round: roundOf(k.x).n }; };
     const items = call.results.map((r): ResultItem => {
-      const id = r.id?.trim() ?? "", line = r.line?.trim(), fixes = r.fixes ? round(r.fixes) : undefined;
-      return { ...(isLine(id) ? { line: id } : { promise: id }), said: r.result, ...(r.part?.trim() ? { part: r.part.trim() } : {}), ...(r.question?.trim() ? { question: r.question.trim() } : {}), ...(line ? { line } : {}), ...(fixes ? { fixes } : {}) };
+      const id = r.id?.trim() ?? "", line = r.line?.trim(), fixes = r.fixes ? round(r.fixes) : undefined, question = r.question?.trim(), asked = question ? told.get(question) : undefined;
+      if (asked && asked.work !== d.place.work) refuse(`Question ${asked.work}:${asked.id} is of earlier work, not of this. Say in question what you ask now.`);
+      return { ...(isLine(id) ? { line: id } : { promise: id }), said: r.result, ...(r.part?.trim() ? { part: r.part.trim() } : {}), ...(asked ? { asked: asked.id } : question ? { question } : {}), ...(line ? { line } : {}), ...(fixes ? { fixes } : {}) };
     });
     const number = items.some((i) => i.said === "stopped") ? await numberIn(caller, d.place.work) : String;
-    const said = (l: LineOf<"result">) => [`Saved: ${l.items.map(saying).join(", ")}.`, ...l.items.flatMap((i, n) => (i.said === "stopped" ? [`Your question about ${i.promise ?? i.line} is ${number(`${l.seq}.${n}`)}. It stays open until the user answers it or you withdraw it.`] : []))].join("\n");
+    const said = (l: LineOf<"result">) => [`Saved: ${l.items.map(saying).join(", ")}.`, ...l.items.flatMap((i, n) => {
+      const about = i.promise ?? i.line, id = askedBy(i, l, n), over = d.f.asked.get(id)?.ended;
+      return i.said !== "stopped" ? [] : over ? [`Question ${number(id)}, about ${about}, was ${over.how}: it isn't asked again.`] : [`Your question about ${about} is ${number(id)}. It stays open until the user answers it or you withdraw it.`];
+    })].join("\n");
     // The very same said before: nothing is saved twice. A fix is another one where the difference was given out anew since.
     const mine = d.f.resultLines.filter((l) => l.by.session === caller.session && l.root === d.place.root), had = lastOf(mine, (l) => JSON.stringify(l.items) === JSON.stringify(items));
     // Each record counts its own lines: an earlier work's has the line that told it of this very result.
     const anew = ({ find }: FindingRound) => { const k = d.known(find)!, at = k.work === d.place.work ? had!.seq : [...k.from.from.values()].find((l) => l.work === d.place.work && l.line === had!.seq)?.seq; return at !== undefined && (roundOf(k.x).sent?.seq ?? 0) > at; };
     if (had && !items.some((i) => i.fixes && anew(i.fixes))) {
       const names = new Set(items.map((i) => i.promise ?? i.line)), now = d.f.results.filter((r) => r.by.session === caller.session && r.root === d.place.root && names.has(r.promise ?? r.line) && r.seq > had.seq);
-      const over = had.items.flatMap((i, n) => (i.said === "stopped" ? d.f.asked.get(`${had.seq}.${n}`) ?? [] : [])).filter((q) => q.ended);
+      const over = had.items.flatMap((i, n) => (i.said === "stopped" ? d.f.asked.get(askedBy(i, had, n)) ?? [] : [])).filter((q) => q.ended);
       if (!now.length && !over.length) return said(had);
       if (!call.again) return [
         "You recorded just this before, so nothing was added.", ...(now.length ? [`You recorded something newer since, which stands: ${now.map(saying).join(", ")}.`] : []), ...over.map((q) => `Question ${number(q.id)} was ${q.ended!.how}.`), ANEW,
@@ -49,19 +55,32 @@ export async function result(caller: LedgerCaller, call: Of<"result">): Promise<
       const k = r.fixes ? theDifference(d, r.fixes) : undefined, back = !!k && [k.x.subject, k.x.finding.home, k.x.finding.about].includes(id);
       if (isLine(id) ? !stopped || !agreed(id) : !back && !d.held.promises.some((p) => p.id === id)) refuse(isLine(id) ? (agreed(id) ? `A result is of a promise; only stopped can be about ${id} alone.` : `The agreed list has no line ${id} that stands.`) : `${d.place.draft} doesn't change ${id || "a promise with no id"}.`);
       if (i.line && !agreed(i.line)) refuse(`The agreed list has no line ${i.line} that stands.`);
-      if (stopped && !i.question) refuse(`Say in question what you ask about ${id}.`);
-      if (!stopped && (i.question || i.line)) refuse("question and line go with stopped alone.");
+      if (stopped && !i.question && !i.asked) refuse(`Say in question what you ask about ${id}.`);
+      if (!stopped && (i.question || i.asked || i.line)) refuse("question and line go with stopped alone.");
+      const q = i.asked && d.f.asked.get(i.asked);
+      if (q && (q.kind !== "stopped" || !mineOf(caller).has(q.by.session ?? ""))) refuse(`Question ${number(q.id)} is ${q.by.name ?? "another worker"}'s, not yours. Say in question what you ask.`);
+      if (q && !sameSubject(q, i)) refuse(`Question ${number(q.id)} is about ${q.promise ?? q.line}, not ${id}.`);
       if (k) {
         const { sent } = roundOf(k.x);
         if (settled(d.state(k))) refuse(`${r.fixes} is settled already.`);
         if (!sent || !mineOf(caller).has(sent.to)) refuse(sent ? `${r.fixes} was given to ${sent.name}, not to you.` : `${r.fixes} wasn't given to anyone. The chat records who has it first.`);
       }
     }
+    // Whether it is one of those or one more, its words don't say: the worker does.
+    const before = call.again ? [] : items.flatMap((i) => { const had = i.question ? [...d.f.asked.values()].filter((q) => q.kind === "stopped" && mineOf(caller).has(q.by.session ?? "") && sameSubject(q, i)) : []; return had.length ? [{ about: i.promise ?? i.line, had }] : []; });
+    if (before.length) refuse([
+      ...before.map(({ about, had }) => `You asked about ${about} before: ${had.map((q) => `question ${number(q.id)} ("${q.text}", ${q.ended?.how ?? "open"})`).join(", ")}.`),
+      `If it is that question, make the call again with its number in question, in place of the words: "${number(before[0]!.had.at(-1)!.id)}". If it is one more, keep the words and add again: true. A call can have both: the number for the one, the words and again: true for the other.`,
+    ].join("\n"));
     const line = d.add({ kind: "result", root: d.place.root, items }) as LineOf<"result">;
     d.tell();
     return said(line);
   }, { reach: reachOf(caller, call.results.flatMap((r) => r.fixes ?? [])) });
 }
+/** A question's number, alone or with its work. */
+const NUMBER = /^(?:wk_[\w-]+:)?\d+\.\d+$/;
+const askedBy = (i: ResultItem, l: { seq: number }, n: number): string => i.asked ?? `${l.seq}.${n}`;
+const sameSubject = (q: { promise?: string; line?: string }, i: ResultItem): boolean => (!!i.promise && q.promise === i.promise) || (!!i.line && q.line === i.line);
 const saying = (i: ResultItem) => `${i.promise ?? i.line} ${i.said}${i.part ? ` (${i.part})` : ""}`;
 const ANEW = "To record it once more all the same, make this call with again: true.";
 

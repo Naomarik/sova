@@ -260,6 +260,8 @@ export interface ResultItem {
   part?: string;
   /** stopped only. */
   question?: string;
+  /** stopped only, in place of question: the one it asked before, by its number. It is no new one. */
+  asked?: string;
   /** stopped only: the agreed line, when it is about one. */
   line?: string;
   /** It is the fix of this difference, in this round. Only `met` makes it fixed. */

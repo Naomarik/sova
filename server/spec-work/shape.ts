@@ -26,7 +26,7 @@ const SHAPES: { [K in LedgerFact["kind"]]: Is } = {
   files: has({ fh: str, files: map(or(str, none)) }),
   begin: has({ root: str, subject: str, draft: maybe(str), assign: maybe(num), version, saw: list(has({ ...at, fix: maybe(num) })) }),
   review: has({ begin: num, verdict: one("matches", "differs", "unchecked"), why: maybe(str), tried: list(has({ what: str })), found: list(finding), still: rounds, settled: rounds, mistaken: maybe(list(has({ ...at, why: str }))), moves: maybe(yes), links: maybe(list(pair)) }),
-  result: has({ root: str, items: list(has({ promise: maybe(str), line: maybe(str), said: one("met", "partly", "not-met", "stopped"), part: maybe(str), question: maybe(str), fixes: maybe(has(at)) })) }),
+  result: has({ root: str, items: list(has({ promise: maybe(str), line: maybe(str), said: one("met", "partly", "not-met", "stopped"), part: maybe(str), question: maybe(str), asked: maybe(str), fixes: maybe(has(at)) })) }),
   nobody: has({ root: str, promise: str, why: str }),
   "ask-end": has({ ask: str, how: one("answered", "withdrawn") }),
   intent: has({ root: str, promise: str, pin: maybe(str), why: str }),
@@ -57,6 +57,7 @@ export function wrongWith(line: LedgerLine, before: readonly LedgerLine[]): stri
     case "release": return points(line.assign, "assign");
     case "review": return points(line.begin, "begin");
     case "ask-end": return points(Number.parseInt(line.ask, 10), "result", "nobody");
+    case "result": return line.items.map((i) => (i.asked === undefined ? undefined : points(Number.parseInt(i.asked, 10), "result"))).find(Boolean);
     case "reply": return points(line.of, "mark", "answer");
     case "begin": {
       const { files } = line.version;

@@ -87,14 +87,14 @@ const FIELDS = {
   questions: list(shape({ difference: text(), ask: text("The question as you put it to the user, on one line. An accept publishes it in the spec: no quotation marks, ids or home paths. Left out, the spec gets a plain question.") }, ["difference"])),
   answers: list(shape({ difference: text(), choice: one(["accept", "change"]), text: text("The answer, as they said it."), released: { type: "boolean", description: "It may be acted on." } }, ["difference", "choice", "text"])),
   message: text("The user's message, when it isn't their newest."),
-  question: text("The question's id."),
+  question: text("The question's number, as it was given: \"4.0\", or with its work, \"wk_…:4.0\"."),
   results: list(
     shape(
       {
         id: text("The promise; for stopped also an agreed line (\"A3\")."),
         result: one(["met", "partly", "not-met", "stopped"]),
         part: text("Which part, when the whole promise wasn't yours."),
-        question: text("stopped: what you ask."),
+        question: text("stopped: what you ask. For a question you asked before: its number instead, as you were given it (\"4.0\")."),
         line: text("stopped: the agreed line it is about."),
         fixes: text("The difference this fixes: find_…"),
       },
@@ -102,7 +102,7 @@ const FIELDS = {
     ),
     "One entry each. All your parts of one promise go in one call.",
   ),
-  again: { type: "boolean", description: "True only to record once more what you said before, after something newer." },
+  again: { type: "boolean", description: "True only to record once more what you said before, after something newer, or to ask one more question on the same promise." },
   reason: text("In a sentence, with no paths, private text or ids."),
   authored: { type: "boolean", description: "True only when you made this exact change yourself." },
 } satisfies Record<string, object>;

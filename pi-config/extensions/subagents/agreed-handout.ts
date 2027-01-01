@@ -147,7 +147,7 @@ const reportRule = (reports: readonly string[]): string => [
 /** Its results as facts, promise by promise: nothing reads them from the report. */
 const RESULT_RULE = [
 	"**Record what you finished**, as each part is done, with `spec_review {\"op\": \"result\", \"results\": [{\"id\": \"§a.b/c\", \"result\": \"met\"}]}`; one call can hold several.",
-	"`result` is `met`, `partly`, `not-met` or `stopped`. When only part of a promise was yours, say which in `part`; with no `part` it is for the whole promise. Give all your parts of one promise in one call: a later call replaces what you said of that promise before.",
+	"`result` is `met`, `partly`, `not-met` or `stopped`. When only part of a promise was yours, say which in `part`; with no `part` it is for the whole promise. Give all your parts of one promise in one call: a later call replaces what you said of that promise before. A part that is still stopped goes in again as `stopped`, with its question's number in `question`; once you finished it, say what it is now.",
 	"When you were sent a difference to fix, add its id: `fixes: \"find_…\"`.",
 	"This is your own word on your work, never a review, and nothing reads it from your report.",
 	RECORD_AGAIN,
@@ -159,7 +159,7 @@ const askRule = (w: HandoutWorker): string => {
 		: w.teamAsk
 			? "Then ask the same with `team_ask`. Only the user answers it, through your coordinator and the chat; the answer goes on the agreed list as a line of its own, and you continue from that."
 			: "Then ask the same by ending your turn with an answer. Only the user answers it, through the chat; the answer goes on the agreed list as a line of its own, and you continue from that.";
-	const record = w.coordinator ? "" : " Record it first: a result `stopped` with your `question`, on the promise it is about, or on the agreed line (`\"id\": \"A3\"`) when no promise covers it. It stays open until it is answered; only when it no longer needs an answer, `withdraw` it by the id you were given.";
+	const record = w.coordinator ? "" : " Record it first: a result `stopped` with your `question`, on the promise it is about, or on the agreed line (`\"id\": \"A3\"`) when no promise covers it. It stays open until it is answered. In a later call name it by the number you were given, in `question`, not by its words; one more question on the same promise needs `again: true`. Only when it no longer needs an answer, `withdraw` it by that number.";
 	return `**Stop that part and ask** when an agreed line can't be met, when meeting it would break another agreed line, or when you can't tell whether a choice is the user's. Never build a workaround and report the line as met. Say which line, why it can't be done, what you tried, and the options you see. Go on with your other parts.${record} ${how}`;
 };
 

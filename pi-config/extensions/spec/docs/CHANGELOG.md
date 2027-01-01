@@ -1896,6 +1896,29 @@ hashes are not on master; they are listed only to map old references.
 - §: `§tools.spec-agreed/review-record`, `/open-findings`, `/check`, `/differences-card`, `/review-team`,
   `§tools.spec/draft-official`, `§app.settings-dialog/end-review`. Numbers: none measured.
 
+**What the second whole check of it mended** (branch `feat/promise-reviews`, from dd8dfc02c on; not on master yet).
+
+- Goal: 4. In the spec tools: `refresh` keeps as the draft's own change what only this folder has official, by the draft's
+  own landing, while the default branch's committed spec doesn't have it; its answer has it in `kept`, with why in `keptWhy`
+  (b8eb9b663). Before, `land --write` and then `refresh --write` in a branch left nothing to review.
+- The done mark asks for no review only once the work has landed: its record holds a landing of the very version each
+  promise has now, or the default branch's own spec says what the draft says, decisions and named tests included. Official in
+  its own branch, or a receipt alone, is no landing (9021dc955, c26730dd0). The worktree tool asks the same before it merges
+  into a branch that isn't the default one (92c87868f). A landing by the draft tool is put down to the commit at which the
+  default branch came to say all of it (8bb3e6a3b). Landed work that caught up and was refreshed stays landed (ecfaf526b,
+  72c3e6e0a).
+- In `spec_review`: a worker names a question it asked before by its number, and a stop in words on the same promise or line
+  is refused with both ways on (535fc4115). A number that fits two works is refused, naming each (f89d7484f). While one
+  question that nobody can take a promise is open, another is refused (06b0df2b2). A review that names a difference found by
+  mistake is owed again (8ec039cee). A question for the user with words in quotes or backticks stays out of the published
+  decision (4f1782506).
+- A record of reviews goes only when its draft is seen to be gone, never when a project or disk is away (dd8dfc02c).
+- A worker's note of changed promises stays within what one tool result carries; the rest is named with its file (2ca2c33c7).
+- The texts: `AGREED.md` and `WRITING.md` put the review before `land` (bd823d176). A reviewer judges an agreed line by the
+  user's own words, and only their own reply is an answer (ad50911b9, d122f90a5).
+- §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/stop-and-ask`, `/handout`, `/division`,
+  `§tools.spec/mode-reading`, `§chat.worktrees/tool`. Numbers: none measured; no ranking or reading command changed.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -2209,3 +2232,8 @@ The tools are Node standard library only. Nothing is installed.
     your own takes `open` for "differs from what was agreed" and stops looking for the old fixed sentence. Delete a copied or
     linked `core/open-difference.mjs` and `.d.mts`: they are gone (d32ea78f7), and nothing imports them. A host
     that called `checkRequiredDrafts` asks `isOpenDraft` and looks for `agreed.md` and `first-wording/` itself.
+33. **A refresh keeps what only the folder has official** (branch `feat/promise-reviews`). Copy every `core/*.mjs` again together.
+    `refresh` answers a new list, `kept`, with why in `keptWhy`; no exit code changed and nothing to migrate. A host that holds a done
+    mark for a review must not take `isOpenDraft` for "has landed": a draft made official in its own branch isn't open any more,
+    and nobody reviewed it. Ask the default branch's committed spec. Take `AGREED.md` and `WRITING.md` with it: both put the
+    review before `land`.

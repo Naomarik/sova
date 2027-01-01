@@ -295,17 +295,22 @@ function landingOf(reviewed: Reviewed, only: boolean, work: WorkId, findings: re
   if (!plan || !rows) return;
   const lines = linesOf(then(f.snapshots, (s) => s.list)?.list?.text ?? ""), revs = new Map([...rows, ...lines].map((x) => [x.id, x.rev])), stands = new Map(findings.map((x) => [x.id, x]));
   const subjects: SubjectStanding[] = [], read: FoldedReview[] = [];
+  const over = ({ line }: FoldedReview) => { const said = line.verdict === "differs" ? [...line.found.map((x) => x.id), ...line.still.map((x) => x.find)].map((id) => stands.get(id)) : []; return said.length && said.every((x) => x && settled(x.state)) ? { settledSince: true as const } : {}; };
   for (const subject of [...revs.keys(), JOURNEY]) {
     const review = reviewed.counting(subject).find((r) => r.line.seq < at), others = subject === JOURNEY && !marked && (read.length < revs.size || read.some((r) => r.line.seq > (review?.line.seq ?? 0)));
     const current = !!review && !others && (subject === JOURNEY || review.begin.version.rev === revs.get(subject));
     if (current) read.push(review);
-    const said = current && review.line.verdict === "differs" ? [...review.line.found.map((x) => x.id), ...review.line.still.map((x) => x.find)].map((id) => stands.get(id)) : [];
     subjects.push({ subject, kind: subject === JOURNEY ? "journey" : revs.has(subject) && lines.some((l) => l.id === subject) ? "line" : "promise", state: current ? review.line.verdict : review ? "words" : "never", current, ...(review && !current ? { outdated: true as const } : {}),
-      reviews: reviewsOf(f, now, subject, only).filter((r) => r.seq < at), ...(said.length && said.every((x) => x && settled(x.state)) ? { settledSince: true as const } : {}), open: [] });
+      reviews: reviewsOf(f, now, subject, only).filter((r) => r.seq < at), ...(current ? over(review) : {}), open: [] });
   }
   const added = new Set(marked ? lines.filter((l) => !subjects.some((s) => s.subject === l.id && s.current)).map((l) => l.id) : []), waits = new Set(subjects.filter((s) => !s.current && !added.has(s.subject)).map((s) => s.subject)), links = crossed(plan), checked = subjects.at(-1)!.current ? read.at(-1)!.line.links ?? [] : [], n = (v: string) => subjects.filter((s) => s.kind === "promise" && s.current && s.state === v).length;
   const came: MarkCounts = marked?.counts ?? { matches: n("matches"), differs: n("differs"), unchecked: n("unchecked"), ...restOf(subjects, findings, work, read.reduce((k, r) => k + r.line.found.filter((x) => x.kind === "choice").length, 0), earlier) };
-  return { subjects, groups: plan.groups.map((g) => { const { waits: _w, ...shown } = groupStanding(f, g, { promises: rows, lines }, waits, now); return shown; }),
+  // A line it landed with no review for shows one made of those words since; what had landed reviewed is counted without it.
+  const since = (s: SubjectStanding): SubjectStanding => {
+    const r = s.kind === "line" && !s.current ? reviewed.counting(s.subject).find((x) => x.begin.version.rev === revs.get(s.subject)) : undefined;
+    return r ? { subject: s.subject, kind: "line", state: r.line.verdict, current: true, reviews: reviewsOf(f, now, s.subject, only), ...over(r), open: [] } : s;
+  };
+  return { subjects: subjects.map(since), groups: plan.groups.map((g) => { const { waits: _w, ...shown } = groupStanding(f, g, { promises: rows, lines }, waits, now); return shown; }),
     links: { of: links, checked: links.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length }, counts: { ...came, done: subjects.length - added.size - waits.size, of: subjects.length - added.size, again: 0 } };
 }
 /** What a review came to beside its promises' results: of the differences, this very work's alone, as the Spec tab lists them. */

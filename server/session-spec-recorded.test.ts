@@ -278,7 +278,53 @@ test('marked again after its landing, once what an accepted answer added was rev
       assert.deepEqual((await says())[6], [['A4', 'never']], `${then}: a line added after the mark`);
     }
     it.s.removes();
-    assert.deepEqual(await words(), stands ? WHOLE : AS_LANDED, `${then}: opened again, its draft gone`);
+    const LATE = [4, 6, 0, 2, 'again', [3, 3], []];
+    assert.deepEqual(await words(), stands ? WHOLE : LATE, `${then}: opened again, its draft gone`);
+    it.s.drop();
+    assert.deepEqual(await words(), stands ? WHOLE : LATE, `${then}: and its folder`);
+  }
+});
+test('marked again and landed again after that: the end check stays whole, also with the draft and then the worktree gone', async () => {
+  const { draftRows } = await import('./spec-draft-rows');
+  const it = await begun(), list = join(it.s.dir, 'agreed.md'), says = async () => { const { review: r } = await it.work(); return [r!.done, r!.of, r!.again, r!.journey.state, [r!.lines.done, r!.lines.of]]; }, lands = () => it.lands(Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])));
+  const mark = async () => { const got = await prepareMark({ root: it.s.root, branch: 'feat/prices', commit: SHA, by: it.s.chat(it.id), drafts: [it.s.draft] }); assert.ok('id' in got, JSON.stringify(got)); await completeMark(got.id); };
+  await it.ann.all(); await mark();
+  writeFileSync(list, `${readFileSync(list, 'utf8')}\n- A3. You accepted (cccc3333): "as built".\n`);
+  await saveSnapshot(it.s.chat(it.id), 'turn-end');
+  await lands();
+  it.s.says('total', 'The total is shown in blue.');
+  await it.chat.call({ op: 'again' });
+  await it.ann.all();
+  await mark();
+  for (const [when, go] of [['marked again', () => {}], ['landed again', lands], ['its draft gone', () => it.s.removes()], ['its worktree gone', () => it.s.drop()]] as const) { await go(); assert.deepEqual(await says(), [6, 6, 0, 'matches', [3, 3]], when); }
+});
+test('a line added after the mark, landed, then reviewed with no new mark: with the draft gone it shows that result, and the head keeps the counts it landed with; only a line with no review of its words reads as not reviewed', async () => {
+  const { draftRows } = await import('./spec-draft-rows');
+  for (const how of ['matches', 'differs', 'reworded since', 'never'] as const) {
+    const it = await begun(), list = join(it.s.dir, 'agreed.md'), says = async () => { const { review: r } = await it.work(); return [r!.state, r!.done, r!.of, r!.again, r!.journey.state, [r!.lines.done, r!.lines.of], r!.lines.open.map(l => [l.line, l.state])]; };
+    const adds = (text: string) => writeFileSync(list, `${readFileSync(list, 'utf8').split('\n- A3.')[0]!.trimEnd()}\n- A3. You accepted (cccc3333): "${text}".\n`);
+    await it.ann.all();
+    const got = await prepareMark({ root: it.s.root, branch: 'feat/prices', commit: SHA, by: it.s.chat(it.id), drafts: [it.s.draft] });
+    assert.ok('id' in got, JSON.stringify(got));
+    await completeMark(got.id);
+    if (how === 'reworded since') {
+      // Reviewed as it read first, and landed as it reads now.
+      adds('as first built');
+      await it.chat.call({ op: 'plan' }); await it.ann.all();
+    }
+    adds('as built');
+    await saveSnapshot(it.s.chat(it.id), 'turn-end');
+    await it.lands(Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])));
+    if (how === 'matches' || how === 'differs') {
+      await it.chat.call({ op: 'again' });
+      await it.ann.call({ op: 'take' });
+      await it.ann.reviews('A3', how === 'differs' ? { result: 'differs', found: [differs()] } : {});
+      await it.ann.all();
+      assert.deepEqual((await says()).slice(1), [6, 6, 0, 'matches', [3, 3], how === 'differs' ? [['A3', 'differs']] : []], `${how}: with the draft there`);
+    }
+    it.s.removes();
+    assert.deepEqual(await says(), ['done', 5, 5, 0, 'matches', ...(how === 'matches' ? [[3, 3], []] : how === 'differs' ? [[3, 3], [['A3', 'differs']]] : [[2, 3], [['A3', how === 'never' ? 'never' : 'again']]])], how);
+    if (how === 'differs') { const part = await it.part('review', (await it.work()).review!.lines.open[0]!.key); assert.ok(part.read === 'ok' && part.part === 'review'); assert.deepEqual(part.reviews.map(r => [r.verdict, r.words]), [['differs', 'now']], 'and its review opens'); }
   }
 });
 test('struck or put back after the landing and marked again: the end check is of what was marked, never an old result beside what is there', async () => {

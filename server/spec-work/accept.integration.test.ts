@@ -11,6 +11,7 @@ import type { HEntry } from "../../shared/harness";
 import type { Standing } from "../../shared/spec-ledger";
 import { prepareMark, standing } from "./index";
 import { review } from "./tool";
+import { registerQueueReading } from "../nothing-left";
 import { scratchRoot } from "../test-scratch";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
 
@@ -27,6 +28,12 @@ test("answered, released, its decision recorded by the tool, off the list, and s
   await reviewer.call({ op: "take" });
   const [a] = await reviewer.reviews(TOTAL, { result: "differs", found: [{ ...differs({ line: "A1" }), agreed: "It's \"numbers\" too, on\ntwo lines." }] });
   await reviewer.all();
+  // While the user's approval stands nobody may write the lists: the mark doesn't send the chat to a call that is refused.
+  const mark = () => prepareMark({ root: s.root, branch: "main", commit: "c", by: s.chat(), drafts: [s.draft] });
+  const undo = registerQueueReading(s.root, { landings: () => ({ pins: [], landed: [] }), approvedAt: () => false, stands: () => true }), held = await mark();
+  undo();
+  assert.match("refused" in held ? held.refused : "", /isn't up to date, and it can't be while main is approved for landing: mark it done again once it has landed\.$/);
+  assert.match(((await mark()) as { refused: string }).refused, /call write_open, then note it/);
   await chat.call({ op: "write_open" });
   await chat.call({ op: "shown", questions: [{ difference: a!, ask: "Is it enough that the shop's total is in words?" }] });
   const said = await chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "That's fine as it is", released: true }] });
@@ -42,5 +49,5 @@ test("answered, released, its decision recorded by the tool, off the list, and s
   assert.match(await chat.call({ op: "write_open" }), /1 taken off/);
   const s2 = await now();
   assert.deepEqual([s2.findings[0]!.listed, s2.missing, s2.counts.open], [false, [], 0], "neither the decision nor the list asks for another review");
-  assert.ok("id" in await prepareMark({ root: s.root, branch: "main", commit: "c", by: s.chat(), drafts: [s.draft] }));
+  assert.ok("id" in await mark());
 });

@@ -35,18 +35,25 @@ export function readOpenLists(root: string, draft: string): ReadLists | { why: s
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
+/** Asks, each time it is called, which branch here the user's approval for landing stands on: its drafts stay as they are. */
+export async function approvedAt(root: string): Promise<() => string | undefined> {
+  const said = async (args: string[]) => {
+    const r = await execGit(args, { cwd: root }).catch(() => undefined);
+    return r?.code === 0 ? r.stdout.trim() : "";
+  };
+  const branch = await said(["symbolic-ref", "--short", "-q", "HEAD"]), top = (await said(["rev-parse", "--show-toplevel"])) || root, main = linkedCheckoutOf(top) ?? top;
+  return () => (branch && approvalStands(main, branch) ? branch : undefined);
+}
+
 /**
  * Makes each record's list what `want` says, writing only the record files that change. A failure part way leaves some
  * lists written; the next call makes the rest right, since it asks again from what is there.
  */
 export async function writeOpenLists(root: string, draft: string, want: (r: ReadLists) => OpenLists): Promise<{ added: OpenLists; removed: OpenLists } | { refused: string }> {
-  const dir = draftsOf(root), said = async (args: string[]) => {
-    const r = await execGit(args, { cwd: root }).catch(() => undefined);
-    return r?.code === 0 ? r.stdout.trim() : "";
-  };
-  const branch = await said(["symbolic-ref", "--short", "-q", "HEAD"]), top = (await said(["rev-parse", "--show-toplevel"])) || root, main = linkedCheckoutOf(top) ?? top;
+  const dir = draftsOf(root), approved = await approvedAt(root);
   const write = (): { added: OpenLists; removed: OpenLists } | { refused: string } => {
-    if (branch && approvalStands(main, branch)) return { refused: `${branch} is approved for landing, so its drafts stay as they are. What is settled now comes off with the follow-up work after it lands.` };
+    const branch = approved();
+    if (branch) return { refused: `${branch} is approved for landing, so its drafts stay as they are. What is settled now comes off with the follow-up work after it lands.` };
     if (existsSync(join(dir, ".txn")) || existsSync(join(dir, ".land"))) return { refused: "A step on this project's drafts was cut off half way. Run the draft tool's recover, then call again." };
     const lists = readOpenLists(root, draft), side = readSide(root, draft, "spec");
     if ("why" in lists) return { refused: `The draft ${draft} can't be read: ${lists.why}.` };

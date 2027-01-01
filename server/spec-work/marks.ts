@@ -2,7 +2,7 @@
 // record and the mark's own store is finished or undone at the next start; only a complete one counts.
 import { randomUUID } from "node:crypto";
 import type { LandedLine, LedgerCaller, LedgerUnread, MarkCounts, MarkLine, Standing, WorkId } from "../../shared/spec-ledger";
-import { readOpenLists } from "../spec-open-lists";
+import { approvedAt, readOpenLists } from "../spec-open-lists";
 import { nameOf, some } from "./answers";
 import { Desk, Refused } from "./desk";
 import { fold, lastOf } from "./fold";
@@ -53,9 +53,10 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
 async function listsLeft(d: Desk): Promise<Standing["missing"]> {
   const lists = readOpenLists(d.place.root, d.place.draft);
   if ("why" in lists) return [{ why: `its lists of open differences can't be read: ${lists.why}` }];
+  const branch = (await approvedAt(d.place.root))(), then = branch ? `and it can't be while ${branch} is approved for landing: mark it done again once it has landed` : "call write_open, then note it";
   const want = (await wantedLists(d.place))(lists), key = (l: readonly string[] | undefined) => [...(l ?? [])].sort().join();
   return [...new Set([...Object.keys(want), ...Object.keys(lists.now)])].filter((id) => key(want[id]) !== key(lists.now[id])).sort()
-    .map((subject) => ({ subject, why: "its list of open differences isn't up to date: call write_open, then note it" }));
+    .map((subject) => ({ subject, why: `its list of open differences isn't up to date${branch ? ", " : ": "}${then}` }));
 }
 
 /** Writes one line in each record that has the mark, where it isn't as far as that yet. */

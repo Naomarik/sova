@@ -2,7 +2,7 @@
 // default branch's own committed spec saying what the draft says. The draft's own receipt proves neither.
 import { isOpenDraft } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { assemble, claimFileOf, claimsRootOf, DEFAULT_SPEC, dirKindsOf, gitBlobs, landsOn, layoutOf, type Manifest, recordFileOf, recordsIn, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
-import { type FindingRound, JOURNEY, type WorkId } from "../../shared/spec-ledger";
+import { JOURNEY, type WorkId } from "../../shared/spec-ledger";
 import { passages } from "../spec-comparison";
 import { execGit, queueTargetOfTree } from "../worktrees";
 import { draftLanded, fold, type Folded, lastOf, roundOf } from "./fold";
@@ -50,15 +50,15 @@ function compares(held: HeldDraft, commit: string, prefix: string): boolean {
 }
 
 /** Whether landed work goes on: since it last landed from here a change for a difference was made, and nobody has looked at
- * the whole again (the journey, which comes last), or one was given out. Accepting what was built ends either. By what is
- * on record alone, never by code having changed. A change made in another work's draft is for that work's reviewers. */
+ * the whole again (the journey, which comes last), whatever its answer became; or one was given out and not made, and what was
+ * built isn't accepted after all. By what is on record alone, never by code having changed. A change made in another work's
+ * draft is for that work's reviewers. */
 export function goesOn(f: Folded, root: string): boolean {
   const here = (x: { root: string }) => x.root === root, at = lastOf(f.landed, here)?.seq;
   if (at === undefined) return false;
   const since = Math.max(at, lastOf(f.reviews, (r) => r.assigned && here(r.begin) && r.begin.subject === JOURNEY)?.begin.seq ?? 0);
-  const accepted = ({ find }: FindingRound, seq: number) => { const x = f.findings.get(find), a = x && roundOf(x).answer; return !!a?.released && a.choice === "accept" && a.seq > seq; };
-  return f.resultLines.some((l) => here(l) && l.seq > since && l.items.some((i) => i.said === "met" && !!i.fixes && !accepted(i.fixes, l.seq)))
-    || [...f.findings.values()].some((x) => { const r = roundOf(x); return !!r.sent && r.sent.seq > at && !r.ended && (r.fixed?.seq ?? 0) < r.sent.seq && !accepted({ find: x.finding.id, round: r.n }, r.sent.seq); });
+  return f.resultLines.some((l) => here(l) && l.seq > since && l.items.some((i) => i.said === "met" && !!i.fixes))
+    || [...f.findings.values()].some((x) => { const { sent, fixed, answer, ended } = roundOf(x); return !!sent && sent.seq > at && !ended && (fixed?.seq ?? 0) < sent.seq && !(answer?.released && answer.choice === "accept" && answer.seq > sent.seq); });
 }
 
 /** `main`: where no default branch can be told, a draft official in its own work tree counts as landed. */

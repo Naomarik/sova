@@ -453,6 +453,23 @@ test("a change of what an agreed line says, made after the landing: that line is
   }
 });
 
+test("a change made after the landing, its answer changed to accepted afterwards: the code it changed is owed its review all the same; accepted while it was only given out, nothing is", async () => {
+  for (const made of [true, false]) {
+    const w = await landedOpen();
+    await w.change();
+    await w.chat.call({ op: "sent", differences: [w.a], to: "ben" });
+    if (made) await w.fixes();
+    await w.chat.call({ op: "answer", answers: [{ difference: w.a, choice: "accept", text: "Leave it", released: true }] });
+    if (!made) { assert.equal(await w.mark(), "asks nothing"); continue; }
+    assert.deepEqual(await w.mark(), [TAX, TOTAL, "journey"]);
+    await w.chat.call({ op: "again" });
+    await w.ann.call({ op: "take" });
+    await w.ann.reviews(TOTAL, { settled: [w.a] });
+    await w.ann.all();
+    assert.equal(await w.mark(), "asks nothing", "and it can always be reviewed");
+  }
+});
+
 test("a change given out after the landing for a difference that is then found by mistake: nothing is asked for once the look at it is whole", async () => {
   const w = await landedOpen();
   await w.chat.call({ op: "sent", differences: [w.a], to: "ben" });

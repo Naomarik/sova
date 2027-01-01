@@ -1,11 +1,11 @@
 // When what a draft holds is saved though nothing else is recorded: at the end of a chat's turn, and before its worktree goes.
 import { join } from "node:path";
 import { isWithin } from "../../pi-config/extensions/worktrees/state.ts";
-import { listedDrafts, parseAgreed, readAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
+import { isOpenDraft, listedDrafts, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import type { LedgerCaller } from "../../shared/spec-ledger";
 import { ownDraft } from "../spec-kept";
 import { execGit } from "../worktrees";
-import { Desk, withList } from "./desk";
+import { Desk } from "./desk";
 import { draftFolder, draftIdentity, rootAt } from "./held";
 import { store } from "./works";
 
@@ -17,11 +17,9 @@ const isTracked = async (root: string, draft: string) => (await execGit(["ls-fil
 /** The drafts of this chat, each as it holds now. Never another chat's: its user's words don't go into this one's record. */
 export async function saveSnapshot(chat: LedgerCaller, _why: "turn-end" | "removal", touched: readonly Touched[] = []): Promise<void> {
   const index = await store.index(), mine = chat.roots.map(rootAt);
-  // One this chat made official itself is listed no more, and its landing may not be on record yet.
-  const justOfficial = (root: string) => withList(root).filter(({ work }) => index.get(work)?.chats.get(chat.chat) === "chat" && !index.get(work)!.landed).map(({ draft }) => ({ name: draft, agreed: readAgreed(draftFolder(root, draft)) }));
   // A spec can stand below the chat's folder: where its own record says it worked, never by a search.
   const roots = new Set([...mine, ...touched.map((t) => t.root).filter((r) => chat.roots.some((m) => isWithin(r, m)))]);
-  for (const root of roots) for (const { name, agreed } of [...listedDrafts(root), ...justOfficial(root)]) {
+  for (const root of roots) for (const { name, agreed } of listedDrafts(root)) {
     const who = draftIdentity(root, name);
     if (!who || "why" in who) continue;
     const wrote = who.work !== undefined && index.get(who.work)?.chats.get(chat.chat) === "chat", made = Date.parse(who.made ?? "");
@@ -30,6 +28,12 @@ export async function saveSnapshot(chat: LedgerCaller, _why: "turn-end" | "remov
     // An older draft Git has would show as an uncommitted change if it got its identity for this alone.
     if (who.work === undefined && await isTracked(root, name)) continue;
     await Desk.at(chat, { root, draft: name }, async () => {}).catch(() => { /* a record that can't take it is said where it is read */ });
+  }
+  // One it made official itself is listed no more, and a worktree it merged is none of its folders any more: its landing may
+  // not be on record yet, so each work of this chat is looked at where its own record has it.
+  for (const e of index.values()) if (!e.landed && e.chats.get(chat.chat) === "chat") for (const root of e.roots) {
+    const who = draftIdentity(root, e.header.draft);
+    if (who && !("why" in who) && who.work === e.work && !isOpenDraft(root, e.header.draft)) await Desk.at(chat, { root, draft: e.header.draft, work: e.work }, async () => {}).catch(() => { /* the same */ });
   }
 }
 

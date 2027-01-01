@@ -31,7 +31,7 @@ export function rootsFor(caller: LedgerCaller, root: string | undefined): string
 }
 
 /** Every draft here with an agreed list and an identity, landed or not. */
-export function withList(root: string): { draft: string; work: WorkId }[] {
+function withList(root: string): { draft: string; work: WorkId }[] {
   let names: string[] = [];
   try { names = readdirSync(join(root, ".sova/spec/drafts")); } catch { /* there are none */ }
   return names.filter((name) => DRAFT_NAME.test(name)).sort().flatMap((draft) => {

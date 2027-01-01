@@ -286,7 +286,7 @@ export async function officialOf(ledger: Ledger, now: Now): Promise<OfficialStan
 const reviewsOf = (f: Folded, now: Now, subject: Subject, only: boolean): ReviewStanding[] =>
   f.reviews.filter((r) => r.begin.subject === subject && r.begin.root === now.root).reverse().map((r) => ({
     seq: r.line.seq, at: r.line.at, by: r.line.by, subject, counts: r.assigned || !only, verdict: r.line.verdict, ...(r.line.why ? { why: r.line.why } : {}), tried: r.line.tried,
-    version: r.begin.version, found: r.line.found.map((x) => x.id), still: r.line.still, settled: r.line.settled,
+    version: r.begin.version, found: r.line.found.map((x) => x.id), still: r.line.still, settled: r.line.settled, ...(r.line.links ? { links: r.line.links } : {}),
   }));
 
 /** What is owed a review though its version may be the one that was read: a difference was mended that the review which

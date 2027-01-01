@@ -365,6 +365,8 @@ export interface ReviewStanding {
   found: FindingId[];
   still: FindingRound[];
   settled: FindingRound[];
+  /** The journey's: the links between groups it checked. */
+  links?: [string, string][];
 }
 export interface SubjectStanding {
   subject: Subject;

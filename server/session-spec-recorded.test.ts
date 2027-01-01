@@ -170,6 +170,19 @@ test('landed: the row by the version that landed, and what is open then is left 
   it.s.record('tax', { decisions: [{ id: 'dec_9', statement: 'x' }] });
   assert.equal((await it.row(TAX)).landing, 'unknown', 'only its record moved: that version never landed');
 });
+test('landed, then other work changes its code: no row, opened or not, and nothing of its end check asks for a review again; taken up again in its own draft it does', async () => {
+  const it = await begun(), { draftRows } = await import('./spec-draft-rows');
+  await it.ann.all();
+  await it.lands(Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])));
+  const says = async () => { const { review } = await it.work(), { landing, review: row } = (await it.opened()).drafts[0]!; return [await it.words(), landing, row, review?.state, review?.done, review?.again]; };
+  const landed = ['Landed', 'landed', 'matches', 'done', 5, 0];
+  assert.deepEqual(await says(), landed);
+  it.s.code('total', 2);
+  assert.deepEqual(await says(), landed, 'later work on its code');
+  it.s.says('total', 'The total is shown twice.');
+  const [words, landing, row, , done, again] = await says();
+  assert.deepEqual([words, landing, row, done, again], ['Words changed since its check', 'unknown', 'words', 3, 2], 'this work itself went on: the promise and the journey');
+});
 test('the version the record kept is what a landing has to name, also in the queue\u2019s own history once the draft is gone: its words alone don\u2019t do', async () => {
   const it = await begun(), { draftRows } = await import('./spec-draft-rows'), pins = new Set(draftRows(it.s.root, it.s.draft).rows.map(r => r.pin));
   it.s.removes();

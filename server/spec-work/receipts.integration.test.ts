@@ -94,6 +94,14 @@ test("a worktree the worktree tool merges: nothing before the merge, landed afte
   assert.deepEqual([Object.keys(l!.pins).sort(), l!.commit, more], [[pid("tax"), TOTAL], w.at("rev-parse", "HEAD"), undefined]);
 });
 
+test("a worktree merged in the turn is none of the chat's folders at its end: landed all the same", async () => {
+  const w = await work(true);
+  w.land(); w.at("add", ...SPEC); w.at("commit", "-qm", "spec");
+  w.git("merge", "-q", "--no-ff", "feat/one", "-m", "merge");
+  await saveSnapshot({ ...w.chat, roots: [w.main] }, "turn-end");
+  assert.equal((await w.landed()).length, 1);
+});
+
 test("the merge queue's own receipt is left to the queue", async () => {
   const w = await work();
   w.land();

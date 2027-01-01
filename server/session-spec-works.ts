@@ -5,6 +5,7 @@ import type { SpecActivity, SpecSignOff } from '../shared/session-spec';
 import type { KeptDraft, LedgerUnread, LineBy, OfficialStanding, Standing, WorkRef } from '../shared/spec-ledger';
 import type { AlignCard } from './session-spec-differences';
 import { listChats, type WorkFacts, type WorkRecord } from './session-spec-work';
+import { asItLanded } from './session-spec-record';
 import { copyOf, type WorkCopy } from './spec-kept';
 import { draftNeed } from './spec-review-needed';
 import { keptDraft, officialStanding, standing, worksOf } from './spec-work';
@@ -59,7 +60,7 @@ export async function recordOf(p: { root: string; draft: string; work: string | 
   if (!p.work) return;
   // Whatever can't be read costs its own part, never the page.
   const got = await records.standing({ root: p.root, draft: p.draft, work: p.work }, { needed }).catch((e: NodeJS.ErrnoException): LedgerUnread => ({ read: 'unreadable', why: `it couldn\u2019t be compared with the draft (${e.code ?? 'error'})` }));
-  return got === null ? undefined : isUnread(got) ? { id: p.work, unread: got } : { id: p.work, st: got };
+  return got === null ? undefined : isUnread(got) ? { id: p.work, unread: got } : { id: p.work, st: asItLanded(got) };
 }
 
 // ---------------------------------------------------------------- the cards of differences

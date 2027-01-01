@@ -26,7 +26,8 @@ import { createDiscard, DiscardConfirm, type Discard } from "./DiscardBranch";
 import { dryRunActions, dryRunChip, failureLine, landFirstLine, runsFirst, waitingIdOf, type BranchDryRun } from "../lib/dry-run";
 import { DryRunButton, DryRunLines, DryRunWhat, FixSplit, runDryRunPress, usePress, type FixTarget } from "./DryRun";
 import { landHowWords, orderConfirmLine, orderFactsOf, orderLine } from "../lib/land-order";
-import { worktreeOrder } from "../lib/land-all";
+import { ForKey } from "../lib/for-key";
+import { worktreeOrder, worktreeRowKey } from "../lib/land-all";
 import { createLandAll, LandAllButton, LandAllConfirm } from "./LandAll";
 
 /** A tracked worktree with the queue's facts (SessionWorktreeInfo.queue, filled by the server). */
@@ -624,7 +625,7 @@ export function WorktreeQueueList(props: { rows: QueueWorktree[]; onChanged?(): 
   const rows = () => worktreeOrder(props.rows);
   return (
     <ul class="list wt-queue-list">
-      <For each={rows()}>{(w) => <WorktreeQueueRow worktree={w} onChanged={props.onChanged} review={props.review} onAnswerInChat={props.onAnswerInChat} onDetailsOpened={props.onDetailsOpened} />}</For>
+      <ForKey each={rows()} by={worktreeRowKey}>{(w) => <WorktreeQueueRow worktree={w()} onChanged={props.onChanged} review={props.review} onAnswerInChat={props.onAnswerInChat} onDetailsOpened={props.onDetailsOpened} />}</ForKey>
     </ul>
   );
 }

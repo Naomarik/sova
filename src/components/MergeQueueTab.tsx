@@ -1,6 +1,7 @@
 import { createContext, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, useContext, type JSX } from "solid-js";
 import { MergeThreadCard, QueueHistory, ReviewerLinks, ReviewRunningButton } from "./MergeQueueChats";
 import type { ChatRef } from "../lib/merge-chat";
+import { ForKey } from "../lib/for-key";
 import { relativeTime } from "../lib/format";
 import { headWhen, mins, notesOf, readyFactsWords, readyParts, readyRowChip, readyRowLines, unattributedWhy, WAITING_RULING_LINE, sentence, pausedTitle, pushedWords, queueStateChip, runProgress, short, waitingHead, type MergeEntry, type MergeQueueView, needsYouOf, withItsChat } from "../lib/merge-queue";
 import { DECISION_LABEL, openDecision, STANDING_LINE, standingWords } from "../lib/merge-standing";
@@ -554,13 +555,14 @@ function queueTabs(projectId: string, v: () => MergeQueueView, onHost: boolean, 
       panel: () => {
         // Branches their chats marked done first; the rest under "Not marked done" (no heading when there are none).
         const parts = () => readyParts(v().ready);
-        const row = (r: MergeReady) => <ReadyRow projectId={projectId} root={v().root} target={v().target} how={v().settings?.how?.effective} ready={r} review={v().review} waitingId={(v().trialsWaiting ?? []).find((w) => w.branch === r.branch)?.id} chatOf={chatOf} treesOf={treesOf} onChanged={onChanged} />;
+        // Each row is its branch's: what is open on it goes when the branch does, never on to the next one.
+        const row = (r: () => MergeReady) => <ReadyRow projectId={projectId} root={v().root} target={v().target} how={v().settings?.how?.effective} ready={r()} review={v().review} waitingId={(v().trialsWaiting ?? []).find((w) => w.branch === r().branch)?.id} chatOf={chatOf} treesOf={treesOf} onChanged={onChanged} />;
         const headId = `mq-not-marked-${projectId}`;
         return (
           <>
             <Show when={parts().marked.length}>
               <ul class="list mq-list">
-                <For each={parts().marked}>{row}</For>
+                <ForKey each={parts().marked} by={(r) => r.branch}>{row}</ForKey>
               </ul>
             </Show>
             <Show when={parts().unmarked.length}>
@@ -568,7 +570,7 @@ function queueTabs(projectId: string, v: () => MergeQueueView, onHost: boolean, 
                 Not marked done <span class="text-num">{parts().unmarked.length}</span>
               </div>
               <ul class="list mq-list" aria-labelledby={headId}>
-                <For each={parts().unmarked}>{row}</For>
+                <ForKey each={parts().unmarked} by={(r) => r.branch}>{row}</ForKey>
               </ul>
             </Show>
           </>

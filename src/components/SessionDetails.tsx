@@ -6,7 +6,8 @@ import { NO_WORKTREES, type WorktreeChip, worktreeChips } from "../lib/worktrees
 import { queueRow, rowsSummary } from "../lib/merge-queue";
 import { noteMergeChanged } from "../lib/merge-queue-client";
 import { WorktreeQueueRow, type QueueWorktree } from "./WorktreesModal";
-import { worktreeOrder } from "../lib/land-all";
+import { ForKey } from "../lib/for-key";
+import { worktreeOrder, worktreeRowKey } from "../lib/land-all";
 import { createLandAll, LandAllButton, LandAllConfirm } from "./LandAll";
 import { queueLinksOf } from "../lib/branch-place";
 import { absoluteTime, firstLine, timelineEntries } from "../lib/spend";
@@ -628,7 +629,7 @@ function WorktreesSection(props: { rows: QueueWorktree[]; path: string; cwd?: st
       <Show when={props.rows.length > 0}>
         <ul class="list worktree-list wt-queue-list">
           {/* In land order, as the composer's Worktrees window lists them (lib/land-order). */}
-          <For each={worktreeOrder(props.rows)}>{(w) => <WorktreeRow worktree={w} path={props.path} cwd={props.cwd} />}</For>
+          <ForKey each={worktreeOrder(props.rows)} by={worktreeRowKey}>{(w) => <WorktreeRow worktree={w()} path={props.path} cwd={props.cwd} />}</ForKey>
         </ul>
         <LandAllConfirm state={landAll} />
         <Show when={landAll.shown()}>

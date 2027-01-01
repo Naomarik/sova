@@ -52,10 +52,11 @@ type Tell = (work: WorkId, landed: Omit<LandedLine, "kind">) => Promise<unknown>
 /** Never throws: what can't be told now is told at the queue's next start. */
 export async function tellLanded(queueDir: string, entries: readonly MergeEntry[], tell: Tell, log: (s: string) => void): Promise<void> {
   for (const e of entries) {
+    const missed = (err: unknown) => log(`${e.branch}: its landing isn't in its work's record yet: ${err instanceof Error ? err.message : String(err)}`);
     try {
-      for (const { work, landed } of landedWorksOf(queueDir, e)) await tell(work, landed);
+      for (const { work, landed } of landedWorksOf(queueDir, e)) await tell(work, landed).catch(missed);
     } catch (err) {
-      log(`${e.branch}: its landing isn't in its work's record yet: ${err instanceof Error ? err.message : String(err)}`);
+      missed(err);
     }
   }
 }

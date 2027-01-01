@@ -382,7 +382,7 @@ export function listedDrafts(root) {
       if ((o?.official && (o.changed || own?.promotions?.length)) || landedAsIs(dir, receipts(dir).landed ?? own?.landed)) return [];
       const agreed = readAgreed(dir);
       return agreed.state === "none" ? [] : [{ name, dir, agreed }];
-    } catch { return []; }
+    } catch { return [{ name, dir, agreed: readAgreed(dir) }]; } // nobody can say that it is official
   });
 }
 /** A draft whose changes are documentation alone: every changed declaration is a note or section, or a changed behavior/
@@ -391,7 +391,8 @@ function documentationOnly(dir) {
   try {
     const base = readSpecFs(dir, "base"), prop = readSpecFs(dir, "spec");
     if (base.state !== "present" || prop.state !== "present" || base.problems?.length || prop.problems?.length) return false;
-    const { promises } = changedPromises(dir);
+    const { promises, problems } = changedPromises(dir);
+    if (problems.length) return false;
     for (const p of promises) {
       const rec = prop.records[p.id] ?? base.records[p.id];
       const kind = rec?.kind;

@@ -1469,10 +1469,11 @@ async function keepMark(s: SessionSummary, path: string, facts: FileFacts, mark:
   }
 }
 
-/** Takes a mark back, in the work's own record first: what is only half done is then finished by the next reading. */
+/** Takes a mark back, in the work's own record first. A record that can't take it holds nothing up: without Sova's own
+ *  mark it counts for nothing. */
 async function endMark(session: string, path: string, why: "taken-back" | "new-commit" | "promise-changed"): Promise<boolean> {
   const id = deps.landing.mark(session, path)?.id;
-  if (id) await deps.review.undoMark(id, why);
+  if (id) await deps.review.undoMark(id, why).catch((err: unknown) => console.warn(`[readiness] the record of ${path} still has its done mark: ${err instanceof Error ? err.message : String(err)}`));
   return deps.landing.clearMark(session, path);
 }
 
@@ -1496,7 +1497,9 @@ async function markStanding(session: string, path: string, chatPath: string | un
 /** At the server's start: a mark cut off between its two steps is finished when Sova had kept it, else undone. */
 export async function settleMarks(): Promise<void> {
   const kept = new Set(deps.landing.marks().map((m) => m.mark.id));
-  for (const { id } of await deps.review.openMarks()) await (kept.has(id) ? deps.review.completeMark(id) : deps.review.undoMark(id, "undone"));
+  for (const { id } of await deps.review.openMarks()) {
+    await (kept.has(id) ? deps.review.completeMark(id) : deps.review.undoMark(id, "undone")).catch((err: unknown) => console.warn(`[readiness] a mark cut off by a stop stays so: ${err instanceof Error ? err.message : String(err)}`));
+  }
 }
 
 /**

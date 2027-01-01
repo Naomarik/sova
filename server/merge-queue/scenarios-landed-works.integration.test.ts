@@ -62,6 +62,19 @@ describe("what a landing tells the work's record", () => {
     assert.deepEqual(landedWorksOf(dirOf(fx), landed), [], "edited since: it isn't what landed");
   });
 
+  test("two drafts of one branch are told each to its own work; one that can't take it stops neither the other nor a later branch", async () => {
+    const { fx, h } = await setup();
+    await fx.withSpec();
+    const b = branchWith(fx, "one");
+    fx.draft(b.checkout, "two");
+    const e = await h.waitEntry((await h.add({ branch: b.branch })).id, settled), told: string[] = [], said: string[] = [];
+    assert.equal(e.state, "landed", `${e.state}: ${e.reason}`);
+    const [one, two] = ["one", "two"].map((name) => workOf(b.checkout, name));
+    assert.deepEqual(landedWorksOf(dirOf(fx), e).map((x) => [x.work, Object.keys(x.landed.pins)]), [[one, ["§b/one"]], [two, ["§b/two"]]]);
+    await tellLanded(dirOf(fx), [e], async (work) => { if (work === one) throw new Error("damaged"); told.push(work); }, (s) => said.push(s));
+    assert.deepEqual([told, said.length], [[two], 1]);
+  });
+
   test("a run whose check failed after it made the specs official says nothing, nor does merging that branch by hand", async () => {
     const { fx, h } = await setup();
     await fx.withSpec();

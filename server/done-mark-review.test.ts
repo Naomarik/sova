@@ -2,7 +2,7 @@
 // record, a real draft in a made-up worktree, the mark route's own function. Git is faked.
 import { dropScratchAgentDir, scratchAgentDir } from "./testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { SessionSummary } from "../shared/protocol";
@@ -92,11 +92,16 @@ test("the counts are Sova's own, whatever line the chat gives; an open differenc
   assert.deepEqual(w.lines("mark").map((l) => l.kind === "mark" && l.step), ["prepared", "complete"]);
 });
 
-test("work that needs no review is marked as before, with no counts: Spec off, no list, no first wording, no draft, End review off", async () => {
+test("work that needs no review is marked as before, with no counts: Spec off, no list, no first wording, no draft, no spec, documentation alone, End review off", async () => {
   const setting = join(scratchAgentDir, "end-review.json");
-  for (const [name, w] of [["spec off", rig(["total"], { spec: false })], ["no first wording", rig(["total"], { shop: { first: false } })], ["no list", rig()], ["no draft", rig()], ["End review off", rig()]] as const) {
+  for (const [name, w] of [["spec off", rig(["total"], { spec: false })], ["no first wording", rig(["total"], { shop: { first: false } })], ["no list", rig()], ["no draft", rig()], ["no spec", rig()], ["documentation alone", rig()], ["End review off", rig()]] as const) {
     if (name === "no list") rmSync(join(w.shop.dir, "agreed.md"));
     if (name === "no draft") w.shop.removes();
+    if (name === "no spec") rmSync(join(w.tree, ".sova"), { recursive: true });
+    if (name === "documentation alone") for (const side of ["base", "spec"]) {
+      const file = join(w.shop.dir, side, "claims/shop/total.json");
+      writeFileSync(file, readFileSync(file, "utf8").replace('"behavior"', '"note"'));
+    }
     if (name === "End review off") writeFileSync(setting, JSON.stringify({ version: 1, on: false }));
     w.use();
     try {
@@ -199,4 +204,52 @@ test("what is kept beside a draft never counts as an uncommitted file at the mar
   assert.equal(yes.status, 200, yes.said);
   w.st.porcelain += "?? src/new.ts\n";
   assert.match((await w.done()).said, /1 uncommitted file/);
+});
+
+test("one mark over the drafts of a worktree: it waits for each that needs its review, and for no other", async () => {
+  const w = rig(), other = new Shop(["total"], { root: w.tree, draft: `beside-${n}` }), lead = new Hands(other.chat(w.id), review), reviewer = new Hands({ ...other.seat(`${w.id}-r2`), chat: w.id }, review);
+  await w.lead.call({ op: "plan", draft: w.shop.draft });
+  await w.reviewer.all();
+  const no = await w.done();
+  assert.equal(no.status, 409);
+  assert.match(no.said, new RegExp(`${other.draft}, .*isn't divided`));
+  assert.doesNotMatch(no.said, new RegExp(w.shop.draft));
+  assert.equal(w.lines("mark").length, 0, "nothing is prepared in the one that is ready");
+  rmSync(join(other.dir, "first-wording"), { recursive: true });
+  assert.match((await w.done()).said, /Reviewed: it matches\./, "the other asks for none");
+  mkdirSync(join(other.dir, "first-wording"));
+  await lead.call({ op: "plan", draft: other.draft });
+  await reviewer.all();
+  assert.match((await w.done()).said, /Reviewed: all 2 match\./);
+  // A word changed in either takes the one mark.
+  other.says("total", "Something else.");
+  assert.equal((await w.reads()).mark, undefined);
+});
+
+test("a draft whose files can't be read is never taken for one that needs no review", async () => {
+  const w = rig(), claims = join(w.shop.dir, "spec/claims");
+  await w.reviewed();
+  chmodSync(claims, 0);
+  try { assert.equal((await w.done()).status, 409); } finally { chmodSync(claims, 0o700); }
+  assert.equal(w.kept(), undefined);
+  assert.equal((await w.done()).status, 200);
+});
+
+test("a record damaged after the mark holds nothing up: new work still ends the mark, the chat can still take it back, and a start settles the others", async () => {
+  for (const end of ["commit", "undone"] as const) {
+    const w = rig(), file = join(scratchAgentDir, "sova", "spec-work", `${w.shop.work}.jsonl`);
+    await w.reviewed();
+    await w.done();
+    const whole = readFileSync(file, "utf8");
+    writeFileSync(file, `${whole}rubbish\n`);
+    if (end === "commit") Object.assign(w.st, { head: NEWER, realWork: 1 });
+    else assert.match((await w.ask("undone")).said, /Took back the done mark/);
+    assert.equal((await w.reads()).notReady, "its chat hasn't marked it done", end);
+    assert.equal(w.kept(), undefined, end);
+    writeFileSync(file, whole);
+  }
+  const undone: string[] = [], w = rig();
+  w.use({ review: { ...real, openMarks: async () => [{ id: "a" }, { id: "b" }], undoMark: async (id: string) => { if (id === "a") throw new Error("damaged"); undone.push(id); } } });
+  await r.settleMarks();
+  assert.deepEqual(undone, ["b"]);
 });

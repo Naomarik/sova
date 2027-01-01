@@ -1944,6 +1944,12 @@ hashes are not on master; they are listed only to map old references.
 - From the real jobs: what was reviewed before and has to be reviewed again is given to nobody until the chat calls `again`;
   `plan`, `status` and the refusal of `take` now say so (2306d8013). `AGREED.md` tells a chat that builds alone to record a
   result for each promise it finished (a0c3fd41b), and the Built step says "1 of 5 promises recorded as met" (c880ba81f).
+- After a landing: a change for a landed work's difference, made in a follow-up whose draft leaves that promise alone, is
+  reviewed there, with the journey (cfa6c82d0). Work marked done again since is shown as of that mark (102522323), and a line
+  with a review made since shows it once the draft is gone (ef5c9f186). A landing, commit and refresh in one turn goes on
+  record only where the folder's spec says the version saved before it (62efc9640). The answer that gives an accepted
+  difference's decision to record names `write_open` as the step after it, in `spec_review` and on a card of differences (64ca61ee6).
+- The Built step says "1 of 1 promise recorded as met" (3785a402b).
 - §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/review-division`, `/reports`,
   `§app.subagents-pane/spec-tab-review`, `§chat.worktrees/ready-to-land`. Numbers: none measured; no ranking or reading
   command changed.

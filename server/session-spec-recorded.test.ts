@@ -463,6 +463,21 @@ test('a follow-up of the same name with differences of its own: neither work has
   }
 });
 
+test('later work on a promise with a difference from earlier work: the row still says it, and the difference, its steps and how far it is stay the first work\u2019s', async () => {
+  const it = await begun(), [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string];
+  await it.ann.all();
+  it.entries.push(card(it, [{ finding: find }]));
+  await it.step(find, 'asked');
+  it.marks(1);
+  await it.lands({}, { [TOTAL]: [find] });
+  madeAgain(it, '2027-01-01T13:00:00.000Z');
+  it.s.record('total', { openFindings: [find] });
+  await it.chat.call({ op: 'plan' });
+  const now = await it.work(), [first] = now.earlier!;
+  assert.deepEqual([now.steps, now.differing, (await it.row()).open?.n], [undefined, undefined, 1]);
+  assert.deepEqual([first!.steps, first!.differing!.list.map(d => d.state)], [{ differences: false, fixes: false, first: false }, ['left']]);
+});
+
 // ---------------------------------------------------------------- what stands apart from the work's own promises
 test('a difference no promise covers is kept on its area\u2019s heading: listed with no row, and it asks from the mark on', async () => {
   const it = await begun(['page.total', 'page.tax']);

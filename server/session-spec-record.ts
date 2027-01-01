@@ -111,7 +111,8 @@ function older(card: AlignCard, q: AlignQuestion, side: ChatSide, landed: boolea
 }
 export interface Differing { list: SpecDifferenceList; texts: SpecDifferenceText[] }
 /** Every difference of a work, in its cards' order, then those on no card as they were found; those mended before the user
- * was asked after them, and those found by mistake last. `lists`: the ids each promise's record lists. Undefined: there is none, and no card. */
+ * was asked after them, and those found by mistake last. One of another work that this one's promises carry is told of there,
+ * and here only where a card of this work asks about it. `lists`: the ids each promise's record lists. Undefined: there is none, and no card. */
 export function differing(st: Standing | undefined, side: ChatSide, at: { landed: boolean; lists?: ReadonlyMap<string, readonly string[]> }): Differing | undefined {
   const found = (st?.findings ?? []).filter(f => f.kind !== 'choice'), out: Placed[] = [], done = new Set<string>();
   for (const card of side.cards) for (const q of questionsOf(card)) {
@@ -119,7 +120,7 @@ export function differing(st: Standing | undefined, side: ChatSide, at: { landed
     if (f) { if (!done.has(f.id)) out.push(placed(f, side, at.landed)); done.add(f.id); }
     else if (!q.finding) out.push(older(card, q, side, at.landed));
   }
-  for (const f of found) if (!done.has(f.id)) out.push(placed(f, side, at.landed));
+  for (const f of found) if (!done.has(f.id) && f.work === st!.work) out.push(placed(f, side, at.landed));
   const known = new Set((st?.findings ?? []).map(f => f.id));
   for (const [id, ids] of at.lists ?? []) for (const find of ids) if (!known.has(find)) {
     known.add(find);

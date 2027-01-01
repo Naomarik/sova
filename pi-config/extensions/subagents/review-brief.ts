@@ -29,7 +29,7 @@ const RESULTS = [
 	"- `matches`: what was built is what the promise or the line says.",
 	"- `differs`: it isn't. Name at least one difference, new under `found` or known under `still`.",
 	"- `unchecked`: you couldn't tell. Say in `why` what stopped you. It is an honest result: use it rather than guess.",
-	"- **An agreed line** is judged by the user's own words. Where the chat read a wish its own way, it `matches` only if that reading was shown to the user and they then answered it. Else it `differs`, and the difference names the reading in its `why`.",
+	"- **An agreed line** is judged by the user's own words. Where the chat read a wish its own way, it `matches` only if that reading was shown to the user and they then answered it. Only their own reply is an answer, also one that a decision cites; a promise, a plan or a decision that merely reads it so is none. Without one it `differs`, and the difference names the reading in its `why`.",
 ].join("\n");
 
 const DIFFERENCES = [

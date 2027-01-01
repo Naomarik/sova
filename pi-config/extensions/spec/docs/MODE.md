@@ -88,7 +88,9 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    - **The mark** is refused until everything has a result for the version there now, whatever the result. Which drafts
      need it: one with both `agreed.md` and `first-wording/` that hasn't landed, with spec on, also when it changes no
      promise. Landed means that the work's record holds a landing of the very version each promise has now, or that the
-     default branch's own committed spec says what the draft says (`server/spec-work/landed.ts`). Official in its own
+     default branch's own committed spec says what the draft says (`server/spec-work/landed.ts`). The default branch is
+     the one the project lands onto, by one rule (`landsOn` in `core/layout.mjs`): the merge queue's target, else the
+     `merge.target` the main checkout has committed, else `origin`'s HEAD, `master`, `main`. Official in its own
      branch, or a receipt alone, is no landing, and the refusal says so. The worktree tool asks the same before it merges
      into a branch that isn't the default one, and merges nothing while a review is owed or nobody can tell. A lost list or `draft.json`, a file where a folder belongs, and a list nobody could go through
      line by line (`listFaults` in `core/agreed.mjs`) are refused by name. The mark covers the drafts it names: one

@@ -12,4 +12,5 @@ trialSuite("the review tool in chat processes", [
   ["trv5", "trv5: a report whose answer the server took with it is saved once"],
   ["trv6", "trv6: that card over time: a changed answer, a second round, a rewound chat, a difference found by mistake"],
   ["trv7", "trv7: with cards off, what a reply asked and what the user answered are on record, tied to that reply"],
+  ["trv8", "trv8: a card belongs to one chat at a time, and one only named for reference hands over released answers alone"],
 ]);

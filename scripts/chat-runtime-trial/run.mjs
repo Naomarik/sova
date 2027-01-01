@@ -179,7 +179,7 @@ const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback;
 };
-const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "trv1", "trv2", "trv3", "trv4", "trv5", "trv6", "trv7", "hermetic", "tyourclick", "tprofile"];
+const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "trv1", "trv2", "trv3", "trv4", "trv5", "trv6", "trv7", "trv8", "hermetic", "tyourclick", "tprofile"];
 const valued = new Set(["--port", "--scratch", "--slice", "--model", "--auth", "--mode", "--driver"]);
 const asked = argv.filter((a, i) => !a.startsWith("--") && !valued.has(argv[i - 1]));
 for (const a of asked) if (![...ALL, "plumbing", "serve", "real", "all"].includes(a)) (console.error(`unknown check ${a}; checks: ${ALL.join(" ")} real`), process.exit(2));
@@ -4688,7 +4688,58 @@ async function trv7() {
   R.check(listed().openFindings?.join() === finds[0], `trv7: and it is off the promise's list (${JSON.stringify(listed().openFindings)})`);
 }
 
-const table = { tyourclick, trv1, trv2, trv3, trv4, trv5, trv6, trv7, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
+/** Two chats on one draft, and a card a worker's task only names. */
+async function trv8() {
+  reviewProject();
+  const two = async () => {
+    const o = await rvChat(false);
+    await post(`/api/mode?path=${encodeURIComponent(o.path)}`, { minorModes: ["align", "spec"] });
+    return o;
+  };
+  const o = await two();
+  await turn(o, rv({ op: "plan" }));
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}` }, "ag_01");
+  if (!R.check(v && !v.refused, `trv8: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  await rvSteer(o, v, rv({ op: "report", version: versionIn(rvResults(v.path)[1]), result: "differs", tried: [{ how: "read", what: "prices.txt" }], found: ["numbers", "icons", "colors"].map(rvDiffers) }));
+  const finds = rvFinds(), said = (q, decision) => rvAlign({ op: "decide", q, decision, basis: "stated", outcome: "change" });
+  let r = await turn(o, rvAlign(rvCard(finds)));
+  if (!R.check(!r[0]?.message.isError && finds.length === 3, `trv8: the first chat's card (${rvShort(r[0])})`)) return;
+
+  // Named for reference: once the card is no longer being acted on, only a task that names it brings it.
+  await turn(o, `${said("q1", "Change it: whole words")} ${rvAlign({ op: "status", to: "implementing" })}`);
+  await turn(o, `${said("q2", "Change it: no icons at all")} ${rvAlign({ op: "status", to: "open" })}`);
+  const handed = async (id, prompt) => JSON.stringify((await rvSpawn(o, { name: `w-${id}`, prompt }, id))?.spec ?? {});
+  let has = await handed("ag_02", "say ok");
+  R.check(has.length > 2 && !has.includes("whole words") && !has.includes("no icons at all"), "trv8: a worker whose task doesn't name the card gets none of it");
+  has = await handed("ag_03", "Look at al_1, then say ok");
+  R.check(/for reference only: not a build instruction/.test(has) && has.includes("Change it: whole words") && /waiting for the user's go-ahead/.test(has) && !has.includes("no icons at all"), "trv8: one whose task names it gets it for reference, the released answer whole and the later one only as waiting");
+  const t = await turn(o, `[call team_create ${JSON.stringify({ name: "readers", objective: "Read al_1", members: [{ role: "hands", model: "trial/m1" }] })}]`);
+  const role = (x) => JSON.parse(x.spec.env.PI_SUBAGENTS_TEAM_MEMBER ?? "{}").role;
+  const co = await workerOf(o.path, (x) => role(x) === "coordinator", 30000), member = workerRecords(o.path).find((x) => role(x) === "hands");
+  has = JSON.stringify(co?.spec ?? {});
+  R.check(/for reference only: not a build instruction/.test(has) && has.includes("Change it: whole words") && !has.includes("no icons at all"), `trv8: so does a team's coordinator (${rvShort(t[0])})`);
+  has = JSON.stringify(member?.spec ?? {});
+  R.check(has.includes("for reference only and not to build from") && !has.includes("whole words"), "trv8: and its member only hears who holds it");
+
+  // Another chat on the same draft: no card of its own while the first is there.
+  const p = await two(), lines = rvLines().length;
+  r = await turn(p, rvAlign(rvCard(finds)));
+  R.check(r[0]?.message.isError && /Another chat has this work's card of differences \(al_1\)/.test(rvText(r[0])) && rvLines().length === lines, `trv8: a second chat's card is refused, naming the first, and nothing is on record (${rvShort(r[0])})`);
+  await post("/api/sessions/archive", { path: o.path, archived: true });
+  r = await turn(p, rvAlign(rvCard(finds)));
+  const cards = rvLines().filter((l) => l.kind === "card");
+  R.check(!r[0]?.message.isError && cards.length === 2 && cards[1].session !== cards[0].session, `trv8: once the first chat is archived the second takes the card over (${rvShort(r[0])})`);
+  r = await turn(p, said("q1", "Change it: short words"));
+  R.check(!r[0]?.message.isError, `trv8: and its answers count (${rvShort(r[0])})`);
+  // The first chat comes back with its older card.
+  await post("/api/sessions/archive", { path: o.path, archived: false });
+  const back = await openOn(o.path), had = rvLines().length;
+  r = await turn(back, said("q3", "Change it: no colors"));
+  R.check(r[0]?.message.isError && /Another chat has this work's card/.test(rvText(r[0])) && rvLines().filter((l) => l.kind === "answer").flatMap((l) => l.items).every((x) => x.text !== "Change it: no colors"), `trv8: the first chat's answer on its replaced card is refused (${rvShort(r[0])}; ${rvLines().length - had} new lines)`);
+}
+
+const table = { tyourclick, trv1, trv2, trv3, trv4, trv5, trv6, trv7, trv8, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
 let code = 0;
 let finished = null;
 /** Stops the server, every chat process and the mock, and writes results.json; once. */

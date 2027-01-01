@@ -22,10 +22,11 @@ export const refuse = (why: string): never => { throw new Refused(why); };
 
 export interface Place { root: string; draft: string; work?: WorkId }
 
+const folderAt = (caller: LedgerCaller, root: string): string => canonical(root.startsWith("/") ? root : join(caller.roots[0] ?? "/", root));
 /** The folder a call names, or each the caller may name. */
 export function rootsFor(caller: LedgerCaller, root: string | undefined): string[] {
   if (!root) return [...new Set(caller.roots.map(rootAt))];
-  const at = canonical(root.startsWith("/") ? root : join(caller.roots[0] ?? "/", root));
+  const at = folderAt(caller, root);
   if (!caller.roots.some((r) => isWithin(at, r) || at === rootAt(r))) refuse(`${root} is outside this session's folder and its tracked worktrees (${caller.roots.join(", ")}).`);
   return [rootAt(at)];
 }
@@ -52,6 +53,14 @@ function isOwn(caller: LedgerCaller, { root, draft }: Place, index: ReadonlyMap<
 
 /** Whether the record of a work names the caller's chat. */
 export const isMine = (caller: LedgerCaller) => (e: LedgerEntry): boolean => e.chats.has(caller.chat);
+/** Whether a work was ever in the folder a call names, if it names one. That folder may be gone. */
+export const isAt = (caller: LedgerCaller, root: string | undefined) => (e: LedgerEntry): boolean => { const at = root && folderAt(caller, root); return !at || e.roots.has(at) || e.roots.has(rootAt(at)); };
+/** How a question of a work is named to the caller: by its number, and with its work where another of this chat's has that number too. */
+export async function numberIn(caller: LedgerCaller, work: WorkId): Promise<(id: string) => string> {
+  const taken = new Set<string>();
+  for (const e of (await store.index()).values()) if (e.work !== work && isMine(caller)(e)) { const got = store.read(e.work); if (got && !isUnread(got)) for (const id of fold(got.lines).asked.keys()) taken.add(id); }
+  return (id) => (taken.has(id) ? `${work}:${id}` : id);
+}
 /** The differences a call names: it reaches those of every work of this chat, its draft there or not. */
 export const reachOf = (caller: LedgerCaller, named: readonly string[]): Reach => ({ named: named.map((id) => id.trim()), mine: isMine(caller) });
 

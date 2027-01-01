@@ -7,7 +7,7 @@ import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { ReviewedCode } from "../session-spec-code";
 import { execGit, gitRunOf, queueTargetOfTree } from "../worktrees";
 import { difference, division, inParts, nameOf, progress, SAID, some, stateWords } from "./answers";
-import { Desk, heldBy, type Known, placeOf, type Place, refuse, rootsFor } from "./desk";
+import { Desk, heldBy, type Known, numberIn, placeOf, type Place, refuse, rootsFor } from "./desk";
 import { divide, settle, weightOf } from "./division";
 import { fold, type FoldedAssign, lastOf, roundOf, wasAnswered } from "./fold";
 import { draftIdentity, headingFor, holds, officialPromise, sha } from "./held";
@@ -29,7 +29,7 @@ const planNow = (d: Desk) => planOf(d.f, d.place.root);
 // ── dividing ─────────────────────────────────────────────────────────────────
 
 export async function status(caller: LedgerCaller, call: Of<"status">): Promise<string> {
-  return Desk.at(caller, await placeOf(caller, call, true), async (d) => progress(await standingOf(ledgerOf(d), d.now), caller.seat?.duty === "coordinator"), { reading: true });
+  return Desk.at(caller, await placeOf(caller, call, true), async (d) => progress(await standingOf(ledgerOf(d), d.now), caller.seat?.duty === "coordinator", await numberIn(caller, d.place.work)), { reading: true });
 }
 
 export async function plan(caller: LedgerCaller, call: Of<"plan">): Promise<string> {

@@ -6,7 +6,7 @@ import type { AnswerItem, FindingRound, LedgerCaller, LineOf, ResultItem, Review
 import { SENT_MARKERS } from "../../pi-config/extensions/worktrees/landing.ts";
 import { decisionTextProblem } from "../../pi-config/extensions/spec/core/fields.mjs";
 import { stateWords } from "./answers";
-import { Desk, isMine, type Known, type Place, placeOf, reachOf, Refused, refuse, rootsFor } from "./desk";
+import { Desk, isAt, isMine, type Known, numberIn, type Place, placeOf, reachOf, Refused, refuse, rootsFor } from "./desk";
 import { fold, type Folded, lastOf, onHeading, roundOf } from "./fold";
 import { draftIdentity, officialPromise } from "./held";
 import { sessions } from "./sessions";
@@ -29,7 +29,8 @@ export async function result(caller: LedgerCaller, call: Of<"result">): Promise<
       const id = r.id?.trim() ?? "", line = r.line?.trim(), fixes = r.fixes ? round(r.fixes) : undefined;
       return { ...(isLine(id) ? { line: id } : { promise: id }), said: r.result, ...(r.part?.trim() ? { part: r.part.trim() } : {}), ...(r.question?.trim() ? { question: r.question.trim() } : {}), ...(line ? { line } : {}), ...(fixes ? { fixes } : {}) };
     });
-    const said = (l: LineOf<"result">) => [`Saved: ${l.items.map(saying).join(", ")}.`, ...l.items.flatMap((i, n) => (i.said === "stopped" ? [`Your question about ${i.promise ?? i.line} is ${l.seq}.${n}. It stays open until the user answers it or you withdraw it.`] : []))].join("\n");
+    const number = items.some((i) => i.said === "stopped") ? await numberIn(caller, d.place.work) : String;
+    const said = (l: LineOf<"result">) => [`Saved: ${l.items.map(saying).join(", ")}.`, ...l.items.flatMap((i, n) => (i.said === "stopped" ? [`Your question about ${i.promise ?? i.line} is ${number(`${l.seq}.${n}`)}. It stays open until the user answers it or you withdraw it.`] : []))].join("\n");
     // The very same said before: nothing is saved twice. A fix is another one where the difference was given out anew since.
     const mine = d.f.resultLines.filter((l) => l.by.session === caller.session && l.root === d.place.root), had = lastOf(mine, (l) => JSON.stringify(l.items) === JSON.stringify(items));
     // Each record counts its own lines: an earlier work's has the line that told it of this very result.
@@ -39,7 +40,7 @@ export async function result(caller: LedgerCaller, call: Of<"result">): Promise<
       const over = had.items.flatMap((i, n) => (i.said === "stopped" ? d.f.asked.get(`${had.seq}.${n}`) ?? [] : [])).filter((q) => q.ended);
       if (!now.length && !over.length) return said(had);
       if (!call.again) return [
-        "You recorded just this before, so nothing was added.", ...(now.length ? [`You recorded something newer since, which stands: ${now.map(saying).join(", ")}.`] : []), ...over.map((q) => `Question ${q.id} was ${q.ended!.how}.`), ANEW,
+        "You recorded just this before, so nothing was added.", ...(now.length ? [`You recorded something newer since, which stands: ${now.map(saying).join(", ")}.`] : []), ...over.map((q) => `Question ${number(q.id)} was ${q.ended!.how}.`), ANEW,
       ].join("\n");
     }
     for (const [n, i] of items.entries()) {
@@ -70,24 +71,26 @@ export async function nobody(caller: LedgerCaller, call: Of<"nobody">): Promise<
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
     if (!d.held.promises.some((p) => p.id === call.id)) refuse(`${d.place.draft} doesn't change ${call.id}.`);
     const had = [...d.f.asked.values()].filter((q) => q.kind === "nobody" && q.promise === call.id && q.text === why).at(-1);
-    if (had?.ended && !call.again) return `You recorded just this before, so nothing was added. Question ${had.id} was ${had.ended.how}.\n${ANEW}`;
-    return `Saved as question ${had && !had.ended ? had.id : `${d.add({ kind: "nobody", root: d.place.root, promise: call.id, why }).seq}.0`}: nobody can take ${call.id}. It stays open until the user answers it.`;
+    const number = await numberIn(caller, d.place.work);
+    if (had?.ended && !call.again) return `You recorded just this before, so nothing was added. Question ${number(had.id)} was ${had.ended.how}.\n${ANEW}`;
+    return `Saved as question ${number(had && !had.ended ? had.id : `${d.add({ kind: "nobody", root: d.place.root, promise: call.id, why }).seq}.0`)}: nobody can take ${call.id}. It stays open until the user answers it.`;
   });
 }
 /**
  * The work a question is of. Its number is a line of one record, so a follow-up that took an earlier work's name can have
- * the same one: where two fit, each is named with its work, and that is how the next call names it.
+ * the same one: where two fit, open or not, each is named with its work, and that is how the next call names it. An open
+ * one is no better guess: a call made again may be of the other, which it ended.
  */
 async function askedIn(caller: LedgerCaller, call: { question: string; draft?: string; root?: string }): Promise<{ place: Place; id: string }> {
   const [, work, id = ""] = /^(?:(\S+):)?(\S*)$/.exec(call.question.trim()) ?? [];
   const here = await placeOf(caller, call, true).catch((e: unknown) => { if (e instanceof Refused) return e; throw e; });
   const at = new Map<WorkId, Place>(), index = await store.index();
-  for (const e of index.values()) if (isMine(caller)(e) && e.work.startsWith("wk_") && (call.draft === undefined || e.header.draft === call.draft)) at.set(e.work, { root: [...e.roots].at(-1)!, draft: e.header.draft, work: e.work });
-  if (!(here instanceof Refused)) { const who = draftIdentity(here.root, here.draft), own = here.work ?? (who && "work" in who ? who.work : undefined); if (own) at.set(own, { ...here, work: own }); }
+  for (const e of index.values()) if (isMine(caller)(e) && isAt(caller, call.root)(e) && e.work.startsWith("wk_") && (call.draft === undefined || e.header.draft === call.draft)) at.set(e.work, { root: [...e.roots].at(-1)!, draft: e.header.draft, work: e.work });
+  if (!(here instanceof Refused)) { const who = draftIdentity(here.root, here.draft), own = here.work ?? (who && "work" in who ? who.work : undefined), e = own && index.get(own); if (own && (!e || isAt(caller, call.root)(e))) at.set(own, { ...here, work: own }); }
   const all = [...at].flatMap(([w, place]) => { const got = store.read(w); return got && "lines" in got ? [{ w, place, asked: fold(got.lines).asked }] : []; });
-  const fits = all.filter((x) => (!work || x.w === work) && x.asked.has(id)), open = fits.filter((x) => !x.asked.get(id)!.ended), one = open.length ? open : fits;
-  if (one.length === 1) return { place: one[0]!.place, id };
-  if (one.length) refuse(`${id} is a question of ${one.length} works: make the call again with ${one.map((x) => `${x.w}:${id} ("${x.asked.get(id)!.text}")`).join(" or ")}.`);
+  const fits = all.filter((x) => (!work || x.w === work) && x.asked.has(id));
+  if (fits.length === 1) return { place: fits[0]!.place, id };
+  if (fits.length) refuse(`${id} is a question of ${fits.length} works: make the call again with ${fits.map((x) => { const q = x.asked.get(id)!; return `${x.w}:${id} ("${q.text}", ${q.ended?.how ?? "open"})`; }).join(" or ")}.`);
   const others = all.flatMap((x) => [...x.asked.values()].filter((q) => !q.ended).map((q) => `${all.length > 1 ? `${x.w}:` : ""}${q.id}`));
   if (!others.length && here instanceof Refused) throw here;
   return refuse(`There is no question ${call.question} here${others.length ? `. Open ones: ${others.join(", ")}` : ""}.`);
@@ -99,7 +102,7 @@ async function ends(caller: LedgerCaller, call: { question: string; draft?: stri
     if (how === "withdrawn" && !mineOf(caller).has(q.by.session ?? "")) refuse(`Question ${q.id} is ${q.by.name ?? "another worker"}'s: only who asked it withdraws it.`);
     if (q.ended && q.ended.how !== how) refuse(`Question ${q.id} was ${q.ended.how} already.`);
     if (!q.ended) d.add({ kind: "ask-end", ask: q.id, how });
-    return `Saved: question ${q.id} is ${how}.`;
+    return `Saved: question ${(await numberIn(caller, d.place.work))(q.id)} is ${how}.`;
   });
 }
 export const answered = (caller: LedgerCaller, call: Of<"question_answered">) => ends(caller, call, "answered");

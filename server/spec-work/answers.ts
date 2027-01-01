@@ -55,8 +55,8 @@ export function division(s: Standing): string {
   ].join("\n");
 }
 
-/** How far it all is. */
-export function progress(s: Standing, whole: boolean): string {
+/** How far it all is. `number`: how a question is named to who asks. */
+export function progress(s: Standing, whole: boolean, number: (id: string) => string): string {
   const { counts: c } = s, out: string[] = [];
   if (!s.plan || !s.plan.settled || whole) out.push(division(s));
   out.push(`Reviewed: ${c.done} of ${c.of} (promises, agreed lines and the journey). Promises: ${c.matches} match, ${c.differs} differ, ${c.unchecked} couldn't be checked.`);
@@ -70,7 +70,7 @@ export function progress(s: Standing, whole: boolean): string {
   if (choices.length) out.push(`Choices left to the chat that came out otherwise. Before the mark, mend the code or reword the promise, unless only a second review found it. List them under Choices made in the reply, never on the card:\n${choices.map(listed).join("\n")}`);
   const mistaken = s.findings.filter((f) => f.state === "settled-mistake");
   if (mistaken.length) out.push(`Found by mistake (name each in your reply; one with an open question on a card: drop that question with this reason):\n${mistaken.map((f) => `- ${f.id}${f.line ? ` from ${f.line}` : ""} on ${f.home ?? nameOf(f.subject)}: ${f.rounds.at(-1)!.ended!.why}`).join("\n")}`);
-  if (s.questions.length) out.push(`Questions waiting for an answer:\n${s.questions.map((q) => `- ${q.id} from ${q.by.name ?? "a worker"}, ${q.promise ?? q.line ?? ""}: ${q.text}`).join("\n")}`);
+  if (s.questions.length) out.push(`Questions waiting for an answer:\n${s.questions.map((q) => `- ${number(q.id)} from ${q.by.name ?? "a worker"}, ${q.promise ?? q.line ?? ""}: ${q.text}`).join("\n")}`);
   out.push(s.missing.length ? `The done mark waits for: ${some(s.missing.map((m) => `${m.subject ? `${nameOf(m.subject)}: ` : ""}${m.why}`))}.` : "Every review the done mark needs is there.");
   return out.join("\n\n");
 }

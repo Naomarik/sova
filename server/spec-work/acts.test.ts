@@ -217,15 +217,32 @@ test("an earlier work's question is ended by its number, its draft gone and its 
   w.s.removes();
   const f = new Shop(["total", "fee"], { root: w.s.root, draft: w.s.draft, work: `wk_again${n}-0001` });
   shops.push(f);
-  const same = idIn(await w.ben.call(ask("Which fee?")));
-  assert.equal(same, id);
-  await refused(w.chat.call({ op: "question_answered", question: id }), new RegExp(`${id.replace(".", "\\.")} is a question of 2 works: make the call again with ${w.s.work}:${id} \\("Which rate\\?"\\) or ${f.work}:${id}`));
+  const said = await w.ben.call(ask("Which fee?"));
+  assert.match(said, new RegExp(`Your question about ${TOTAL} is ${f.work}:${id.replace(".", "\\.")}\\.`), "two works have that number, so it is given with its work");
+  await refused(w.chat.call({ op: "question_answered", question: id }), new RegExp(`${id.replace(".", "\\.")} is a question of 2 works: make the call again with ${w.s.work}:${id} \\("Which rate\\?", open\\) or ${f.work}:${id}`));
   await refused(w.chat.call({ op: "question_answered", question: "99.0", draft: w.s.draft }), /no question 99\.0 here\. Open ones: wk_/);
-  await w.chat.call({ op: "question_answered", question: `${w.s.work}:${id}` });
+  assert.match(await w.chat.call({ op: "question_answered", question: `${w.s.work}:${id}` }), new RegExp(`question ${w.s.work}:${id} is answered`));
   assert.deepEqual([open(w.s), open(f)], [[], ["Which fee?"]]);
-  await w.chat.call({ op: "question_answered", question: id });
-  assert.deepEqual(open(f), [], "the one that is still open");
+  // The first call as it was made when there was one work: which of them it was, its number alone doesn't say.
+  await refused(w.chat.call({ op: "question_answered", question: id }), new RegExp(`"Which rate\\?", answered\\) or .*"Which fee\\?", open\\)`));
+  await refused(w.ben.call({ op: "withdraw", question: id }), /is a question of 2 works/);
+  assert.deepEqual(open(f), ["Which fee?"], "nobody answered it");
+  assert.match(await w.chat.call({ op: "status" }), new RegExp(`- ${f.work}:${id} from `));
+  await w.chat.call({ op: "question_answered", question: `${f.work}:${id}` });
+  assert.deepEqual(open(f), []);
   await refused(new Hands(w.s.chat("other"), review).call({ op: "question_answered", question: `${w.s.work}:${id}` }), /no question/);
+});
+
+test("two folders with one draft name and one number: a named root tells which question is meant", async () => {
+  const ask = (q: string): ReviewCall => ({ op: "result", results: [{ id: TOTAL, result: "stopped", question: q }] }), w = shop(["total"]), other = new Shop(["total"], { draft: w.s.draft, work: `wk_other${n}-0001` });
+  shops.push(other);
+  const id = /is (\d+\.0)\./.exec(await w.ann.call(ask("Which rate?")))![1]!, both = new Hands({ ...w.chat.who, roots: [w.s.root, other.root] }, review), there = new Hands({ ...w.ann.who, roots: [other.root] }, review);
+  await there.call(ask("Which fee?"));
+  const open = (s: Shop) => { const got = store.read(s.work); return got && "lines" in got ? [...fold(got.lines).questions].map((q) => q.text) : []; };
+  await refused(both.call({ op: "question_answered", question: id }), /is a question of 2 works/);
+  for (let i = 0; i < 2; i++) await both.call({ op: "question_answered", question: id, root: other.root });
+  assert.deepEqual([open(w.s), open(other)], [["Which rate?"], []]);
+  await refused(both.call({ op: "question_answered", question: "99.0", root: other.root }), /no question 99\.0 here\.?/);
 });
 
 test("a choice left to the chat is never put to the user", async () => {

@@ -496,3 +496,63 @@ test("ten short promises in three new areas are one reviewer's work: their headi
   const full = shop([...names, "list"], { lines: ["it is quick"] });
   assert.match(await full.chat.call({ op: "plan" }), /Proposed, not settled: 2 groups/);
 });
+
+test("the journey goes by who is in which group: a promise moved after it asks for it again, the same division settled again doesn't", async () => {
+  const names = many(14), w = shop(names, { lines: ["it is quick"], rec: { [names[0]!]: { requires: [pid(names[1]!)] } } }), lead = w.seat("lead", "coordinator"), last = w.seat("end", "last");
+  await w.chat.call({ op: "plan" });
+  await lead.call({ op: "settle" });
+  await w.seat("r1").all();
+  await last.all();
+  assert.deepEqual((await w.now()).missing, []);
+  await lead.call({ op: "settle" });
+  assert.deepEqual((await w.now()).missing, [], "nothing moved");
+  const to = (await w.now()).plan!.groups.find((g) => !g.promises.includes(pid(names[1]!)))!.g;
+  await lead.call({ op: "settle", move: [{ ids: [pid(names[1]!)], to }] });
+  const s = await w.now();
+  assert.deepEqual([s.missing.map((m) => m.subject), s.links.of.length], [["journey"], 1]);
+  await w.chat.call({ op: "again" });
+  assert.match(await last.call({ op: "take" }), /L1: /);
+});
+
+test("one result for each thing given out: a second begin of it is good for nothing once it has one, and the refusal says where a later find goes", async () => {
+  const w = shop(["total", "tax"]);
+  await w.chat.call({ op: "plan" });
+  await w.alone.call({ op: "take" });
+  const first = await w.alone.begin(TOTAL), other = await w.alone.begin(TOTAL, { files: ["src/tax.ts"] });
+  assert.notEqual(first, other);
+  const said = await w.alone.report(first);
+  await refused(w.alone.report(other, { result: "differs", found: [differs()] }), new RegExp(`${TOTAL} has your result already: matches\\..*second look.*once something changed`));
+  await w.alone.all();
+  await refused(w.alone.report(other), /has your result already/);
+  assert.equal((await w.alone.report(first)).split("\n")[0], said.split("\n")[0], "the same call again is answered as before");
+  assert.deepEqual([(await w.now()).missing, (await w.now()).subjects.find((x) => x.subject === TOTAL)!.reviews.length], [[], 1]);
+  // Given out anew it takes a new one.
+  w.s.code("total", 2);
+  await w.chat.call({ op: "again" });
+  await w.alone.call({ op: "take" });
+  await w.alone.reviews(TOTAL);
+  assert.equal((await w.now()).subjects.find((x) => x.subject === TOTAL)!.reviews.length, 2);
+});
+
+test("never more than six hold work: a seventh takes the place of one that isn't running, which gets nothing back while they are six", async () => {
+  const w = shop(many(75), { lines: ["it is quick"] }), crew = Array.from({ length: 8 }, (_, i) => w.seat(`r${i + 1}`)), runs = (k: number, on = true) => (on ? running.add(crew[k]!.who.session) : running.delete(crew[k]!.who.session));
+  await w.chat.call({ op: "plan" });
+  await w.seat("lead", "coordinator").call({ op: "settle" });
+  for (let k = 0; k < 6; k++) { runs(k); await crew[k]!.call({ op: "take" }); }
+  const done = pid(many(75)[0]!), holds = async () => new Set((await w.now()).groups.flatMap((g) => g.reviewers.filter((r) => r.holds).map((r) => r.name)));
+  await crew[0]!.reviews(done);
+  runs(6);
+  await refused(crew[6]!.call({ op: "take" }), /6 reviewers are at work/);
+  runs(0, false);
+  assert.match(await crew[6]!.call({ op: "take" }), /group g7/);
+  assert.deepEqual([...await holds()].sort(), ["r2", "r3", "r4", "r5", "r6", "r7"]);
+  runs(0);
+  await refused(crew[0]!.call({ op: "take" }), /6 reviewers are at work/);
+  await refused(crew[0]!.call({ op: "begin", id: pid(many(75)[1]!) }), /wasn't given to you|nothing more/);
+  assert.match(await crew[1]!.call({ op: "take" }), /group g2/, "one that goes on goes on");
+  assert.ok((await w.now()).subjects.find((x) => x.subject === done)!.current, "what it had reported stays");
+  // With one of them done there is room again, and what it left is free.
+  runs(6, false);
+  await w.chat.call({ op: "release", reviewer: "r7" });
+  assert.match(await crew[0]!.call({ op: "take" }), /group g1/);
+});

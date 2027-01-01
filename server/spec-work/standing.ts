@@ -94,7 +94,9 @@ export class Reviewed {
     if (subject !== JOURNEY) return (/^A/.test(subject) ? this.subjects.lines : this.subjects.promises).find((s) => s.id === subject)?.rev ?? null;
     const on: [string, number | null][] = [];
     for (const s of this.others()) { const r = await this.of(s); on.push([s, r.current ? r.review!.line.seq : null]); }
-    return sha(JSON.stringify(["journey", planOf(this.f, this.now.root)?.version ?? null, on.sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
+    // Who is in which group says which links cross them, and those are the journey's to look at.
+    const plan = planOf(this.f, this.now.root), groups = plan?.groups.map((g) => [...g.promises, ...g.lines].sort().join()).sort();
+    return sha(JSON.stringify(["journey", plan ? [plan.version, groups] : null, on.sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
   }
   others(): Subject[] { return [...this.subjects.promises.map((p) => p.id), ...this.subjects.lines.map((l) => l.id)]; }
   all(): Subject[] { return [...this.others(), JOURNEY]; }

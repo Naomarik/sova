@@ -113,6 +113,9 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
     if (mine) return assignment(d, plan, mine, call.part);
     const others = openAssigns(d), working = new Set(others.filter((a) => sessions().working(a.line.to)).map((a) => a.line.to));
     const give = (job: LineOf<"assign">["job"], subjects: Subject[]) => {
+      // Six hold work at most, so that one which comes back to its own is never a seventh.
+      const idle = others.filter((a) => !working.has(a.line.to) && openSubjects(d.f, a).length > 0);
+      if (working.size < AT_ONCE && idle.length && new Set([...working, ...idle.map((a) => a.line.to)]).size >= AT_ONCE) letGo(d, idle.filter((a) => a.line.to === idle[0]!.line.to), "ended");
       if (working.size >= AT_ONCE) return refuse(`${AT_ONCE} reviewers are at work already. End your turn; the coordinator or the chat lets you on when one has ended.`);
       const line = d.add({ kind: "assign", root: d.place.root, plan: plan.seq, to: caller.session, seat: seat.id, job, subjects }) as LineOf<"assign">;
       return assignment(d, planNow(d)!, d.f.assigns.get(line.seq)!, call.part);
@@ -395,7 +398,11 @@ export async function report(caller: LedgerCaller, call: Of<"report">): Promise<
   if (!id || "why" in id || id.work !== work) refuse(`The draft ${b.draft} isn't there any more.`);
   return Desk.at(caller, place, (d) => {
     const all = d.held, a = b.assign === undefined ? undefined : d.f.assigns.get(b.assign);
-    // Saved already, it is answered so whatever happened to the assignment since.
+    // Saved already, it is answered so whatever happened to the assignment since. What was given out takes one result, whichever begin it is of.
+    if (a && a.released === undefined && !d.f.reported.has(seq) && !openSubjects(d.f, a).includes(b.subject)) {
+      const has = lastOf(d.f.reviews, (r) => r.begin.assign === b.assign && r.begin.subject === b.subject)!.line;
+      refuse(`${nameOf(b.subject)} has your result already: ${SAID[has.verdict]}. It takes no second one. If you see a difference only now, say so in your last message: the chat can ask for a second look at one that is on record, and for a new review once something changed.`);
+    }
     if (a?.released !== undefined && !d.f.reported.has(seq)) refuse(`${nameOf(b.subject)} was taken back from you, so nothing more of it can be saved. Call take for what is there now.`);
     const area = () => { const n = new Map<string, number>(); for (const p of all.promises) { const h = all.areaOf(p.id); n.set(h, (n.get(h) ?? 0) + 1); } return [...n].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1)).map(([h]) => h).find((h) => all.open.has(h)); };
     const home = (about?: string): string | undefined => {

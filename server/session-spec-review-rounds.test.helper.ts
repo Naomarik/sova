@@ -1,6 +1,7 @@
-// Two jobs about what becomes of a difference: a fix that fails once, and words that are out of date, which ask at once.
+// Jobs about what becomes of a difference: a fix that fails once, words that are out of date, which ask at once, and a card
+// that changes between the tab's two readings.
 import assert from "node:assert/strict";
-import { CHANGE, Reviewed, reviewed, rv } from "./session-spec-review-work.test.helper";
+import { CHANGE, KEEP, Reviewed, reviewed, rv } from "./session-spec-review-work.test.helper";
 import { LiveChat, says, Tab, type Target, text, until } from "./session-spec-run.test.helper";
 
 const chat = (t: Target) => LiveChat.start(t, t.project, ["spec", "align"]);
@@ -133,5 +134,84 @@ export async function landedUnmarked(t: Target) {
   await work.lands(tab);
   await work.shows(tab, "landed without a mark", { dots: "A● P● B● C● L●", needs: ["The sound is shown What was built differs from A1 of your agreed list."], rows: { sound: "Landed · Decision needed" } });
   await tab.shot("63-landed-unmarked");
+  await tab.close();
+}
+
+/** What a page asks for, kept back until it is let go: nothing here waits on a clock. The tab takes its page (`view`) and the
+ * words of an open part (`words`) in two readings; `news` is all that tells it of a change: the chat's insight and the session
+ * feed. Kept back, a request hasn't reached the server yet. */
+class Kept {
+  private held = { view: [] as (() => void)[], words: [] as (() => void)[], news: [] as (() => void)[] };
+  private back = new Set<keyof Kept["held"]>();
+  private constructor(private readonly tab: Tab) {}
+  static async on(tab: Tab): Promise<Kept> {
+    const kept = new Kept(tab), { page } = tab;
+    const pass = (what: keyof Kept["held"], go: () => unknown) => { if (kept.back.has(what)) kept.held[what].push(() => void go()); else void go(); };
+    await page.route((u) => u.pathname === "/api/sessions/spec", (r) => pass(/[?&](part|detail)=/.test(r.request().url()) ? "words" : "view", () => r.fallback().catch(() => {})));
+    await page.route((u) => u.pathname === "/api/insights/session", (r) => pass("news", () => r.fallback().catch(() => {})));
+    await page.routeWebSocket(/\/ws\/watch\?feed=sessions/, (ws) => { const server = ws.connectToServer(); server.onMessage((m) => pass("news", () => ws.send(m))); });
+    await page.reload(); // the feed's socket was open already
+    await page.locator(".entry").first().waitFor({ timeout: 40_000 });
+    await tab.pane();
+    return kept;
+  }
+  count(what: keyof Kept["held"]) { return this.held[what].length; }
+  /** From now on the page hears of nothing, and asks for no view: whatever asks for one from here on is kept. */
+  async quiet() {
+    this.back.add("news");
+    await until("the tab reads nothing", async () => (await this.tab.root.getAttribute("aria-busy")) === "false" && !(await this.tab.root.locator('[aria-busy="true"]').count()));
+    this.back.add("view");
+  }
+  keep(what: keyof Kept["held"]) { this.back.add(what); }
+  go(...what: (keyof Kept["held"])[]) { for (const w of what) { this.back.delete(w); for (const f of this.held[w].splice(0)) f(); } }
+}
+
+/** The card changes between the tab's two readings: one card's question never stands beside another card's state. The tab reads
+ * again by itself, and until that reading ends only a section's head may be newer than what is under it. */
+export async function twoReadings(t: Target) {
+  const work = new Reviewed(await chat(t), "two-readings", ["fare", "gear"]);
+  await work.listed3();
+  await work.written();
+  await work.builds();
+  const rita = await work.worker("Rita", { review: true });
+  await work.saved(2, () => rita.more(["fare", "gear"].flatMap((n, i) => reviewed(n, { found: [{ line: `A${i + 1}`, what: `the ${n} is in numbers too` }] }))));
+  const [fare, gear] = [work.found("fare")[0]!, work.found("gear")[0]!];
+  await work.rest(rita, ["journey"], { A1: { result: "differs", still: [fare] }, A2: { result: "differs", still: [gear] } });
+  await rita.ends();
+  await work.chat.say("Show me the fare.", [work.asks([{ topic: "The fare", promise: "fare", finding: fare }]), says("The fare is on the card.")]);
+  const tab = await Tab.open(t, work.chat.path), kept = await Kept.on(tab), section = tab.section("differences"), head = section.locator(".spec-fold").first();
+  await work.shows(tab, "one of them on the card", { entries: { "The fare": "Not answered", "#2": "Found, not put to you yet" } });
+  /** What stands there now: each entry's topic and words with its state, as they are, with nothing opened or waited for. */
+  const stands = () => section.locator("[data-difference]").evaluateAll((els) => els.map((el) => [".spec-difference-topic", ".spec-difference-state"].map((c) => el.querySelector<HTMLElement>(c)?.innerText.replace(/\s+/g, " ").trim().replace(/^q\d+ /, "") ?? "").join(": ")));
+  const had = await tab.meta("differences");
+
+  // The reader has it folded, and opens it just as the card has changed: its words are of the new card, the page of the old one.
+  await head.click();
+  await until("it is folded", async () => (await section.locator("[data-difference]").count()) === 0);
+  await kept.quiet();
+  await work.chat.say("Show me the gear too.", [work.addsQuestion({ topic: "The gear", promise: "gear", finding: gear }), says("The gear is on the card too.")]);
+  assert.equal(kept.count("view"), 0, "nothing told the page of it");
+  await head.click();
+  await until("the tab reads again", async () => kept.count("view") > 0 || (await stands()).length > 0);
+  assert.deepEqual(await stands(), [], "one card's question stands beside another's state");
+  assert.equal(kept.count("view"), 1, "one reading of the page, asked for by the tab itself");
+  assert.match(await text(section), /Reading…$/);
+  assert.equal(await tab.meta("differences"), had, "the page is of the old card still");
+  await tab.shot("64-between-two-readings");
+  kept.go("view");
+  await until("both are of the new card, and nothing was pressed", async () => (await stands()).join() === "The fare: Not answered,The gear: Not answered");
+  kept.go("news");
+  await work.shows(tab, "both on the card", { entries: { "The fare": "Not answered", "The gear": "Not answered" } });
+
+  // The other way round: the page is of the new card, and the words under the head are still to come.
+  const old = await stands();
+  kept.keep("words");
+  await work.chat.say("al_1: 1a.", [work.align(work.decide("q1", "accept")), says("I keep the fare.")]);
+  await until("the head is of the new card", async () => /1 of 2 answered/.test(await tab.meta("differences")));
+  await until("its words are asked for", () => kept.count("words") > 0);
+  assert.deepEqual(await stands(), old, "the last pair stays until its words are there");
+  await tab.shot("65-the-head-is-newer");
+  kept.go("words");
+  await work.shows(tab, "the answer and its state together", { entries: { "The fare": `Answered: ${KEEP} · waiting for your go-ahead`, "The gear": "Not answered" } });
   await tab.close();
 }

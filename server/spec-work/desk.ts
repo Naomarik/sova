@@ -9,7 +9,7 @@ import { ownDraft } from "../spec-kept";
 import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
-import { landedByTool } from "./receipts";
+import { landedByTool, landedStill, refreshedAway } from "./receipts";
 import { awaited, decisionsWith, goneFrom, isChoice, owedAnew, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken, type LedgerEntry } from "./store";
 import { byOf, ensureWork, foldNow, foreignOf, nowOf, type Reach, SERVER, store } from "./works";
@@ -184,6 +184,12 @@ export class Desk {
   async snapshot(): Promise<void> {
     const { held } = this.now;
     if (!held) return;
+    // Landed and refreshed in one turn: its landing goes on record before the rows are saved anew, which wouldn't have it.
+    const gone = refreshedAway(this.f, held);
+    if (gone.length) {
+      for (const l of await landedByTool(held, this.f.landed, gone)) this.add({ kind: "landed", ...l }, SERVER);
+      this.now.still = await landedStill(this.f, held);
+    }
     const mine = this.f.snapshots.filter((s) => s.root === this.place.root), list = lastOf(mine, (s) => s.list)?.list, rowsNow = (h: HeldDraft) => [...rowsOf(h), ...(this.now.still ?? []).flatMap(({ id, row }) => (h.promises.some((p) => p.id === id) ? [] : [row]))], rows = rowsNow(held), beside = held.beside;
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b), had = lastOf(mine, (s) => s.rows)?.rows ?? [], ids = new Set(rows.flatMap((r) => (r.change === "removed" ? [] : [r.id])));
     let whole = !held.problems.length;

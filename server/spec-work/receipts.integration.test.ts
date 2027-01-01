@@ -148,6 +148,36 @@ test("the draft refreshed with the draft tool after its landing: what landed sta
   assert.deepEqual((await keptDraft(w.s.work, w.root) as KeptDraft).rows!.rows, rows);
 });
 
+test("landed, committed and refreshed in one turn, on the default branch or in a worktree merged and caught up: on record as it landed, its rows kept, nothing asked again", async () => {
+  for (const tree of [false, true]) {
+    const w = await work(tree), rows = (await keptDraft(w.s.work, w.root) as KeptDraft).rows!.rows;
+    w.land(); w.at("add", ...SPEC); w.at("commit", "-qm", "spec");
+    if (tree) { w.git("merge", "-q", "--no-ff", "feat/one", "-m", "merge"); w.at("merge", "-q", "main"); }
+    assert.equal(w.tool("refresh", "mine").exit, 0);
+    assert.deepEqual(holds(w.root, "mine")!.promises, []);
+    await w.turn();
+    await w.turn();
+    const [l, more] = await w.landed(), now = await w.now();
+    assert.deepEqual([l!.pins, l!.commit, more], [Object.fromEntries(rows.map((r) => [r.id, r.pin])), w.git("rev-parse", "main"), undefined]);
+    assert.deepEqual([now.still?.map((x) => x.row), now.missing, (await keptDraft(w.s.work, w.root) as KeptDraft).rows!.rows], [rows, [], rows]);
+  }
+});
+
+test("refreshed in the same turn and not landed, or put back in the folder: nothing landed", async () => {
+  const a = await work(true);
+  a.land(); a.at("add", ...SPEC); a.at("commit", "-qm", "spec");
+  a.tool("refresh", "mine");
+  await a.turn();
+  assert.deepEqual([await a.landed(), holds(a.root, "mine")!.promises.length], [[], 2], "it isn't on main, and stays the draft's own change");
+  const b = await work(), claim = join(b.root, ".sova/spec/claims/shop/total.md"), was = readFileSync(claim, "utf8");
+  b.land(); b.git("add", ...SPEC); b.git("commit", "-qm", "spec");
+  b.tool("refresh", "mine");
+  for (const file of [claim, join(b.s.dir, "base/claims/shop/total.md"), join(b.s.dir, "spec/claims/shop/total.md")]) writeFileSync(file, was);
+  b.git("commit", "-qam", "put back");
+  await b.turn();
+  assert.deepEqual((await b.landed()).flatMap((l) => Object.keys(l.pins)), []);
+});
+
 test("other work rewords a promise that landed, and the folder catches up and refreshes: it landed all the same, and nothing of it is asked again; put back in the folder alone it isn't there", async () => {
   const w = await work(true);
   w.land(); w.at("add", ...SPEC); w.at("commit", "-qm", "spec"); w.git("merge", "-q", "--no-ff", "feat/one", "-m", "merge");

@@ -7,7 +7,7 @@ import { claimUnits, receiptClaims } from "../../pi-config/extensions/spec/core/
 import type { FindingId, LandedLine, SnapshotRow } from "../../shared/spec-ledger";
 import { storedDraftJson } from "../spec-drafts-state";
 import { execGit, queueTargetOfTree } from "../worktrees";
-import { type Folded, landedAs } from "./fold";
+import { type Folded, landedAs, lastOf } from "./fold";
 import { draftFolder, type HeldDraft, officialRevs } from "./held";
 import type { Still } from "./standing";
 
@@ -23,10 +23,11 @@ function isReceipt(v: unknown): v is Receipt {
  * The landings this draft's receipts prove that `had`, the ones on its work's record, lack. One counts while the draft
  * still says each claim as it landed it, and changes nothing more of its promises than it and the receipts before it say,
  * and the default branch's spec has each as it was written. The merge queue's own receipt, known by its
- * spec commit's trailer, is left to the queue, which knows when the user approved it.
+ * spec commit's trailer, is left to the queue, which knows when the user approved it. `gone`: promises the draft doesn't
+ * change any more, each in the version it landed as (`refreshedAway`).
  */
-export async function landedByTool(held: HeldDraft, had: readonly LandedLine[]): Promise<Omit<LandedLine, "kind">[]> {
-  const { root, draft } = held, dir = draftFolder(root, draft), stored = storedDraftJson(dir)?.promotions, all: unknown[] = Array.isArray(stored) ? stored : [], pins = new Map(held.promises.flatMap((p) => (p.pin ? [[p.id, p.pin] as const] : [])));
+export async function landedByTool(held: HeldDraft, had: readonly LandedLine[], gone: readonly SnapshotRow[] = []): Promise<Omit<LandedLine, "kind">[]> {
+  const { root, draft } = held, dir = draftFolder(root, draft), stored = storedDraftJson(dir)?.promotions, all: unknown[] = Array.isArray(stored) ? stored : [], pins = new Map([...gone, ...held.promises].flatMap((p) => (p.pin ? [[p.id, p.pin] as const] : []))), rests = new Set(gone.map((p) => p.id));
   const fresh = all.filter(isReceipt).filter((r) => {
     const mine = r.ids.filter((id) => pins.has(id));
     return mine.length > 0 && !had.some((l) => l.root === root && mine.every((id) => l.pins[id] === pins.get(id)));
@@ -39,7 +40,8 @@ export async function landedByTool(held: HeldDraft, had: readonly LandedLine[]):
   for (const r of fresh) {
     const upTo = (all.slice(0, all.indexOf(r) + 1) as Receipt[]).filter((x) => receiptClaims(x) && strings(x.files)), wrote = Object.assign({}, ...upTo.map(receiptClaims)) as NonNullable<ReturnType<typeof receiptClaims>>;
     const units = [...Object.keys(receiptClaims(r)!), ...held.promises.flatMap((p) => (r.ids.includes(p.id) ? p.changes : []))], files = [...new Set(upTo.flatMap((x) => x.files))];
-    const says = (at: 0 | 1, now: ReadonlyMap<string, string>) => units.every((unit) => wrote[unit]?.[at] === (now.get(unit) ?? null));
+    // A refresh gave the draft what was written of one it no longer changes.
+    const says = (at: 0 | 1, now: ReadonlyMap<string, string>) => units.every((unit) => wrote[unit]?.[at] === (now.get(unit) ?? null) || (rests.has(unit.slice(2)) && wrote[unit]?.[1] === (now.get(unit) ?? null)));
     if (!says(0, new Map(files.flatMap((f) => [...claimUnits(f, own(f))])))) continue;
     const saysAt = async (at: string) => says(1, new Map((await Promise.all(files.map(async (f) => { const text = await git("show", `${at}:./.sova/spec/${f}`); return [...claimUnits(f, text === undefined ? null : Buffer.from(text))]; }))).flat()));
     if (!await saysAt(main.commit)) continue;
@@ -55,6 +57,14 @@ export async function landedByTool(held: HeldDraft, had: readonly LandedLine[]):
     out.push({ root, run: `land ${r.at}`, target: main.name, commit, ...(landedAt ? { landedAt } : {}), pins: Object.fromEntries(mine.map((id) => [id, pins.get(id)!])), open: Object.fromEntries(mine.map((id) => [id, r.openFindings?.[id]?.[1] ?? []])) });
   }
   return out;
+}
+
+/** Promises a refresh took out of the draft's changes before their landing was on record, each in the version last saved from
+ * here: only where the folder's own spec says that very version. Whether it landed is for the receipt and the default branch to say. */
+export function refreshedAway(f: Folded, held: HeldDraft): SnapshotRow[] {
+  const changed = new Set(held.promises.map((p) => p.id)), rows = held.problems.length ? [] : (lastOf(f.snapshots, (s) => s.root === held.root && !!s.rows)?.rows ?? []).filter((r) => !changed.has(r.id) && !landedAs(f.landed, held.root, r.id, r.pin));
+  const official = rows.length ? officialRevs(held.root, rows.map((r) => r.id), new Map()) : undefined;
+  return rows.filter((r) => official!.get(r.id) === r.rev);
 }
 
 /** The promises that landed from this folder and that the draft no longer changes, each as it landed: a refresh has made the

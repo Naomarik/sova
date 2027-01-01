@@ -2,7 +2,7 @@
 // listing can establish that a session touched a promise.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { basename, isAbsolute, join, resolve } from 'node:path';
+import { basename, isAbsolute, resolve } from 'node:path';
 import { endReviewOn } from '../pi-config/extensions/mode/end-review.ts';
 import { keptWorks } from '../migrations/spec-kept-copies/index';
 import { canonical, isWithin, type TrackedWorktree } from '../pi-config/extensions/worktrees/state.ts';
@@ -35,6 +35,7 @@ import { cut, draftPath, draftThere, iso, namedFirst, scrub, unlistedWork, type 
 import { type CardPlace, copiesWith, joined, liveRecords, olderSignOff, placeCards, recordEvents, recordOf, revisionOf } from './session-spec-works';
 import { pendingDraftIds } from './spec-draft-capture';
 import { draftIdentity, draftMade, ofDraft, trackedRoot, type WorkCopy } from './spec-kept';
+import { draftIdentity as whose } from './spec-work';
 import { targetOfCwd } from './targets';
 
 type Project = { id: string; name: string; root: string };
@@ -510,9 +511,9 @@ async function findWorks(groups: Map<string, Group>, own: SessionRecord, held: r
     for (const work of works) {
       const files = work.wire.source === 'files';
       work.needed = files && await o.needed(root, work.draft);
-      // Of one that is gone nobody can say any more; a division says that it was. With its draft.json alone gone the copy of this
-      // very draft still says which work it is.
-      const dir = draftPath(root, work.draft), at = { root, draft: work.draft, work: files && existsSync(join(dir, 'draft.json')) ? draftIdentity(dir).work : work.copy?.work };
+      // Of one that is gone nobody can say any more; a division says that it was. With its draft.json alone gone or unusable
+      // the copy of this very draft still says which work it is; one that reads well speaks for itself, also when it names none.
+      const who = files ? whose(root, work.draft) : null, at = { root, draft: work.draft, work: who && !('why' in who) ? who.work : work.copy?.work };
       if (at.work) work.id = at.work;
       work.record = await recordOf(at, work.needed || !files, o.records);
       if (!files && work.record?.st && !work.record.st.plan) work.record = await recordOf(at, false, o.records);

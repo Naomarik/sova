@@ -72,15 +72,15 @@ export async function again(caller: LedgerCaller, call: Of<"again">): Promise<st
     if (!planNow(d)) refuse("The review isn't divided yet: call plan.");
     // An answer adds an agreed line: what is new gets its place here too, or its reviewer would be sent away.
     dividesNow(d);
-    const r = d.reviewed, out = new Map<Subject, string>(), fresh: Subject[] = [], mended = await d.mended();
+    const r = d.reviewed, out = new Map<Subject, string>(), fresh: Subject[] = [], owed = await d.owed();
     for (const s of r.others()) {
       const got = await r.of(s);
       if (!got.current && !got.outdated) fresh.push(s);
       if (got.outdated) out.set(s, got.state === "words" ? "its words changed" : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 5)}` : got.state === "code-unreadable" ? `it was read with a file that can't be read now: ${some(got.files ?? [], 5)}` : "it couldn't be checked at an earlier commit");
     }
-    for (const s of mended) if (s !== JOURNEY && !out.has(s)) out.set(s, "a difference on it was fixed");
+    for (const [s, why] of owed) if (s !== JOURNEY && !out.has(s)) out.set(s, why);
     const adds = headingsToAdd(d).map((h) => `Add ${h} to the draft, a title is enough: an open difference that no promise covers goes there. Then call spec_review with op "again", and it is reviewed too.`);
-    if (!out.size && !fresh.length && !mended.length && !(await r.of(JOURNEY)).outdated) refuse(["Nothing that was reviewed has changed, and no fix waits for a review.", ...adds].join("\n"));
+    if (!out.size && !fresh.length && !owed.size && !(await r.of(JOURNEY)).outdated) refuse(["Nothing that was reviewed has changed, and no fix waits for a review.", ...adds].join("\n"));
     const subjects = [...out.keys(), JOURNEY], had = lastOf(d.f.agains, (a) => a.root === d.place.root);
     // The same call again, before anything of it was looked at.
     if ((out.size || !fresh.length) && !(had && JSON.stringify(had.subjects) === JSON.stringify(subjects) && !d.f.reviews.some((x) => x.assigned && x.begin.seq > had.seq && subjects.includes(x.begin.subject)))) d.add({ kind: "again", root: d.place.root, subjects });
@@ -152,12 +152,12 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
     }
     if (seat.duty === "reviewer") return "There is nothing to take now: every group has its results or is with another reviewer. End your turn.";
     // The last part, once every group has its results.
-    const missing: Subject[] = [], owed = await d.mended();
-    for (const s of plan.groups.flatMap((g) => [...g.promises, ...g.lines])) if (owed.includes(s) || !(await d.reviewed.of(s)).current || await offered(d, s)) missing.push(s);
+    const missing: Subject[] = [], owed = await d.owed();
+    for (const s of plan.groups.flatMap((g) => [...g.promises, ...g.lines])) if (owed.has(s) || !(await d.reviewed.of(s)).current || await offered(d, s)) missing.push(s);
     const lines = [];
-    for (const s of plan.last.lines) { if (await offered(d, s)) lines.push(s); else if (owed.includes(s) || !(await d.reviewed.of(s)).current) missing.push(s); }
+    for (const s of plan.last.lines) { if (await offered(d, s)) lines.push(s); else if (owed.has(s) || !(await d.reviewed.of(s)).current) missing.push(s); }
     if (missing.length) return refuse(`The last part comes when everything else has a result for what is there now. Still missing: ${some(missing.map(nameOf))}. End your turn and say so.`);
-    const journey = owed.includes(JOURNEY) || !(await d.reviewed.of(JOURNEY)).current;
+    const journey = owed.has(JOURNEY) || !(await d.reviewed.of(JOURNEY)).current;
     if (!journey && !lines.length) return "There is nothing to take: everything has its result. End your turn.";
     const holder = [...lines, JOURNEY].map((s) => taken.get(s)).find((a) => !!a);
     if (holder && working.has(holder.line.to)) return `The last part is with ${holder.line.by.name ?? "another reviewer"}. End your turn.`;
@@ -248,14 +248,14 @@ async function assignment(d: Desk, plan: LineOf<"plan">, a: FoldedAssign, part?:
     `Your work in the review of ${d.place.draft}: ${last ? "the last part" : job.why === "look" ? "a second look" : `${job.why === "again" ? "a second review in " : ""}group ${job.g}`}. Give each a result of its own: begin, compare, report. One at a time.`,
     ...subjects.map((s) => `- ${nameOf(s)}${s === JOURNEY ? "" : words.has(s) ? ` (${words.get(s)!.change === "added" ? "new" : words.get(s)!.change === "removed" ? "removed" : "changed"})` : ""}${left.includes(s) ? "" : ": has its result"}`),
   ];
-  const open = d.shown(...left);
+  const open = d.shown(...left), owed = await d.owed();
   if (job.why === "look") head.push(`The chat thinks ${job.find} is no difference. Look for yourself. If it never was one, name it in mistaken with why; if it is one, in still. Each result is of ${subjects.map(nameOf).join(" or ")} as a whole.`);
   if (open.length) head.push(`Differences still there:\n${open.map((k) => difference(k, d.state(k))).join("\n")}`);
   for (const s of left) {
     const before = job.why === "group" ? undefined : lastOf(d.f.reviews, (r) => r.assigned && r.begin.subject === s && r.begin.root === d.place.root);
     if (!before) continue;
     const got = await d.reviewed.of(s);
-    head.push(`${nameOf(s)}, reviewed before by ${before.line.by.name ?? "a reviewer"}: ${said(s)}. Tried: ${before.line.tried.map((t) => t.what).join("; ")}. ${job.why === "look" ? "Nothing changed since" : `Since then ${got.state === "words" ? (s === JOURNEY ? "the reviews it was made on changed" : words.get(s)?.words === before.begin.version.words ? "its record changed" : "its words changed") : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 20)}` : "a difference on it was fixed"}`}.`);
+    head.push(`${nameOf(s)}, reviewed before by ${before.line.by.name ?? "a reviewer"}: ${said(s)}. Tried: ${before.line.tried.map((t) => t.what).join("; ")}. ${job.why === "look" ? "Nothing changed since" : `Since then ${got.state === "words" ? (s === JOURNEY ? "the reviews it was made on changed" : words.get(s)?.words === before.begin.version.words ? "its record changed" : "its words changed") : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 20)}` : owed.get(s) ?? "a difference on it was fixed"}`}.`);
   }
   if (promises.length) body.push("# The promises", ...promises.map((id) => `${text(id)}\n`));
   const links = plan.links.map((l, i) => ({ l, n: `L${i + 1}` })), across = crossed(plan), crosses = links.filter(({ l }) => across.some(([x, y]) => x === l[0] && y === l[1]));

@@ -231,10 +231,10 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     });
   }
   const promises = all.filter((s) => s.kind === "promise" && s.current), journey = all.at(-1)!;
-  // One whose review named what was mended since is owed another, though its version is the one that was read.
-  const owed = new Set(await mendedSubjects(reviewed, [
+  // One whose review named what was mended since, or was none, is owed another, though its version is the one that was read.
+  const owed = await owedAnew(reviewed, [
     ...[...f.findings.values()].map((x) => ({ x, own: true })), ...[...now.foreign].flatMap(([id, at]) => { const x = at.from.findings.get(id); return x ? [{ x, own: false }] : []; }),
-  ], work)), again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...owed]);
+  ], work), again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...owed.keys()]);
   const crossing = plan ? crossed(plan) : [], checked = journey.current ? (await reviewed.of(JOURNEY)).review!.line.links ?? [] : [];
   const completed = completedAt(ledger.lines, now.root);
   // As the reviews that stand have it: one reported again in a later review of the same subject is the same choice.
@@ -289,12 +289,12 @@ const reviewsOf = (f: Folded, now: Now, subject: Subject, only: boolean): Review
     version: r.begin.version, found: r.line.found.map((x) => x.id), still: r.line.still, settled: r.line.settled, ...(r.line.links ? { links: r.line.links } : {}),
   }));
 
-/** What is owed a review though its version may be the one that was read: a difference was mended that the review which
- * speaks for it named, else that would go on saying what is no longer so; or one nobody has looked at since its fix. What another work
- * mended is for that work's reviewers. */
-export async function mendedSubjects(reviewed: Reviewed, all: readonly Named[], work: WorkId): Promise<Subject[]> {
+/** What is owed a review though its version may be the one that was read, and why: a difference was mended, or found by mistake,
+ * that the review which speaks for it named, else that would go on saying what is no longer so; or one nobody has looked at
+ * since its fix. What another work did is for that work's reviewers. */
+export async function owedAnew(reviewed: Reviewed, all: readonly Named[], work: WorkId): Promise<Map<Subject, string>> {
   const here = (own: boolean, by: WorkId | undefined) => (own ? by === undefined || by === work : by === work);
-  const out: Subject[] = [], byId = new Map(all.map((k) => [k.x.finding.id, k])), waits = new Map<Subject, Named[]>();
+  const out = new Map<Subject, string>(), byId = new Map(all.map((k) => [k.x.finding.id, k])), waits = new Map<Subject, Named[]>();
   for (const k of all) {
     const r = roundOf(k.x);
     // An answer given after the fix is about what the fix made of it.
@@ -308,8 +308,11 @@ export async function mendedSubjects(reviewed: Reviewed, all: readonly Named[], 
     const saw = new Map(r.begin.saw.map((x) => [x.find, x]));
     // By its round and that round's fix, both of the difference's own record: another work's lines are counted apart.
     const later = (k: Named | undefined) => { const seen = k && saw.get(k.x.finding.id); return !!k?.x.rounds.some((y) => y.fixed && here(k.own, y.fixed.work) && (!seen || y.n > seen.round || (y.n === seen.round && y.fixed.seq !== seen.fix))); };
+    // A review names only what wasn't ended when it was made: one that ended as a mistake did so since.
+    const never = (k: Named | undefined) => { const e = k && roundOf(k.x).ended; return !!k && !!e?.mistaken && here(k.own, e.work); };
     const named = [...r.line.found.map((x) => x.id), ...[...r.line.still, ...r.line.settled, ...r.line.mistaken ?? []].map((x) => x.find)];
-    if (named.some((id) => later(byId.get(id))) || waits.get(s)?.some(later)) out.push(s);
+    if (named.some((id) => later(byId.get(id))) || waits.get(s)?.some(later)) out.set(s, "a difference on it was fixed");
+    else if ([...r.line.found.map((x) => x.id), ...r.line.still.map((x) => x.find)].some((id) => never(byId.get(id)))) out.set(s, "a difference it names was found by mistake");
   }
   return out;
 }
@@ -365,7 +368,7 @@ const WHY: Record<ReviewState, string> = {
   never: "no review yet", words: "its words changed since its review", code: "its code changed since its review", "code-unreadable": "a file its review read can't be read now",
   matches: "", differs: "", unchecked: "",
 };
-function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: PlanLine | undefined, owed: ReadonlySet<Subject>): Standing["missing"] {
+function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: PlanLine | undefined, owed: ReadonlyMap<Subject, string>): Standing["missing"] {
   if (!now.held) return [{ why: "the draft isn't there" }];
   const broken = [...now.held.problems, ...(now.held.listUnread ? [`agreed.md: ${now.held.listUnread}`] : [])];
   if (broken.length) return broken.map((why) => ({ why: `the draft can't be read whole: ${why}` }));
@@ -376,7 +379,7 @@ function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: P
   if (!plan.settled) return [{ why: "the review's coordinator hasn't settled the division" }];
   return all.filter((s) => !s.current || owed.has(s.subject)).map((s) => ({
     subject: s.subject,
-    why: s.current ? "a difference on it was fixed and not reviewed since: call again" : s.subject === JOURNEY ? (s.outdated ? "the journey: what it was reviewed on has changed" : "the journey as a whole: no review yet")
+    why: s.current ? `${owed.get(s.subject)}, and it wasn't reviewed again: call again` : s.subject === JOURNEY ? (s.outdated ? "the journey: what it was reviewed on has changed" : "the journey as a whole: no review yet")
       : s.state === "never" && s.outdated ? "it couldn't be checked at an earlier commit"
       : s.state === "never" && s.reviews.length ? "only a review that doesn't count" : WHY[s.state],
   }));

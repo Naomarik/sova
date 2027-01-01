@@ -10,7 +10,7 @@ import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
 import { landedByTool } from "./receipts";
-import { decisionsWith, isChoice, mendedSubjects, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
+import { decisionsWith, isChoice, owedAnew, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken, type LedgerEntry } from "./store";
 import { byOf, ensureWork, foldNow, foreignOf, nowOf, type Reach, SERVER, store } from "./works";
 
@@ -241,8 +241,8 @@ export class Desk {
   unsettled(): (Known & Named)[] { return this.all().filter((k) => !settled(this.state(k))); }
   /** Those a review of any of these is shown. */
   shown(...to: Subject[]): Known[] { const others = this.reviewed.others(); return this.unsettled().filter((k) => shownTo(k, this.now.held, others).some((s) => to.includes(s))); }
-  /** What is owed a review for a fix alone. */
-  mended(): Promise<Subject[]> { return mendedSubjects(this.reviewed, this.all(), this.place.work); }
+  /** What is owed a review though it is as it was read, and why. */
+  owed(): Promise<Map<Subject, string>> { return owedAnew(this.reviewed, this.all(), this.place.work); }
   /** No decision can go where it is kept: a released accept settles it alone. */
   undecided({ x }: Pick<Known, "x">): boolean { return onHeading(x) || !this.held.open.has(x.finding.home!) || this.held.promises.some((p) => p.id === x.finding.home && p.change === "removed"); }
   open(): Known[] { return this.unsettled().filter((k) => !isChoice(k.x)); }

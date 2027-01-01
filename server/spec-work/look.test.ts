@@ -5,7 +5,7 @@ import { after, test } from "node:test";
 import type { AlignDocument } from "../../pi-config/extensions/mode/align.ts";
 import type { HEntry } from "../../shared/harness";
 import type { ReviewCall, LedgerCaller, Standing } from "../../shared/spec-ledger";
-import { putCard, setSessions, standing, wantedLists } from "./index";
+import { prepareMark, putCard, setSessions, standing, wantedLists } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -89,6 +89,45 @@ test("where the promise's review and the line's both name it, the look gives bot
   await w.eve.reviews("A1");
   const s = await w.now(), of = (x: string) => s.subjects.find((y) => y.subject === x)!.state;
   assert.deepEqual([of("A1"), s.findings.find((f) => f.id === b)!.state, s.missing.map((m) => m.subject)], ["matches", "settled-mistake", ["journey"]]);
+});
+
+test("a look cut short after one half: the other review, which still names what was none, is owed again, and whoever takes it ends that; the half that was done isn't asked again", async () => {
+  for (const [half, left] of [[TOTAL, "A1"], ["A1", TOTAL]] as const) {
+    const w = await looked(), owed = async () => (await w.now()).missing.map((m) => m.subject), why = "It is there.";
+    // The line's review names it too, of the line as it is worded since.
+    w.s.list(["the total is in numbers as well", w.s.lines[1]!]);
+    await w.chat.call({ op: "plan" });
+    await w.chat.call({ op: "again" }).catch(() => {});
+    await w.ann.call({ op: "take" });
+    await w.ann.reviews("A1", { result: "differs", found: [differs({ about: TOTAL })] });
+    const b = (await w.now()).findings.at(-1)!.id;
+    w.s.code("total", 2);
+    await w.chat.call({ op: "again" });
+    await w.ann.call({ op: "take" });
+    await w.ann.reviews(TOTAL, { result: "differs", still: [w.a, b] });
+    await w.ann.all();
+    assert.deepEqual(await owed(), []);
+    await w.chat.call({ op: "second_look", difference: b });
+    await w.eve.call({ op: "take" });
+    const more = half === TOTAL ? { result: "differs" as const, still: [w.a] } : {};
+    await w.eve.reviews(half, { ...more, mistaken: [{ difference: b, why }] });
+    // Her turn ends here.
+    assert.deepEqual([(await w.now()).findings.find((f) => f.id === b)!.state, await owed()], ["settled-mistake", [left, "journey"]], `${left} is left`);
+    assert.match(await w.chat.call({ op: "status" }), new RegExp(`To review again: ${left} \\(a difference it names was found by mistake`));
+    assert.match(JSON.stringify(await prepareMark({ root: w.s.root, branch: "b", commit: "c", by: w.s.chat(w.id), drafts: [w.s.draft] })), new RegExp(`${left}: a difference it names was found by mistake.*call again`));
+    await w.chat.call({ op: "release", reviewer: "Eve" });
+    const said = await w.chat.call({ op: "again" });
+    assert.match(said, new RegExp(`- ${left}: a difference it names was found by mistake`));
+    assert.doesNotMatch(said, new RegExp(`- ${half}:`));
+    const given = await w.ann.call({ op: "take" });
+    assert.match(given, new RegExp(`- ${left}[^]*Since then a difference it names was found by mistake\\.`));
+    assert.doesNotMatch(given.split("\n\n")[0]!, new RegExp(`- ${half}`));
+    await w.ann.reviews(left, left === TOTAL ? { result: "differs", still: [w.a] } : {});
+    assert.deepEqual(await owed(), ["journey"]);
+    await w.ann.all();
+    assert.deepEqual([await owed(), (await w.now()).subjects.find((x) => x.subject === "A1")!.state], [[], "matches"]);
+    await refused(w.chat.call({ op: "again" }), /Nothing that was reviewed has changed/);
+  }
 });
 
 test("who found it can't take it back, nor who fixed it, nor anyone nobody gave the work; the only reviewer there is may", async () => {

@@ -416,6 +416,11 @@ export const GROUPS = [
       "server/ready-to-land.ts",
       "server/worktrees.ts",
       "server/worktrees-state.ts",
+      // Every way a worktree goes, since its drafts' list and promises are saved first.
+      "server/worktree-remove.ts",
+      "server/worktree-retire.ts",
+      "server/worktree-remove-discard.ts",
+      "server/project-worktrees.ts",
       "server/spec-landing.ts",
       "server/nothing-left.ts",
       "server/merge-queue/landed-drafts.ts",

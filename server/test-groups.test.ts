@@ -224,6 +224,7 @@ describe("what a landing runs", () => {
       "server/spec-review-needed.ts", "server/review-callers.ts", "server/chat-workers.ts", "server/review-tool-words.ts", "pi-config/extensions/mode/prompt.ts", "server/spec-open-lists.ts", // the gate, who may review, its words, the open lists
       "pi-config/extensions/worktrees/index.ts", "server/merge-readiness.ts", "server/ready-to-land.ts", "server/worktrees-state.ts", // the mark and the row
       "server/merge-queue/landed-drafts.ts", "server/merge-queue/run.ts", "server/spec-landing.ts", "server/merge-queue/wire.ts", "server/merge-queue/landed-works.ts", "server/nothing-left.ts", // the landing
+      "server/worktree-remove.ts", "server/worktree-retire.ts", "server/worktree-remove-discard.ts", "server/project-worktrees.ts", // a removal, which saves the list and the promises first
       "server/session-shares.ts", "server/share/session-live.ts", // a public share, which never shows it
       all[0]!,
     ])

@@ -16,7 +16,7 @@ const ONE = "swell", OTHER = "route", UNCOVERED = "A20", CANT = "clock";
 const say = (tag: string, words: string) => `${words} ${tag}`;
 
 /** A review team's work: its members are briefed by their coordinator, which the chat steers. */
-class Team extends Reviewed {
+export class Team extends Reviewed {
   private turns = 0;
   /** The ag_NN of a member, from what the team's creation answered. */
   member(role: string): string {

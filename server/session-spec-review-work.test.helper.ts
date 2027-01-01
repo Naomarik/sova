@@ -2,7 +2,7 @@
 // model, and what the open page says of it. The jobs are in session-spec-review-jobs.test.helper.ts.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { SessionWorktreeInfo } from "../shared/protocol";
 import type { Finding, LedgerLine, LineOf, MarkCounts, ReviewCall, Subject, Tried } from "../shared/spec-ledger";
 import { type Step, VERSION } from "./session-spec-model.test.helper";
@@ -139,6 +139,8 @@ export class Reviewed extends Work {
       const { seq, subjects } = at()!, left = this.left(seq);
       last = seq;
       given.push(...subjects);
+      // A second look may give what was reviewed once more; more often than that it would never end.
+      for (const x of subjects) assert.ok(given.filter((g) => g === x).length < 3, `${x} is given out again and again; still wanted: ${[...wants].join(", ")}`);
       for (const x of subjects) wants.delete(x);
       await this.saved(left.length, () => w.more([...left.flatMap((x) => reviewed(x, by.get(x))), ...(wants.size ? [rv({ op: "take" })] : [])]));
     }
@@ -197,7 +199,7 @@ export class Reviewed extends Work {
     await o.between?.();
     await this.fixes(fixer, o.n, o.find);
     await fixer.ends();
-    await this.chat.say(`The ${o.n}, on.`, [...(o.landed ? [] : [this.says_(o.n, "agreed")]), rv({ op: "again" }), says(`Someone else looks at the ${o.n}.`)]);
+    await this.chat.say(`The ${o.n}, on.`, [...(o.landed ? [] : [this.says_(o.n, "agreed")]), rv({ op: "again", ...this.at }), says(`Someone else looks at the ${o.n}.`)]);
     const reviewer = await this.worker(o.reviewer, { review: true });
     await this.rest(reviewer, [o.n, ...(o.needs ?? []), "journey"], { [o.n]: o.still ? { still: [o.find] } : { settled: [o.find] }, ...o.says });
     await reviewer.ends();
@@ -210,7 +212,7 @@ export class Reviewed extends Work {
     const finds = this.names.map((n) => this.found(n)[0]!);
     await this.rest(first, ["journey"], Object.fromEntries(finds.map((f, i) => [`A${i + 1}`, { result: "differs", still: [f] }])));
     await first.ends();
-    await this.chat.say("Say what was built.", [...this.names.map((n) => this.says_(n, "built")), rv({ op: "again" }), says("Each promise says what was built.")]);
+    await this.chat.say("Say what was built.", [...this.names.map((n) => this.says_(n, "built")), rv({ op: "again", ...this.at }), says("Each promise says what was built.")]);
     const next = await this.worker(second, { review: true });
     await this.rest(next, [...this.names, "journey"], Object.fromEntries(this.names.map((n, i) => [n, { still: [finds[i]!] }])));
     await next.ends();
@@ -242,7 +244,7 @@ export class Reviewed extends Work {
     await until("what was opened is read", async () => !(await tab.root.locator('[data-section] [aria-busy="true"]').count()));
     return tab.root.evaluate((root, { names, LETTER, DOT, branch }) => {
       const words = (el: Element | null | undefined) => (el ? (el as HTMLElement).innerText.replace(/\s+/g, " ").trim() : null);
-      const all = (sel: string, at: Element = root) => [...at.querySelectorAll(sel)].filter((el) => !el.closest("[data-earlier]") && (!branch || [undefined, branch].includes(el.closest<HTMLElement>(".spec-work")?.dataset.branch))), one = (sel: string, at: Element = root) => words(all(sel, at)[0]);
+      const all = (sel: string, at: Element = root) => [...at.querySelectorAll(sel)].filter((el) => !el.closest("[data-earlier]") && (!branch || [undefined, branch].includes(el.closest<HTMLElement>(".spec-work")?.dataset.worktree))), one = (sel: string, at: Element = root) => words(all(sel, at)[0]);
       const hash = (s: string | null) => (s ?? "").replace(/\bat [0-9a-f]{7}\b/g, "at #");
       const dot = (step: string | null, state: string | null) => `${LETTER[step ?? ""] ?? step}${DOT[state ?? ""] ?? state}`;
       const steps = all(".spec-step-list li"), row = (id: string) => all(`article[data-promise="${id}"]`), facts = (sel: string) => Object.fromEntries(names.flatMap(([n, id]) => { const got = row(id).flatMap((r) => all(sel, r)).map(words).filter(Boolean); return got.length ? [[n, got.join(" · ")]] : []; }));
@@ -257,7 +259,7 @@ export class Reviewed extends Work {
         facts: Object.fromEntries(steps.map((el) => [el.getAttribute("data-step"), hash(words(el.querySelector(".spec-step-fact")))])),
         list: steps.map((el) => dot(el.getAttribute("data-step"), el.getAttribute("data-step-state"))).join(" "), twice: names.filter(([, id]) => row(id).length > 1).map(([n]) => n), words: words(root)!,
       };
-    }, { names: this.names.map((n) => [n, pid(n)] as const), LETTER, DOT, branch: this.beside ? this.branch : "" });
+    }, { names: this.names.map((n) => [n, pid(n)] as const), LETTER, DOT, branch: this.beside ? basename(this.tree) : "" });
   }
   /** The page comes to say all of `want` by itself; then what holds at every step is looked at too. */
   async shows(tab: Tab, when: string, want: Partial<Now>): Promise<Now & { words: string }> {

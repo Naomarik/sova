@@ -226,6 +226,9 @@ export class Reviewed extends Work {
     let got: unknown;
     await until("the row has the mark's counts", async () => (got = (await this.row())?.readiness?.mark) !== undefined && !!(got as { reviewed?: unknown }).reviewed, 15_000).catch(async () => assert.fail(`the row has no counts: ${JSON.stringify(await this.row())}`));
     assert.deepEqual((got as { reviewed?: unknown }).reviewed, want, "Sova's own counts on the row");
+    // The project's Merge Queue page lists the same branch from the queue's own reading.
+    const queued = async () => ((await call<{ merge?: { view?: { ready?: { branch: string; mark?: { reviewed?: unknown } }[] } } }>(this.chat.t, "POST", "/api/project-services/merge.status", { project: this.root })).merge?.view?.ready ?? []).find((b) => b.branch === git(this.tree, "branch", "--show-current"))?.mark;
+    await until("the Merge Queue page's row has them too", async () => { try { assert.deepEqual((got = await queued() as unknown) && (got as { reviewed?: unknown }).reviewed, want); return true; } catch { return false; } }, 15_000).catch(() => assert.fail(`the Merge Queue page's row: ${JSON.stringify(got)}`));
   }
   async lands(tab: Tab) {
     const before = git(this.root, "rev-parse", "master");

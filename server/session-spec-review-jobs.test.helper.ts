@@ -148,7 +148,8 @@ export async function several(t: Target, restart: () => Promise<void>) {
   assert.ok((await t.model.state("Answered, waiting for the user's go-ahead")).has > 0, "it stands as waiting");
   await work.shows(tab, "being changed", { entries: { "The fare": "Accepted, not on the promise yet", "How many guests": "Being changed · Cleo", "Their ages": "Not answered", "The bell": `Answered: ${CHANGE} · waiting for your go-ahead`, "#5": "Fixed before you were asked" } });
   await work.fixes(cleo, "guests", count);
-  const fixed = await work.shows(tab, "fixed", { chip: "Not marked done", entries: { "The fare": "Accepted, not on the promise yet", "How many guests": "Changed, not reviewed again yet", "Their ages": "Not answered", "The bell": `Answered: ${CHANGE} · waiting for your go-ahead`, "#5": "Fixed before you were asked" } });
+  // The mark no longer stands and a review is owed again: so the bar is back.
+  const fixed = await work.shows(tab, "fixed", { chip: "Not marked done", bar: "Review progress: 11 of 14 reviewed", entries: { "The fare": "Accepted, not on the promise yet", "How many guests": "Changed, not reviewed again yet", "Their ages": "Not answered", "The bell": `Answered: ${CHANGE} · waiting for your go-ahead`, "#5": "Fixed before you were asked" } });
   assert.match(fixed.facts.marked!, /newer work since$/);
   // Who made it can't say that it is right.
   const reviews = work.of("review").length;

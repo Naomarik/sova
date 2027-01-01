@@ -10,7 +10,8 @@ import type { LedgerCaller, ReviewCall, Standing } from "../../shared/spec-ledge
 import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { draftSpecHash } from "../spec-drafts-state";
 import { headingFor, holds } from "./held";
-import { catchUp, recordLanded, saveSnapshot, setSessions, standing } from "./index";
+import { draftNeed } from "../spec-review-needed";
+import { catchUp, prepareMark, recordLanded, saveSnapshot, setSessions, standing } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -365,6 +366,102 @@ test("accepted in a follow-up: settled while its draft has the decision, open ag
   assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined], "landed");
   later.s.removes();
   assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined], "for good");
+});
+
+/** Landed with a difference open on the total, and a second promise whose review read the total's code too. */
+async function landedOpen(more: { on?: string } = {}) {
+  // On the line, which no promise carries, it is kept on the area's heading.
+  const { on = TOTAL } = more, line = on !== TOTAL, w = line ? shop(["box.total", "box.tax"], { bare: ["box"] }) : shop(["total", "tax"]);
+  await w.chat.call({ op: "plan" });
+  await w.ann.call({ op: "take" });
+  const [a] = await w.ann.reviews(on, { result: "differs", found: [differs()] });
+  if (!line) await w.ann.report(await w.ann.begin(TAX, { files: ["src/tax.ts", "src/total.ts"] }));
+  await w.ann.all();
+  const lists = () => w.chat.call({ op: "write_open" }), pins = () => Object.fromEntries(holds(w.s.root, w.s.draft)!.promises.map((p) => [p.id, p.pin!]));
+  await lists();
+  await recordLanded(w.s.work, { root: w.s.root, run: "r1", target: "main", commit: "c", pins: pins(), open: {} });
+  return {
+    ...w, a: a!, lists, asked: () => draftNeed(w.s.root, w.s.draft),
+    /** What the next done mark says: nothing asked, given, or what it waits for. */
+    async mark() {
+      if (!await draftNeed(w.s.root, w.s.draft)) return "asks nothing";
+      const got = await prepareMark({ root: w.s.root, branch: "b", commit: "c2", by: w.s.chat(w.id), drafts: [w.s.draft] });
+      return "id" in got ? "given" : got.missing!.flatMap((m) => m.missing.map((x) => x.subject ?? x.why));
+    },
+    async change() {
+      await w.chat.call({ op: "shown", questions: [{ difference: a! }] });
+      await w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "Numbers too", released: true }] });
+    },
+    fixes: (fix: () => void = () => w.s.code("total", 2)) => { fix(); return w.ben.call({ op: "result", results: [{ id: line ? pid("box.total") : on, result: "met", fixes: a! }] }); },
+  };
+}
+const refreshed = ({ s }: { s: Shop }) => { for (const w of s.words.values()) Object.assign(w, { was: w.now, recWas: w.rec }); s.writes(); s.json(); };
+
+test("a change for a difference, made after the landing in code alone: what it stands on is owed, each other promise whose reviewed code it changed, and the journey; once they are reviewed the work rests again", async () => {
+  const w = await landedOpen();
+  assert.equal(await w.mark(), "asks nothing");
+  w.s.code("tax", 2);
+  assert.equal(await w.mark(), "asks nothing", "a later commit with no change on record");
+  w.s.code("tax", 1);
+  await w.change();
+  assert.equal(await w.mark(), "asks nothing", "answered, and nobody has it");
+  await w.chat.call({ op: "sent", differences: [w.a], to: "ben" });
+  assert.deepEqual([await w.asked(), await w.mark()], [true, "given"], "given out and not made: the rules from before the landing, and nothing is owed by them");
+  await w.fixes();
+  assert.deepEqual(await w.mark(), [TAX, TOTAL, "journey"]);
+  await w.chat.call({ op: "again" });
+  await w.ann.call({ op: "take" });
+  await w.ann.reviews(TOTAL, { settled: [w.a] });
+  assert.deepEqual(await w.mark(), [TAX, "journey"], "that one settled, the rest of what it changed is still owed");
+  await w.ann.all();
+  assert.equal(await w.mark(), "asks nothing");
+  w.s.code("total", 3);
+  assert.equal(await w.mark(), "asks nothing", "other commits after it ask for nothing again");
+});
+
+test("the change made after a landing and a refresh: a landed promise that the draft no longer changes isn't owed, the journey is", async () => {
+  const w = await landedOpen();
+  refreshed(w);
+  await w.change();
+  await w.chat.call({ op: "sent", differences: [w.a], to: "ben" });
+  await w.fixes();
+  assert.deepEqual(await w.mark(), ["journey"]);
+  await w.chat.call({ op: "again" });
+  await w.ann.call({ op: "take" });
+  await w.ann.reviews("journey", { settled: [w.a] });
+  assert.equal(await w.mark(), "asks nothing");
+  assert.equal(await w.state(w.a), "settled-changed");
+});
+
+test("a change of what an agreed line says, made after the landing: that line is owed; its answer changed to accepted instead, nothing is", async () => {
+  for (const accepts of [false, true]) {
+    const w = await landedOpen({ on: "A1" });
+    await w.change();
+    await w.chat.call({ op: "sent", differences: [w.a], to: "ben" });
+    assert.equal(await w.asked(), true);
+    if (accepts) await w.chat.call({ op: "answer", answers: [{ difference: w.a, choice: "accept", text: "Leave it", released: true }] });
+    else {
+      await w.fixes(() => {});
+      assert.deepEqual(await w.mark(), ["A1"]);
+      await w.chat.call({ op: "again" });
+      await w.ann.call({ op: "take" });
+      await w.ann.reviews("A1", { settled: [w.a] });
+      assert.deepEqual(await w.mark(), ["journey"], "as before a landing it comes after what it rests on");
+      await w.ann.all();
+    }
+    assert.equal(await w.mark(), "asks nothing");
+  }
+});
+
+test("a difference of landed work mended in a follow-up's draft: owed once, there", async () => {
+  const { w, a, later, draft } = await followed(), need = (x: typeof w) => draftNeed(x.s.root, x.s.draft);
+  await recordLanded(w.s.work, { root: w.s.root, run: "r1", target: "main", commit: "c", pins: Object.fromEntries(holds(w.s.root, w.s.draft)!.promises.map((p) => [p.id, p.pin!])), open: { [TOTAL]: [a] } });
+  await later.ann.all();
+  await later.chat.call({ op: "sent", draft, differences: [a], to: "ben" });
+  w.s.code("total", 2);
+  await later.ben.call({ op: "result", draft, results: [{ id: TOTAL, result: "met", fixes: a }] });
+  assert.deepEqual([await need(w), await need(later)], [false, true]);
+  assert.deepEqual(await later.owed(), [TOTAL, "journey"]);
 });
 
 test("accepted after its work landed, the decision written into that same draft: settled while the draft is there, open again once it is thrown away, and for good once it landed again", async () => {

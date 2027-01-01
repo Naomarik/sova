@@ -334,6 +334,7 @@ export const GROUPS = [
       "server/session-spec-review-run-browser.integration.test.ts",
       "server/session-spec-review-ways-browser.integration.test.ts",
       "server/session-spec-work-looks-browser.integration.test.ts",
+      "server/session-spec-work-looks-more-browser.integration.test.ts",
     ],
     except: [],
     landing: "triggered",

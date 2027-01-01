@@ -653,6 +653,8 @@ export interface ReviewRecord {
   /** The drafts in a worktree whose work needs its review before the chat at that file may mark it done, but for those `named`. */
   draftsToReview(chatPath: string | undefined, root: string, named?: readonly Covered[]): Promise<ReviewAsked>;
   prepareMark(o: { root: string; branch: string; commit: string; by: LedgerCaller; drafts: string[] }): Promise<{ id: string; counts: MarkCounts; covers: Covered[] } | { refused: string }>;
+  /** What the review of these drafts still lacks. */
+  reviewOwed(o: { root: string; by: LedgerCaller; drafts: readonly string[] }): Promise<string | undefined>;
   completeMark(id: string): Promise<boolean>;
   undoMark(id: string, why: "taken-back" | "new-commit" | "promise-changed" | "undone"): Promise<unknown>;
   openMarks(): Promise<{ id: string }[]>;
@@ -827,6 +829,7 @@ const defaultDeps = (): ReadinessDeps => ({
   review: {
     draftsToReview: async (...a) => (await import("./spec-review-needed")).draftsToReview(...a),
     prepareMark: async (o) => (await import("./spec-work/index")).prepareMark(o),
+    reviewOwed: async (o) => (await import("./spec-work/index")).reviewOwed(o),
     completeMark: async (id) => (await import("./spec-work/index")).completeMark(id),
     undoMark: async (id, why) => (await import("./spec-work/index")).undoMark(id, why),
     openMarks: async () => (await import("./spec-work/index")).openMarks(),
@@ -1438,7 +1441,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
 // ---- the chat's done mark (§chat.worktrees/tool, `done` / `undone`) ------------------------------------------------
 
 /** The mark route's answer (pi-config/extensions/worktrees/mark.ts MarkAnswer), with its HTTP status. */
-export type MarkResult = { status: 200; body: { ok: true; state: "ready" | "done" | "blocked" | "cleared"; text: string; covers?: string[] } } | { status: 400 | 403 | 404 | 409 | 500; body: { ok: false; error: string } };
+export type MarkResult = { status: 200; body: { ok: true; state: "ready" | "done" | "blocked" | "cleared" | "official"; text: string; covers?: string[] } } | { status: 400 | 403 | 404 | 409 | 500; body: { ok: false; error: string } };
 
 const refuse = (status: 400 | 403 | 404 | 409 | 500, error: string): MarkResult => ({ status, body: { ok: false, error } });
 
@@ -1583,6 +1586,19 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
   emitBranchMarked({ id: s.id, path: s.path, project: projectOfCheckout(tree.path), branch: req.branch, commit: head });
   askAbout({ session: s.id, path: tree.path, madeAt: tree.base }, head);
   return { status: 200, body: { ok: true, ...answer, ...(mark.covers ? { covers: mark.covers.map((c) => c.draft) } : {}) } };
+}
+
+/**
+ * Whether a merge into a branch that isn't the default one may make this branch's spec drafts official there
+ * (§chat.worktrees/tool): not while their review is owed, or nobody can say that it isn't. Marks and keeps nothing.
+ */
+export async function mayBeOfficial(s: SessionSummary | undefined, req: { path: string; branch: string }): Promise<MarkResult> {
+  if (!s) return refuse(403, `Sova doesn't know this chat, so it can't say whether ${req.branch}'s spec drafts were reviewed.`);
+  const root = canonical(req.path), asked = await deps.review.draftsToReview(s.path, root);
+  if ("why" in asked) return refuse(409, `${asked.why}.`);
+  const owed = asked.off || !asked.drafts.length ? undefined : await deps.review.reviewOwed({ root, by: { kind: "chat", session: s.id, chat: s.id, name: "Chat", roots: [root] }, drafts: asked.drafts });
+  return owed === undefined ? { status: 200, body: { ok: true, state: "official", text: "" } }
+    : refuse(409, `this would make ${req.branch}'s spec drafts official in another branch before they were reviewed. ${owed} Have them reviewed first. Only when the user says so, merge without them: withoutDocs true.`);
 }
 
 /** An "already merged" answer stands this long at most with its refs unmoved: all a failed read's "not merged" can last. */

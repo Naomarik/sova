@@ -437,6 +437,21 @@ test("a mark over a draft whose folder was renamed or copied ends when that fold
   }
 });
 
+test("whether a merge into another branch may make its drafts official: not while their review is owed or can't be told; nothing is kept", async () => {
+  const w = rig(), may = async (o: ReturnType<typeof rig> = w) => { const a = await r.mayBeOfficial({ id: o.id, path: o.path } as SessionSummary, { path: o.tree, branch: "feat/x" }); return a.body.ok ? a.body.state : `${a.status} ${a.body.error}`; };
+  assert.match(await may(), /^409 this would make feat\/x's spec drafts official in another branch before they were reviewed\. Nothing is on record .* withoutDocs true\.$/);
+  await w.lead.call({ op: "plan" });
+  assert.match(await may(), new RegExp(`The review isn't complete: ${TOTAL}: no review yet`));
+  await w.reviewer.all();
+  assert.equal(await may(), "official");
+  assert.deepEqual([w.lines("mark").length, w.kept()], [0, undefined]);
+  rmSync(join(w.shop.dir, "draft.json"));
+  assert.match(await may(), /has lost its draft\.json/);
+  const off = rig(["total"], { spec: false });
+  assert.equal(await may(off), "official", "Spec off");
+  assert.equal((await r.mayBeOfficial(undefined, { path: w.tree, branch: "feat/x" })).status, 403);
+});
+
 test("what is there and isn't what it should be is refused by its name, never taken as absent", async () => {
   const draft = (w: ReturnType<typeof rig>) => `.sova/spec/drafts/${w.shop.draft}`;
   for (const reviewed of [true, false]) {

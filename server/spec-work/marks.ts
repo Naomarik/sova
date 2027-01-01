@@ -35,9 +35,8 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
         at.push({ d, plan: s.plan?.seq ?? 0, counts, s });
       }
       if (missing.length) {
-        const all = missing.flatMap((m) => m.missing.map((x) => `${missing.length > 1 || desks.length > 1 ? `${m.draft}, ` : ""}${x.subject ? `${nameOf(x.subject)}: ` : ""}${x.why}`));
         const here = missing.filter((m) => !isOpenDraft(o.root, m.draft)).map((m) => m.draft);
-        return { refused: `The review isn't complete: ${some(all)}.${here.length ? ` This branch's own spec already has ${some(here)}, but that is no landing and no review: have it reviewed, with spec_review's plan.` : ""}`, missing };
+        return { refused: `${incomplete(missing, desks.length)}${here.length ? ` This branch's own spec already has ${some(here)}, but that is no landing and no review: have it reviewed, with spec_review's plan.` : ""}`, missing };
       }
       const id = randomUUID(), works = desks.map((d) => d.place.work), line = { kind: "mark" as const, id, root: o.root, branch: o.branch, commit: o.commit, works };
       for (const { d, plan, counts } of at) {
@@ -46,11 +45,24 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
       }
       return { id, covers: desks.map((d) => ({ draft: d.place.draft, work: d.place.work })), counts: together(at.map((x) => x.s), at.map((x) => x.counts)) };
     });
-  } catch (e) {
-    if (e instanceof Refused) return { refused: e.message };
-    if (e instanceof LedgerBroken) return { refused: `Sova can't use the record of this work's review: ${unusable(e.unread)}.` };
-    throw e;
-  }
+  } catch (e) { return { refused: whyNot(e) }; }
+}
+const incomplete = (missing: readonly MarkMissing[], of: number): string =>
+  `The review isn't complete: ${some(missing.flatMap((m) => m.missing.map((x) => `${of > 1 ? `${m.draft}, ` : ""}${x.subject ? `${nameOf(x.subject)}: ` : ""}${x.why}`)))}.`;
+function whyNot(e: unknown): string {
+  if (e instanceof Refused) return e.message;
+  if (e instanceof LedgerBroken) return `Sova can't use the record of this work's review: ${unusable(e.unread)}.`;
+  throw e;
+}
+/** What the review of these drafts still lacks, as a mark would say it, but for their lists. Nothing is written. */
+export async function reviewOwed(o: { root: string; by: LedgerCaller; drafts: readonly string[] }): Promise<string | undefined> {
+  try {
+    return await Desk.all(o.by, o.drafts.map((draft) => ({ root: o.root, draft })), async (desks) => {
+      const missing: MarkMissing[] = [];
+      for (const d of desks) { const s = await standingOf(ledgerOf(d), { ...d.now, needed: true }); if (s.missing.length) missing.push({ draft: d.place.draft, missing: s.missing }); }
+      return missing.length ? incomplete(missing, desks.length) : undefined;
+    }, { reading: true });
+  } catch (e) { return whyNot(e); }
 }
 /** The counts of every draft one mark covers. What two of them list is one difference, and one that another of them found isn't from earlier work. */
 function together(works: readonly Standing[], all: readonly MarkCounts[]): MarkCounts {

@@ -34,10 +34,10 @@ import { settleLandedDrafts } from "./safety-net.ts";
 import { setAsideDrafts } from "./set-aside.ts";
 import { type LandedBranch, type LandingDetails, landingFile, type LandOrder, newestUserMessage, ordinal, recordGoAhead, type ReorderDetails, SET_MAX, typedGoAhead, userOrder } from "./landing.ts";
 import { StringEnum as OptionalEnum } from "../subagents/string-enum.ts";
-import { cleanUnchecked, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
+import { cleanUnchecked, inSova, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
 import { servedFile, servedKey, servedRoot } from "./served.ts";
 import { isSetupChange, setupChangeOf } from "./setup-rule.ts";
-import { carryAgreedDrafts, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
+import { carryAgreedDrafts, draftNames, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
 import { countUncommitted } from "../spec/core/porcelain.mjs";
 import {
 	activeTrees,
@@ -94,7 +94,7 @@ export interface WorktreesOptions {
 	    queue lands into is refused and `land` records the go-ahead; unserved: both are plain merges. A boolean
 	    answers for every repo; a string is the queue's target branch (served). */
 	mergeQueue?: boolean | ((mainRoot: string) => boolean | string);
-	/** How `done` / `undone` reach Sova's server (default mark.ts `postMark`, over SOVA_URL with this chat's key). */
+	/** How `done`, `undone` and the question before a merge into another branch reach Sova's server (default mark.ts `postMark`, over SOVA_URL with this chat's key). */
 	mark?: (req: MarkRequest) => Promise<MarkAnswer>;
 }
 
@@ -234,6 +234,11 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 		// Into the main branch only the official spec arrives: the branch's drafts are set aside on it (kept in its folder
 		// as local files), and what is left of drafts in its history never reaches the target (git.ts mergeWorktree).
 		const targetDrafts = target === (await mainBranch(git, t.path).catch(() => undefined));
+		// Into another branch they would be official there before anybody reviewed them (§tools.spec-agreed/check).
+		if (!withoutDocs && !targetDrafts && (options.mark || inSova()) && draftNames(t.path).length) {
+			const may = await markOf({ action: "official", path: t.path, branch: t.branch, commit: (await git(["rev-parse", "HEAD"], t.path)).stdout.trim() });
+			if (!may.ok) throw new Error(`Nothing was merged: ${may.error}`);
+		}
 		const docs = withoutDocs ? undefined : await docsOf(git, { path: t.path, branch: t.branch, target, targetDrafts });
 		if (docs?.state === "refused") throw new Error(docs.text);
 		// The drafts the docs step didn't set aside (without its specs, or nothing of theirs to make official).

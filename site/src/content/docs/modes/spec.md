@@ -164,7 +164,8 @@ sections that fold, in this order:
   first wording** or **Removed since first written**. An opened promise has the wording **Since First Written**,
   **Since the Draft Began** and **As It Is Now**, and what each report says about it.
 - **Team**: how the work was divided, what each worker finished, and its report to read whole.
-- **End check**: a progress bar while the review runs ("31 of 43 reviewed"), then how many promises match the
+- **End check**: a progress bar while reviews are missing ("31 of 43 reviewed"), also when new work took the
+  done mark back, and none once the work is marked done or landed. Then how many promises match the
   code, differ and couldn't be checked. Opened, it shows each group of promises with its reviewer and whether that
   one is running, between turns or ended, the lines you agreed, the
   links between groups and the whole journey, what the chat said wasn't checked, and a summary when the
@@ -377,7 +378,8 @@ prefer the built way.
 
 Where the chat thinks a difference is no difference, it can't set it aside itself. It may ask once for a
 second look, by another reviewer than the one who found it when there is one. If that reviewer finds it was
-a mistake, the difference is closed with who said so and why, and the reply names it. One you have already
+a mistake, the difference is closed with who said so and why, and the reply names it. A review that still
+says it differs is then done again. One you have already
 answered can't be closed this way.
 
 With align on, the rest comes as an ordinary alignment card, titled for example "5 places where this work
@@ -442,7 +444,10 @@ and what is **still open**, each only when there is something to list.
 
 Land is always yours, at any time. Nothing that is still different holds it, and neither the merge queue nor
 Land asks for a review. The done mark does, with spec mode and **End review** on, and only for a draft that
-has both an agreed list and its first wording and isn't official yet. Drafts without both,
+has both an agreed list and its first wording and hasn't landed yet. It has landed when Sova recorded its
+landing and no promise changed since, or when the default branch's own spec says what the draft says. Making
+it official in its own branch is no landing, so it is still reviewed first. A line you agree after the landing
+is reviewed before the next mark. Drafts without both,
 documentation-only drafts, work exempt from drafts, chats with spec off and **End review** off are marked
 done as before. The agreed list, the first wording of the promises and the workers' reports (the division
 among them) are kept beside the draft and never land: only the official spec does, with the decisions and

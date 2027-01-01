@@ -218,7 +218,7 @@ test('landed, what other work does to its code later asks for none of its review
   const differs = [subject(P, 'code', { outdated: true, reviews: [review(8, { verdict: 'differs', found: ['find_x'] })] }), ...moved.slice(1)];
   assert.deepEqual([fact({ subjects: differs, findings: [find('find_x', 'found', [round()])] }), fact({ subjects: differs, findings: [find('find_x', 'settled-accepted', [round()])] })], [{ review: 'differs' }, { review: 'differs', settled: true }]);
   for (const [what, more] of Object.entries({
-    'not landed': { landed: [] }, 'landed before its review was whole': { completed: undefined }, 'a promise reworded since': { subjects: [subject(P, 'words', read), ...moved.slice(1)] },
+    'not landed': { landed: [] }, 'landed from another folder': { landed: [{ ...landed[0]!, root: '/other' }] }, 'a line or a promise that landed isn\u2019t there any more': { plan: { ...plan!, covers: false } }, 'landed before its review was whole': { completed: undefined }, 'a promise reworded since': { subjects: [subject(P, 'words', read), ...moved.slice(1)] },
     'an agreed line added since': { subjects: [...moved, subject('A3', 'never')] }, 'divided again': { plan: { ...plan!, seq: 21 } }, 'reviewed again': { subjects: [subject(P, 'code', { outdated: true, reviews: [review(21)] }), ...moved.slice(1)] },
     'a change given out': { findings: [find('find_x', 'changing', [round(1, { ...asked, ...answer('change', true), sent: { ...sent.sent, seq: 21 } })])] },
   } satisfies Record<string, Partial<Standing>>)) assert.deepEqual(says(more), AGAIN, what);

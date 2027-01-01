@@ -183,6 +183,26 @@ test('landed, then other work changes its code: no row, opened or not, and nothi
   const [words, landing, row, , done, again] = await says();
   assert.deepEqual([words, landing, row, done, again], ['Words changed since its check', 'unknown', 'words', 3, 2], 'this work itself went on: the promise and the journey');
 });
+test('landed, then an agreed line is struck or a promise put back, or the work landed from another folder only: what there is now was never reviewed as a whole, and the end check says so', async () => {
+  const { draftRows } = await import('./spec-draft-rows'), says = async (it: Awaited<ReturnType<typeof begun>>) => { const { review } = await it.work(); return [review?.done, review?.of, review?.again, review?.journey.state]; };
+  for (const [what, later, want] of [
+    ['a line struck', it => { const at = join(it.s.dir, 'agreed.md'); writeFileSync(at, readFileSync(at, 'utf8').replace(/- (A2\..*)/, '- ~~$1~~')); }, [3, 4, 1, 'again']],
+    ['a promise put back', it => it.s.says('tax', it.s.words.get('tax')!.was), [3, 4, 1, 'again']],
+    ['other work on its code', it => it.s.code('total', 2), [5, 5, 0, 'matches']],
+  ] as [string, (it: Awaited<ReturnType<typeof begun>>) => void, unknown[]][]) {
+    const it = await begun();
+    await it.ann.all();
+    await it.lands(Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])));
+    assert.deepEqual(await says(it), [5, 5, 0, 'matches'], what);
+    later(it);
+    assert.deepEqual(await says(it), want, what);
+  }
+  const it = await begun(), pins = Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!]));
+  await it.ann.all();
+  it.s.code('total', 2);
+  await it.add({ kind: 'landed', root: '/another/folder', run: 'mr_9', target: 'main', commit: SHA, pins, open: {} }, { role: 'server' });
+  assert.deepEqual([await says(it), await it.words(), (await it.work()).landed], [[3, 5, 2, 'again'], 'Code changed since its check', undefined]);
+});
 test('the version the record kept is what a landing has to name, also in the queue\u2019s own history once the draft is gone: its words alone don\u2019t do', async () => {
   const it = await begun(), { draftRows } = await import('./spec-draft-rows'), pins = new Set(draftRows(it.s.root, it.s.draft).rows.map(r => r.pin));
   it.s.removes();

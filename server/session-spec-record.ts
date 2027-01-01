@@ -165,12 +165,12 @@ export function optionalSteps(d: Differing | undefined, at: { over: boolean; app
 const LINE = { matches: 'matches', differs: 'differs', unchecked: 'unchecked' } as const;
 const looked = (s: SubjectStanding) => LINE[s.state as keyof typeof LINE] ?? (s.outdated || s.state === 'words' || s.state === 'code' || s.state === 'code-unreadable' ? 'again' as const : 'never' as const);
 export const subjectKey = (key: Key, st: Pick<Standing, 'work' | 'root'>, subject: Subject) => key('subject', st.work, st.root, subject);
-/** The record as the page reads it. Once it landed, with its promises and lines as they were reviewed and nobody going on with
- * it since (no review, no division, no change given out or made), each has the result it landed with, and the mark or the whole
+/** The record as the page reads it. Once it landed from this folder, with the very promises and lines its review was divided
+ * over, as they were reviewed, and nobody going on with it since (no review, no division, no change given out or made), each has the result it landed with, and the mark or the whole
  * check says the counts: what other work does to its code afterwards asks for none of its reviews again. */
 export function asItLanded(st: Standing): Standing {
-  const at = st.landed.at(-1)?.seq, kept = st.mark?.counts ?? st.completed?.counts;
-  if (at === undefined || !kept || (st.plan?.seq ?? 0) > at) return st;
+  const at = last(st.landed, l => l.root === st.root)?.seq, kept = st.mark?.counts ?? st.completed?.counts;
+  if (at === undefined || !kept || st.plan?.covers === false || (st.plan?.seq ?? 0) > at) return st;
   const rests = st.subjects.every(s => s.reviews.some(r => r.counts) && (s.kind === 'journey' || (s.state !== 'words' && (s.state !== 'never' || !!s.outdated))) && s.reviews.every(r => !r.counts || !!r.work || r.seq < at))
     && st.findings.every(f => f.work !== st.work || f.rounds.every(r => (r.sent?.seq ?? 0) < at && (r.fixed?.seq ?? 0) < at));
   if (!rests) return st;
@@ -180,7 +180,7 @@ export function asItLanded(st: Standing): Standing {
     return { ...rest, state: verdict, current: true, ...(verdict === 'differs' && said.length && said.every(f => f?.state.startsWith('settled')) ? { settledSince: true as const } : {}) };
   });
   const { of } = st.links, seen = new Set(st.subjects.find(s => s.kind === 'journey')?.reviews.find(r => r.counts)?.links?.map(l => l.join())), links = { of, checked: of.filter(l => seen.has(l.join())).length };
-  return { ...st, subjects, links, ...(st.plan ? { plan: { ...st.plan, covers: true } } : {}), groups: st.groups.map(({ waits: _, ...g }) => ({ ...g, reviewed: g.promises })), counts: { ...st.counts, ...kept, done: st.counts.of, again: 0 } };
+  return { ...st, subjects, links, groups: st.groups.map(({ waits: _, ...g }) => ({ ...g, reviewed: g.promises })), counts: { ...st.counts, ...kept, done: st.counts.of, again: 0 } };
 }
 /** `needed`: the done mark waits for it. `gone`: the checkout can't be compared any more, so what the mark or the finished
  * check counted then speaks. Undefined: this work needs none and has none. */

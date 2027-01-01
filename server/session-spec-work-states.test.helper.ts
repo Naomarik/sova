@@ -242,6 +242,9 @@ export const STATES = {
   "all-accepted": reviewedState(three("settled-accepted", "settled-accepted", "settled-accepted"), done),
   "history-unread": reviewedState(three("settled-accepted", "settled-accepted", "settled-accepted"), { ...done, group: { landingUnread: true } }),
   "landed-no-mark": reviewedState(three("left", "left", "left"), { landed: main }),
+  // Landed before any review was divided, and reviewed afterwards: nothing is counted, and what is on record can be opened.
+  "landed-uncounted": { view: view([group(rowsOf(() => landed), [work({ ...team, landed: main, review: progress({ state: "uncounted", begun: undefined, done: 0, of: 0, promises: { matches: 0, differs: 0, unchecked: 0 }, groups: undefined, links: undefined, summary: undefined,
+    reviewer: { name: "Alerts reviewer", state: "ended" }, lines: { done: 0, of: 0, open: [{ line: "A2", key: "s-A2", state: "differs" }] } }) })])]), trees: [landedTree] },
   // A later draft in a folder and on a branch that were used before.
   "earlier-mark": { view: view([group(rowsOf(), [work({ earlierMark: true, review: owed })], mark())]), trees: [inProgress] },
   // The first work's line above it, which keeps its own Differences and Fixes; then two such lines above work that is itself cleaned up, one of them never landed.

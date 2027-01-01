@@ -176,7 +176,7 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
       f.landed.push(line);
       f.decided.set(LANDED, allOf([f.decided.get(LANDED) ?? [], f.decided.get(line.root) ?? []] as ReadonlySet<string>[]));
       break;
-    case "open-written": break;
+    case "open-written": case "removed": break;
   }
   // The message a question came with is known only after it.
   for (const x of f.findings.values()) for (const r of x.rounds) { const reply = r.asked && f.replies.get(r.asked.seq); if (reply) r.asked!.reply = reply; }

@@ -34,6 +34,7 @@ const SHAPES: { [K in LedgerFact["kind"]]: Is } = {
   answer: has({ items: list(has({ ...at, step: one("asked", "given", "released", "replaced", "dropped"), choice: maybe(one("accept", "change")), decision: maybe(str), text: maybe(str), why: maybe(str), source })) }),
   sent: has({ items: list(has({ ...at, to: str, name: str })) }),
   from: has({ work: str, line: num, root: str, fixed: maybe(rounds), still: maybe(rounds), settled: maybe(rounds), accepted: maybe(rounds), mistaken: maybe(list(has({ ...at, why: str }))) }),
+  removed: has({ folder: str, main: str }),
   "open-written": has({ root: str, added: map(strs), removed: map(strs) }),
   mark: has({ id: str, step: one("prepared", "complete"), root: str, branch: str, commit: str, works: strs, plan: maybe(num), pins: maybe(map(str)), revs: maybe(map(str)), counts: maybe(obj) }),
   unmark: has({ mark: str, why: str }),

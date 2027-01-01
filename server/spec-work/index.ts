@@ -9,4 +9,4 @@ export { catchUp } from "./desk";
 export { forget } from "./forget";
 export { completeMark, linkReplies, type MarkMissing, markOf, openMarks, prepareMark, recordLanded, undoMark } from "./marks";
 export { wantedLists } from "./open-lists";
-export { beforeRemoval, saveSnapshot, type Touched } from "./snapshots";
+export { afterRemoval, beforeRemoval, saveSnapshot, type Touched } from "./snapshots";

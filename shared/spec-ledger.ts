@@ -243,6 +243,8 @@ export type LedgerFact =
   /** What another work's review, result or snapshot did to a difference of this one: that line is the fact, this one points
    * to it. accepted: the accepting decision is on a promise's record there. */
   | { kind: "from"; work: WorkId; line: number; root: string; fixed?: FindingRound[]; still?: FindingRound[]; settled?: FindingRound[]; accepted?: FindingRound[]; mistaken?: (FindingRound & { why: string })[] }
+  /** Sova removed this worktree of the project at `main`, with the checkouts in it. One named by a later line is there again. */
+  | { kind: "removed"; folder: string; main: string }
   | { kind: "open-written"; root: string; added: Record<string, FindingId[]>; removed: Record<string, FindingId[]> }
   | MarkLine
   | { kind: "unmark"; mark: string; why: "taken-back" | "new-commit" | "promise-changed" | "undone" }

@@ -8,6 +8,7 @@
 import { closeSync, constants, fsyncSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { FindingId, LedgerFact, LedgerHeader, LedgerLine, LedgerUnread, LineBy, WorkId } from "../../shared/spec-ledger";
+import { isWithin } from "../../pi-config/extensions/worktrees/state.ts";
 import { stateRoot } from "../state-root";
 import { isKnown, looksRight, wrongWith } from "./shape";
 
@@ -19,6 +20,8 @@ export interface LedgerEntry {
   header: LedgerHeader;
   /** The checkouts it names, in the order they came. */
   roots: Set<string>;
+  /** Those Sova removed since they were last named, with their worktree and its project. */
+  removed: Map<string, { folder: string; main: string }>;
   /** Who wrote: a chat by itself, or only through a worker. */
   chats: Map<string, "chat" | "worker">;
   /** The workers that wrote, by their own session. Whose work it is goes by `chats`. */
@@ -199,12 +202,14 @@ export class LedgerStore {
     } catch { return []; }
   }
 
-  /** Takes a record away for good. The caller has made sure. */
-  async remove(work: WorkId): Promise<void> {
-    await this.locked([work], async () => {
+  /** Takes a record away for good, where `sure` still says so with nothing else writing to it. Answers whether it went. */
+  async remove(work: WorkId, sure: () => Promise<boolean>): Promise<boolean> {
+    return this.locked([work], async () => {
+      if (!(await sure())) return false;
       unlinkSync(this.file(work));
       this.held.delete(work);
       (await this.entries)?.delete(work);
+      return true;
     });
   }
 }
@@ -221,12 +226,13 @@ function syncDir(dir: string): void {
 }
 
 function entryOf(work: WorkId, { header, lines }: Ledger): LedgerEntry {
-  const e: LedgerEntry = { work, header, roots: new Set(), chats: new Map(), workers: new Set(), sessions: new Set(), finds: new Set(), moved: new Set(), landed: false, marks: new Map() };
+  const e: LedgerEntry = { work, header, roots: new Set(), removed: new Map(), chats: new Map(), workers: new Set(), sessions: new Set(), finds: new Set(), moved: new Set(), landed: false, marks: new Map() };
   for (const line of lines) note(e, line);
   return e;
 }
 function note(e: LedgerEntry, line: LedgerLine): void {
-  if ("root" in line && typeof line.root === "string") e.roots.add(line.root);
+  if ("root" in line && typeof line.root === "string") { e.roots.add(line.root); e.removed.delete(line.root); }
+  if (line.kind === "removed") for (const root of e.roots) if (isWithin(root, line.folder)) e.removed.set(root, { folder: line.folder, main: line.main });
   const { chat, role } = line.by;
   if (chat) e.sessions.add(chat);
   if (role === "worker" && line.by.session) e.workers.add(line.by.session);

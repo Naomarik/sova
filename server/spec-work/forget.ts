@@ -1,13 +1,15 @@
 // The records nobody can come back to: work that never landed, whose draft is in none of its folders and none of whose
 // chats exist. Each of these is seen to be so, or the record stays.
-import { lstatSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { storeFile } from "../archive-compress/store";
 import { homesPointerProblem, homesRoot } from "../chat-homes/root";
 import { extraSessionRoots, LIVE_DIR, SESSIONS_DIR } from "../paths";
+import { execGit } from "../worktrees";
+import { lexists, realOr } from "../worktree-remove";
 import { draftFolder, draftIdentity } from "./held";
-import { isUnread } from "./store";
+import { isUnread, type LedgerEntry } from "./store";
 import { store } from "./works";
 
 /** Whether a path isn't there. Any other trouble looking is no answer, and throws. */
@@ -40,6 +42,22 @@ async function everyChat(): Promise<ReadonlySet<string>> {
   return out;
 }
 
+/** Whether this work's draft is seen to be gone from a checkout: the folder drafts are in there has it no more, or Sova removed
+ * that worktree, its project is there, and git doesn't have the worktree again. Anything else, a disk that is away with it, says nothing. */
+async function goneFrom(e: LedgerEntry, root: string): Promise<boolean> {
+  try {
+    return readdirSync(dirname(draftFolder(root, e.header.draft)), { withFileTypes: true }).every((d) => {
+      // It may have another name by now. One with no draft.json, or whose own can't be read, may be this one.
+      const who = d.isDirectory() ? draftIdentity(root, d.name) : {};
+      return !!who && !("why" in who) && who.work !== e.work;
+    });
+  } catch { /* not there, or not to be looked into */ }
+  const was = e.removed.get(root);
+  if (!was || lexists(root)) return false;
+  const git = await execGit(["worktree", "list", "--porcelain"], { cwd: was.main }), trees = git.stdout.split("\n").flatMap((l) => (l.startsWith("worktree ") ? [realOr(l.slice(9))] : []));
+  return git.code === 0 && trees[0] === realOr(was.main) && !trees.includes(realOr(was.folder));
+}
+
 /** Answers what went. */
 export async function forget(): Promise<string[]> {
   const there = await everyChat().catch(() => undefined);
@@ -48,16 +66,10 @@ export async function forget(): Promise<string[]> {
   for (const e of [...(await store.index()).values()]) try {
     const is = store.read(e.work);
     if (e.landed || !is || isUnread(is) || is.newer) continue;
-    const draftThere = [...e.roots].some((root) => {
-      if (missing(draftFolder(root, e.header.draft))) return false;
-      const who = draftIdentity(root, e.header.draft);
-      // One with no draft.json, or whose own can't be read, may be this one.
-      return !who || "why" in who || who.work === e.work;
-    });
-    if (draftThere) continue;
-    if ([...e.sessions].some((s) => there.has(s))) continue;
-    await store.remove(e.work);
-    out.push(e.work);
+    if (!e.header.draft || !e.roots.size || [...e.sessions].some((s) => there.has(s))) continue;
+    const gone = async () => { for (const root of e.roots) if (!(await goneFrom(e, root))) return false; return true; };
+    // Seen twice: a draft can be back, and the record written to, before its turn comes.
+    if (await gone() && await store.remove(e.work, async () => store.read(e.work) === is && await gone())) out.push(e.work);
   } catch { /* it couldn't be looked at: it stays */ }
   return out;
 }

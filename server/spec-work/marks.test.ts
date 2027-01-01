@@ -1,7 +1,7 @@
 // The done mark over the record, what landed, and which records go. A mark is made in two steps; only a complete one counts.
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { appendFileSync, chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import type { HEntry } from "../../shared/harness";
@@ -190,7 +190,7 @@ test("a record goes only when its work never landed and neither its draft nor an
   const [landed, kept, chatty, blind, lost] = [shop(["total"]), shop(["total"]), shop(["total"]), shop(["total"]), shop(["total"])];
   for (const w of [landed, kept, chatty, blind, lost]) await w.chat.call({ op: "plan" });
   await recordLanded(landed.s.work, { root: landed.s.root, run: "r", target: "main", commit: "c", pins: {}, open: {} });
-  for (const w of [landed, chatty, lost]) w.s.drop();
+  for (const w of [landed, chatty, lost]) w.s.removes();
   const drafts = join(blind.s.root, ".sova/spec/drafts"), chat = chatFile(chatty.id);
   mkdirSync(HOMES, { recursive: true });
   chmodSync(drafts, 0o000);
@@ -204,6 +204,54 @@ test("a record goes only when its work never landed and neither its draft nor an
   assert.ok((await forget()).includes(chatty.s.work));
 });
 
+test("a project or its disk that is away keeps every record: a draft is gone only where the folder it was in can be looked into", { skip: process.getuid?.() === 0 }, async () => {
+  chatFile("somebody-else");
+  mkdirSync(HOMES, { recursive: true });
+  const away: Record<string, (w: ReturnType<typeof shop>) => () => void> = {
+    "its project moved": ({ s: { root } }) => (renameSync(root, `${root}.away`), () => renameSync(`${root}.away`, root)),
+    "an empty folder where its disk was": ({ s: { root } }) => (renameSync(root, `${root}.away`), mkdirSync(root), () => { rmSync(root, { recursive: true }); renameSync(`${root}.away`, root); }),
+    "something else where its project was": ({ s: { root } }) => (renameSync(root, `${root}.away`), put(join(root, "lost+found/notes.txt")), () => { rmSync(root, { recursive: true }); renameSync(`${root}.away`, root); }),
+    "a file where its project was": ({ s: { root } }) => (renameSync(root, `${root}.away`), writeFileSync(root, ""), () => { rmSync(root); renameSync(`${root}.away`, root); }),
+    "its .sova folder set aside": ({ s: { root } }) => (renameSync(join(root, ".sova"), join(root, "aside")), () => renameSync(join(root, "aside"), join(root, ".sova"))),
+    "a folder above it shut": ({ s: { root } }) => (chmodSync(join(root, ".sova"), 0o000), () => chmodSync(join(root, ".sova"), 0o755)),
+    "the draft under another name": ({ s: { dir } }) => (renameSync(dir, `${dir}-renamed`), () => rmSync(`${dir}-renamed`, { recursive: true })),
+  };
+  for (const [what, take] of Object.entries(away)) {
+    const w = shop(["total"]);
+    await w.chat.call({ op: "plan" });
+    const { work } = w.s, back = take(w);
+    try { assert.deepEqual(await forget(), [], what); } finally { back(); }
+    w.s.removes();
+    assert.deepEqual(await forget(), [work], `${what}, then the draft deleted`);
+  }
+});
+
+test("a draft that comes back, or a record written to, before it is removed stays", async () => {
+  chatFile("somebody-else");
+  mkdirSync(HOMES, { recursive: true });
+  const comes: Record<string, (w: ReturnType<typeof shop>, kept: string) => unknown> = {
+    "the draft is back": ({ s: { dir } }, kept) => cpSync(kept, dir, { recursive: true }),
+    "something was recorded": ({ s }) => store.append(s.work, { kind: "nobody", root: s.root, promise: TOTAL, why: "why" }, { role: "server" }, { draft: "" }),
+  };
+  for (const [what, back] of Object.entries(comes)) {
+    const w = shop(["total"]), { work } = w.s, kept = `${w.s.root}/kept`;
+    await w.chat.call({ op: "plan" });
+    cpSync(w.s.dir, kept, { recursive: true });
+    w.s.removes();
+    // Somebody else is writing to the record when the sweep comes to it, and the draft is back before that is done.
+    let free!: () => void;
+    const busy = store.locked([work], () => new Promise<void>((done) => { free = done; })), sweep = forget();
+    await new Promise((r) => setTimeout(r, 300));
+    back(w, kept);
+    free();
+    await busy;
+    assert.deepEqual(await sweep, [], what);
+    assert.ok(store.read(work), what);
+    w.s.removes();
+    assert.deepEqual(await forget(), [work], `${what}, and gone again`);
+  }
+});
+
 test("a chat is there wherever its conversation is, archived and packed ones included; a place that can't be looked at says of no chat that it is gone", async () => {
   chatFile("another");
   const places: Record<string, (id: string) => string> = {
@@ -212,7 +260,7 @@ test("a chat is there wherever its conversation is, archived and packed ones inc
     "packed elsewhere": (id) => put(join(scratchAgentDir, "sova/compressed-sessions.json"), JSON.stringify({ v: 1, chats: { [id]: {} } })),
     "a project's folder": (id) => { const dir = join(scratchAgentDir, "project/sessions"); put(join(dir, `2027_${id}.jsonl`)); setProjectSessionRoots(() => [dir]); return join(dir, `2027_${id}.jsonl`); },
   };
-  const gone = async () => { const w = shop(["total"]); await w.chat.call({ op: "plan" }); w.s.drop(); return w; };
+  const gone = async () => { const w = shop(["total"]); await w.chat.call({ op: "plan" }); w.s.removes(); return w; };
   for (const [where, make] of Object.entries(places)) {
     const w = await gone(), at = make(w.id);
     assert.deepEqual(await forget(), [], where);
@@ -296,7 +344,7 @@ test("a record with a line of a newer Sova still says what it has; nothing is ad
   // Beside one that goes, so that what keeps it is the newer line.
   const lost = shop(["total"]);
   await lost.chat.call({ op: "plan" });
-  for (const x of [w, lost]) x.s.drop();
+  for (const x of [w, lost]) x.s.removes();
   chatFile("another");
   mkdirSync(HOMES, { recursive: true });
   const went = await forget();

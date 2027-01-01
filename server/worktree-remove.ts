@@ -385,6 +385,13 @@ export async function saveDrafts(path: string): Promise<void> {
   for (const why of failed) console.warn(`[worktrees] ${path} goes without a last save of its draft ${why}`);
 }
 
+/** What Sova saw go is known to be removed: each work with a checkout in there has it on its record. `had`: the folder was
+ * there when this began. One that wasn't may be away with its disk. */
+async function removed(o: { path: string; main: string }, had: boolean, out: Extract<RemoveOutcome, { state: "removed" }>): Promise<RemoveOutcome> {
+  if (had) await import("./spec-work/index").then((m) => m.afterRemoval(o.path, o.main)).catch((e: unknown) => console.warn(`[worktrees] ${o.path} went, and a work's record doesn't say so: ${e instanceof Error ? e.message : String(e)}`));
+  return out;
+}
+
 /**
  * `git worktree remove -- <path>` from the main checkout, never --force, read back by what's actually
  * there and not by git's exit code alone. `proof` answers why a partial delete may not be finished, or
@@ -404,16 +411,16 @@ export async function removeTree(o: { path: string; main: string; git: Git; remo
       ? { state: "held", reason: "Git couldn't say whether it still lists this folder, so nothing more was done.", remains: remainsOf(o.path) }
       : { state: "refused", reason: "Git couldn't say whether it still lists this folder." };
   }
-  if (listed && hadGit && !lexists(join(o.path, ".git"))) return finishCutOff({ ...o, kind: "listed", stopped: `Git stopped part way (${firstLine(r)}).` });
+  if (listed && hadGit && !lexists(join(o.path, ".git"))) return finishCutOff({ ...o, had: true, kind: "listed", stopped: `Git stopped part way (${firstLine(r)}).` });
   if (listed) return { state: "refused", reason: r.code !== 0 ? `Git refused: ${firstLine(r)}` : "Git still lists it." };
-  if (!there) return { state: "removed" };
+  if (!there) return removed(o, hadGit, { state: "removed" });
   // Git forgot it and files stayed: a partial delete, whichever exit code it came with.
   const remains = remainsOf(o.path);
   const why = o.proof ? await o.proof().catch((err: Error) => `The proof couldn't run: ${err.message}`) : "Nothing here can prove what's left is safe to delete.";
   if (why !== null) return { state: "held", reason: `Git stopped part way (${firstLine(r)}). ${why} ${remainsWords(remains)}`.trim(), remains };
   const failed = deleteProvedFolder(o.path);
   if (failed) return { state: "held", reason: `Git stopped part way, and finishing it failed: ${failed}. ${remainsWords(remainsOf(o.path))}`.trim(), remains: remainsOf(o.path) };
-  return { state: "removed", finished: true };
+  return removed(o, hadGit, { state: "removed", finished: true });
 }
 
 /**
@@ -421,8 +428,8 @@ export async function removeTree(o: { path: string; main: string; git: Git; remo
  * this one registration, by `git worktree remove` of a folder that is gone (never --force, never a prune, which would forget
  * every other worktree whose folder happens to be missing). A folder already gone skips straight to the registration.
  */
-export async function finishCutOff(o: { path: string; main: string; git: Git; remove?: Git; proof?: (cut?: CutOffKind) => Promise<string | null>; kind: CutOffKind; stopped: string }): Promise<RemoveOutcome> {
-  const remove = o.remove ?? o.git;
+export async function finishCutOff(o: { path: string; main: string; git: Git; remove?: Git; proof?: (cut?: CutOffKind) => Promise<string | null>; kind: CutOffKind; stopped: string; had?: boolean }): Promise<RemoveOutcome> {
+  const remove = o.remove ?? o.git, had = o.had ?? lexists(o.path);
   if (lexists(o.path)) {
     const remains = remainsOf(o.path);
     const why = o.proof ? await o.proof(o.kind).catch((err: Error) => `The proof couldn't run: ${err.message}`) : "Nothing here can prove what's left is safe to delete.";
@@ -433,7 +440,7 @@ export async function finishCutOff(o: { path: string; main: string; git: Git; re
   const r = await remove(["worktree", "remove", "--", o.path], o.main);
   const listed = await registered(o.git, o.main, o.path);
   if (listed !== false) return { state: "held", reason: `${o.stopped} Its folder is gone, but git still lists it: ${firstLine(r)}`, remains: [], stillListed: true };
-  return { state: "removed", finished: true };
+  return removed(o, had, { state: "removed", finished: true });
 }
 
 export type BranchOutcome =

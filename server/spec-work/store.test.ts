@@ -136,7 +136,7 @@ test("the index knows what is added after it was made, and what is taken away", 
   await w.add({ kind: "review", begin: 3, verdict: "differs", tried: [], found: [{ id: "find_1", kind: "differs", agreed: "a", built: "b", why: "c" }], still: [], settled: [] });
   await new Promise((r) => setImmediate(r));
   assert.deepEqual([[...at.get(w.work)!.roots], [...at.get(w.work)!.finds]], [["/r", "/other"], ["find_1"]]);
-  await w.store.remove(w.work);
+  await w.store.remove(w.work, async () => true);
   assert.equal(at.size, 0);
   assert.deepEqual(readdirSync(w.dir), []);
 });

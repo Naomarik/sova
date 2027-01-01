@@ -7,7 +7,7 @@ import { ownDraft } from "../spec-kept";
 import { execGit } from "../worktrees";
 import { Desk } from "./desk";
 import { draftFolder, draftIdentity, rootAt } from "./held";
-import { store } from "./works";
+import { SERVER, store } from "./works";
 
 /** A draft the chat's own record says it changed, and when. */
 export interface Touched { root: string; draft?: string; at: number }
@@ -35,6 +35,13 @@ export async function saveSnapshot(chat: LedgerCaller, _why: "turn-end" | "remov
     const who = draftIdentity(root, e.header.draft);
     if (who && !("why" in who) && who.work === e.work && !isOpenDraft(root, e.header.draft)) await Desk.at(chat, { root, draft: e.header.draft, work: e.work }, async () => {}).catch(() => { /* the same */ });
   }
+}
+
+/** A worktree that Sova removed, for every work with a checkout in it that hasn't landed: only that says later that it went, and
+ * isn't just away. A record that can't take it stays for good. */
+export async function afterRemoval(folder: string, main: string): Promise<void> {
+  for (const e of (await store.index()).values()) if (!e.landed && [...e.roots].some((root) => isWithin(root, folder) && !e.removed.has(root)))
+    await store.locked([e.work], () => store.append(e.work, { kind: "removed", folder, main }, SERVER, { draft: "" })).catch(() => {});
 }
 
 /** Every work under a folder that is about to go. Answers what couldn't be saved, and why: that never keeps a folder. */

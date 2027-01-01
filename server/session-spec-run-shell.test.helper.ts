@@ -110,7 +110,7 @@ export async function byShell(t: Target): Promise<Landed> {
   const rita = await work.worker("Rita", { review: true });
   await work.rest(rita, [...Object.keys(ROWS), "A1", "A2", "A3", "journey"]);
   await rita.ends();
-  await tab.sentenceIs(`Reviewed: all ${N} match.`);
+  await tab.sentenceIs("Reviewed: everything matches what you agreed.");
   assert.deepEqual(await states(tab), ["Matches"]);
   await chat.say("Finish it.", [rv({ op: "write_open" }), ...work.notes(["tide", "wind", "moor", "tender", "gull"]), work.done(), says("Marked done.")]);
   await until("it is marked", async () => (await tab.dots()).includes("marked done"));
@@ -218,7 +218,7 @@ async function largeUnreviewed(t: Target) {
     `# Report: ${name}\n\n## §app.fleet/${fleet(1)}\n\n**Part**: ${name}'s share.\n**Built**: src/deck.ts\n**Met**: Yes. Looked at on the page.\n\n${[2, 3, 4].map((k) => `## §app.fleet/${fleet(1 + i * 3 + k - 1)}\n\n**Met**: yes\n`).join("\n")}`]))), rv({ op: "result", results: Array.from({ length: 36 }, (_, i) => ({ id: `§app.fleet/${fleet(i + 2)}`, result: "met" as const })) }), says("Built by 12.")]);
   await tab.sentenceIs("40 promises, 36 with a result.");
   const long = row(fleet(1));
-  assert.match(await text(long.locator('[data-fact="who"]')), /^Builder A, Builder B and 10 more$/);
+  assert.match(await text(long.locator('[data-fact="who"]')), /^Builder-A, Builder-B and 10 more$/, "nobody here was given them, so each goes by its file's name");
   assert.match(await text(long), /No result recorded/);
   await long.locator(".spec-toggle").click();
   await until("each of the 12 is read", async () => (await long.locator("[data-row-report]").count()) === 12 && !(await long.locator('[aria-busy="true"]').count()));

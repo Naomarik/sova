@@ -1878,6 +1878,22 @@ hashes are not on master; they are listed only to map old references.
   `/single-read`, `/kept-check`, `/draft-refresh`, `/agreed-promotion`. Numbers: the replay suite
   passes 25 of 25 with no expectation changed; no reading size was measured.
 
+**What the first whole check of it mended** (branch `feat/promise-reviews`, ecc462d19 to f6ca3492a; not on master yet).
+
+- Goal: 4 (code and spec agree after building). In the spec tools: a landed draft stays landed when only the open
+  differences on its records changed since (b5ca11a26). The labels `authority` and `evidence` put no review out of date and
+  end no mark (fba61c490).
+- In `spec_review`: with alignments off, `shown` takes `questions`, each `ask` as the chat put it, and an accepted answer is
+  recorded with that question and "Keep what was built.", never with a reviewer's or the user's words (7f8f923c0). `result`,
+  `nobody` and `intent` sent again add nothing; `again: true` records them anew (0aba791e2, 003f6e518). A difference no promise
+  covers waits for its area's heading, which the answer names (7061fc8fa). What later work settled stands once that has
+  landed, or while its draft is there and carries it (9894d41b9).
+- On a card of differences, what was answered and released is read from the work's record, also after going back in the
+  chat (7690c9069).
+- A chat with nothing on record of what it was told of End review is told once (ecc462d19).
+- §: `§tools.spec-agreed/review-record`, `/open-findings`, `/check`, `/differences-card`, `/review-team`,
+  `§tools.spec/draft-official`, `§app.settings-dialog/end-review`. Numbers: none measured.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.

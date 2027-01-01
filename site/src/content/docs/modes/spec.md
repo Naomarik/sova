@@ -134,10 +134,10 @@ that the words stayed the same. A review neither promotes a draft nor blocks lan
 4. Notes on activity that is missing and lookups that failed.
 
 When the work has [a list of what you agreed](#keeping-what-you-agreed), its block opens with one sentence
-on how far the work has got, in place of the counts. Once all is reviewed it can read "Reviewed: all 3 match.
-1 difference from what you agreed is open.": the promises say what was built, and what was built isn't all you
-agreed. Under it is a line of steps: agreed list, promises
-written, divided, built, end check, marked done, landed. When differences were put to you, two more stand
+on how far the work has got, in place of the counts. Once all is reviewed it says "Reviewed: everything matches
+what you agreed." only when every promise, every agreed line and the whole journey match and nothing ever
+differed. Else it says what is open, such as "Reviewed. 1 difference from what you agreed is open.", or "Nothing is
+left open.", and what couldn't be checked. Under it is a line of steps: agreed list, promises written, divided, built, end check, marked done, landed. When differences were put to you, two more stand
 apart from the rest, in another colour: **Differences** and **Fixes**. They are optional. They come after
 Landed, or before it when you settled the differences before you landed anything. A step with nothing on
 record is left out once a later one is ticked. Open the line for each step's fact and time. A step is ticked
@@ -145,13 +145,14 @@ for what is on record, never as a sign that the result is right. When later work
 that landed, the first keeps a line of its own, **Earlier work**, with how its differences ended. The rest is in
 sections that fold, in this order:
 
-- **Differences** from what you agreed: for each, what was agreed, what was built, why, what it costs, and
+- **Differences** from what you agreed: for each, the line of your agreed list or the promise it is about, what was agreed, what was built, why, what it costs, and
   how far it is, such as **Not answered**, **Answered** with your answer, **Accepted**, or **Left open** once
   the branch has landed. A change you asked for says how far it got: **To be changed**, **Being changed**,
   **Changed, not reviewed again yet**, **Changed and reviewed again**, or **Reviewed again: it still
   differs**, and then a second round begins under the same difference, with the first still shown. Those
   the chat fixed before asking you stand under a line of their own, and one that was no difference after all
-  reads **Found by mistake**, with why. One found on another computer says that its details aren't on this one.
+  reads **Found by mistake**, with why. What later work settled says so only once that has landed: until then it
+  reads **not landed yet**. One found on another computer says that its details aren't on this one.
   You read them here and answer them on
   the card in the chat, or with align off in the chat itself.
 - **What you agreed**: the whole list, word for word, with what you said in quotes. **Show Reply** goes to the
@@ -163,8 +164,9 @@ sections that fold, in this order:
   first wording** or **Removed since first written**. An opened promise has the wording **Since First Written**,
   **Since the Draft Began** and **As It Is Now**, and what each report says about it.
 - **Team**: how the work was divided, what each worker finished, and its report to read whole.
-- **End check**: a progress bar while the review runs ("31 of 43 reviewed"), then how many match, differ and
-  couldn't be checked. Opened, it shows each group of promises with its reviewer, the lines you agreed, the
+- **End check**: a progress bar while the review runs ("31 of 43 reviewed"), then how many promises match the
+  code, differ and couldn't be checked. Opened, it shows each group of promises with its reviewer and whether that
+  one is running, between turns or ended, the lines you agreed, the
   links between groups and the whole journey, what the chat said wasn't checked, and a summary when the
   reviewers wrote one. An agreed line or the journey whose review is out of date reads **To review again**.
 
@@ -185,10 +187,12 @@ what is on record of the work made there stands on a line of its own. Put the fi
 
 After the worktree is gone, the chat still shows the list you agreed, the promises, who signed each one off,
 and each difference with every round and how it ended. That comes from a record Sova keeps of each piece of
-work, on this computer only: it is never in the repository or a shared link, and the same chat opened on
+work, on this computer only: it is never in the repository or a shared link, going back in the chat takes
+nothing out of it (an answer on record stays, and you answer again to change it), and the same chat opened on
 another computer shows its work without the reviews. It stays when the draft, the worktree, the workers or
 the chat are gone, so words of yours that a list quotes can outlast the chat you typed them in. Sova removes
-it when the work never landed and neither its draft nor any of its chats exists any more. The first wording,
+it only when the work never landed and neither its draft nor any of its chats, archived ones included, exists
+any more, and never when it couldn't look. The first wording,
 the division and the reports go with the draft and read as not kept. An older chat shows what it saved
 itself: up to 64 KB of the list and 500 promises for a draft. For its differences it shows your answer, and
 says when it isn't known whether that was applied. Work without an agreed list shows its counts and

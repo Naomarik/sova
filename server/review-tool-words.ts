@@ -54,7 +54,7 @@ const shape = (properties: Record<string, object>, required: string[]) => ({ typ
 
 const FIELDS = {
   id: text("begin: \"§a.b/c\", an agreed line (\"A3\") or \"journey\". nobody, intent: the promise."),
-  draft: text("The spec draft. Left out: the only one there with an agreed list. begin and intent without it are about the official promise."),
+  draft: text("The spec draft. Left out: the only one there with an agreed list, or of several this chat's own. begin and intent without it are about the official promise."),
   root: text("The project folder, when several you work in hold that draft."),
   version: text("As begin gave it."),
   files: list(text(), "Code that matters and the promise doesn't list, from the project's top."),

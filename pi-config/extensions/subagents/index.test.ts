@@ -5483,7 +5483,7 @@ test("agreed hand-out: a worker or team started outside the worktree that holds 
 		const [line, ...more] = await said("agent_spawn", { agents: [{ prompt: "Build §a.b/c" }, { prompt: "p", tools: ["read"] }, { prompt: "Build §a.b/c", cwd: held.root }] });
 		assert.deepEqual(more, []);
 		assert.ok(line!.startsWith(`Nothing of an agreed list was handed to ag_02, ag_03, because none is in the folder they started in: draft feature-x has one, in ${held.root}.`), line);
-		assert.match(line!, /stop it and start it again with that folder as its cwd \(in a team, on each member\)/);
+		assert.match(line!, /leave them running\. .*stop that worker, then start it anew with that folder as its cwd\./);
 		assert.ok(!line!.includes(official.root) && !line!.includes("no-list"), "neither a draft that is official nor one with no list");
 		assert.deepEqual(await said("agent_spawn", { prompt: "p", cwd: held.root }), [], "handed its list");
 
@@ -5491,7 +5491,17 @@ test("agreed hand-out: a worker or team started outside the worktree that holds 
 		const ids = (...roles: string[]) => roles.map((r) => h.workers.find((w: any) => w.name === r).id).join(", ");
 		assert.deepEqual(rest, []);
 		assert.ok(team!.includes(`handed to ${ids("coordinator", "dev", "writer")}, because`), `never the monitor: ${team}`);
-		assert.equal((await said("team_add", { team: "Crew", members: [{ role: "late", prompt: "p" }] })).length, 1);
+		// Members started anew one by one would leave its coordinator without the list: the whole team, and its name is taken.
+		assert.match(team!, /stop all its members, its coordinator and monitor too, then create it anew under another name, with that folder as each member's cwd\./);
+		const anew = /stop that member, then add it anew under another role, with that folder as its cwd\./;
+		const [late, ...none] = await said("team_add", { team: "Crew", members: [{ role: "late", prompt: "p" }] });
+		assert.deepEqual(none, []);
+		assert.match(late!, anew);
+		// A team that builds from the list, with one member elsewhere: that member alone.
+		const [stray, ...no] = await said("team_create", { name: "Mixed", objective: "Build feature-x", members: [{ role: "mason", prompt: "p", cwd: held.root }, { role: "stray", prompt: "q" }] });
+		assert.deepEqual(no, []);
+		assert.ok(stray!.includes(`handed to ${ids("stray")}, because`), stray);
+		assert.match(stray!, anew);
 
 		trees.push({ path: other.root });
 		assert.ok((await said("agent_spawn", { prompt: "p" }))[0]!.includes(`draft feature-x has one, in ${held.root}; draft feature-y has one, in ${other.root}.`), "every such folder");

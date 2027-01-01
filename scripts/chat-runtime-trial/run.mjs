@@ -179,7 +179,7 @@ const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback;
 };
-const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "trv1", "trv2", "trv3", "trv4", "trv5", "trv6", "trv7", "trv8", "hermetic", "tyourclick", "tprofile"];
+const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "trv1", "trv2", "trv3", "trv4", "trv5", "trv6", "trv7", "trv8", "trv9", "hermetic", "tyourclick", "tprofile"];
 const valued = new Set(["--port", "--scratch", "--slice", "--model", "--auth", "--mode", "--driver"]);
 const asked = argv.filter((a, i) => !a.startsWith("--") && !valued.has(argv[i - 1]));
 for (const a of asked) if (![...ALL, "plumbing", "serve", "real", "all"].includes(a)) (console.error(`unknown check ${a}; checks: ${ALL.join(" ")} real`), process.exit(2));
@@ -4266,7 +4266,7 @@ const tj6b = () => jobWakesWorker("tj6b", 4000);
 // or replaces a process. What each operation says and saves is server/spec-work's own tests'.
 const RV_DRAFT = "rules";
 /** A project with a draft that changes two promises under one agreed line, in the trial's folder: made by the spec tools, so they take it. */
-function reviewProject(root = proj, { draft = true } = {}) {
+function reviewProject(root = proj, { draft = true, name = RV_DRAFT } = {}) {
   const put = (rel, body) => {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), body);
@@ -4279,8 +4279,8 @@ function reviewProject(root = proj, { draft = true } = {}) {
   }
   words(".sova/spec", "");
   if (!draft) return;
-  execFileSync(process.execPath, [join(ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs"), "new", RV_DRAFT, "--root", root, "--json", "--write"], { stdio: ["ignore", "ignore", "inherit"] });
-  const at = `.sova/spec/drafts/${RV_DRAFT}`;
+  execFileSync(process.execPath, [join(ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs"), "new", name, "--root", root, "--json", "--write"], { stdio: ["ignore", "ignore", "inherit"] });
+  const at = `.sova/spec/drafts/${name}`;
   words(`${at}/spec`, " in words");
   put(`${at}/agreed.md`, 'Replies are message ids in chat 01a2b3c4-aaaa-7bbb-8ccc-000000000001.\n\n- A1. You said (bbbb2222): "in words".\n');
 }
@@ -4757,7 +4757,62 @@ async function trv8() {
   R.check(r[0]?.message.isError && /Another chat has this work's card/.test(rvText(r[0])) && rvLines().filter((l) => l.kind === "answer").flatMap((l) => l.items).every((x) => x.text !== "Change it: no colors"), `trv8: the first chat's answer on its replaced card is refused (${rvShort(r[0])}; ${rvLines().length - had} new lines)`);
 }
 
-const table = { tyourclick, trv1, trv2, trv3, trv4, trv5, trv6, trv7, trv8, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
+/** A team started outside the worktrees that hold the agreed lists (two, each with a draft of its own): what its answer says, and what doing that gives. */
+async function trv9() {
+  reviewProject(proj, { draft: false });
+  const git = (...a) => execFileSync("git", ["-C", proj, "-c", "user.name=trial", "-c", "user.email=trial@example.invalid", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "start");
+  trialLibrary({
+    coordinator: { role: "coordinator", primary: { backend: "pi", model: "trial/m1" }, fallback: null, instructions: "" },
+    monitor: { role: "monitor", primary: { backend: "pi", model: "trial/m1" }, fallback: null, contextPct: 60, everyMinutes: 10, usage: { enabled: false, pausePct: 90, resumeMarginMinutes: 5 }, instructions: "" },
+    handover: { retireTimeoutMinutes: 1 },
+  });
+  const o = await rvChat();
+  const made = await turn(o, '[call worktree {"action":"create","name":"one"}] [call worktree {"action":"create","name":"two"}]');
+  const trees = git("worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9)).slice(1);
+  if (!R.check(trees.length === 2, `trv9: the chat has two worktrees (${made.map(rvShort).join(" | ")})`)) return;
+  const [one, two] = trees;
+  reviewProject(one);
+  reviewProject(two, { name: "signs" });
+  const roleOf = (x) => JSON.parse(x.spec.env.PI_SUBAGENTS_TEAM_MEMBER ?? "{}").role;
+  const said = (e) => rvText(e).split("\n").filter((l) => /^Nothing of an agreed list/.test(l));
+  const has = (x) => /A1\. You said/.test(JSON.stringify(x?.spec ?? {}));
+  const team = async (name, members) => {
+    const t = await turn(o, `[call team_create ${JSON.stringify({ name, objective: `Build what was agreed in ${one} and ${two}`, members: members.map((m) => ({ model: "trial/m1", ...m })) })}]`);
+    await waitFor(() => workerRecords(o.path).some((x) => x.spec.env.PI_SUBAGENTS_TEAM_MEMBER?.includes(`"${name}"`) && roleOf(x) === "monitor"), 30000);
+    return { t: t[0], of: (role) => workerRecords(o.path).find((x) => x.spec.env.PI_SUBAGENTS_TEAM_MEMBER?.includes(`"${name}"`) && roleOf(x) === role) };
+  };
+  const crew = await team("crew", [{ role: "alpha" }, { role: "beta" }]);
+  let [line, ...more] = said(crew.t);
+  R.check(line && !more.length && /handed to ag_01, ag_02, ag_03, /.test(line) && line.includes(`draft rules has one, in ${one}; draft signs has one, in ${two}.`) && /stop all its members/.test(line), `trv9: a team started outside both is told once that it got nothing, and where the lists are (${line ?? rvShort(crew.t)})`);
+  R.check(!["coordinator", "alpha", "beta"].some((x) => has(crew.of(x))), "trv9: and none of them has a list");
+  let r = await rvSteer(o, crew.of("alpha"), rv({ op: "result", draft: "rules", results: [{ id: "\u00a7shop/prices", result: "met" }] }));
+  R.check(!r[0]?.message.isError && rvLines().some((l) => l.kind === "result"), `trv9: one that keeps running can record what it finished by naming the draft (${rvShort(r[0])})`);
+
+  // What the line says to do: all of them stopped, and the team anew with the folders; one member is left outside again.
+  r = await turn(o, '[call agent_kill {"ids":["ag_01","ag_02","ag_03","ag_04"]}]', 120000);
+  R.check(!r[0]?.message.isError, `trv9: the whole team is stopped (${rvShort(r[0])})`);
+  const again = await team("crew-2", [{ role: "alpha", cwd: one }, { role: "beta", cwd: two }, { role: "gamma" }]);
+  const co = again.of("coordinator"), al = again.of("alpha"), be = again.of("beta"), ga = again.of("gamma");
+  if (!R.check(co && al && be && ga, `trv9: the team anew (${rvShort(again.t)})`)) return;
+  [line, ...more] = said(again.t);
+  R.check(line && !more.length && line.includes(`handed to ${ga.parent.workerId}, `) && /stop that member, then add it anew/.test(line), `trv9: only the member left outside is named now (${line ?? rvShort(again.t)})`);
+  R.check(has(co) && has(al) && has(be) && !has(ga) && /rules, signs/.test(rvText(again.t)), "trv9: its coordinator and the members in the folders have their list");
+  // Its coordinator's briefs, and what the members then hold.
+  const brief = (to) => `[call team_steer ${JSON.stringify({ to, message: "Build \u00a7shop/prices" })}]`;
+  await turn(o, `[call agent_steer ${JSON.stringify({ id: co.parent.workerId, message: `${brief("alpha")} ${brief("beta")}` })}]`);
+  const text = (x) => (existsSync(x.path) ? readFileSync(x.path, "utf8") : "");
+  await waitFor(() => [al, be].every((x) => text(x).includes("Build \u00a7shop/prices")), 60000, 200);
+  for (const [x, name] of [[al, "rules"], [be, "signs"]])
+    R.check(text(x).includes(`draft=\\"${name}\\"`) && text(x).includes("The prices is shown in words.") && !text(x).includes("The tax is shown in words."), `trv9: ${roleOf(x)}'s brief brings its promise's words, from draft ${name} (${rvShort(toolResults(co.path)[0])})`);
+  const late = await turn(o, `[call team_add ${JSON.stringify({ team: "crew-2", members: [{ role: "gamma-b", model: "trial/m1", cwd: one }] })}]`);
+  await waitFor(() => again.of("gamma-b"), 20000);
+  R.check(!said(late[0]).length && has(again.of("gamma-b")), `trv9: a member added anew in the folder has the list, and nothing more is said (${rvShort(late[0])})`);
+}
+
+const table = { tyourclick, trv9, trv1, trv2, trv3, trv4, trv5, trv6, trv7, trv8, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
 let code = 0;
 let finished = null;
 /** Stops the server, every chat process and the mock, and writes results.json; once. */

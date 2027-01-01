@@ -124,7 +124,7 @@ import { canonicalClaudeId, claudeBareId, claudeOffer, unverifiedClaudeNote } fr
 import { CLAUDE_CODE_BACKEND, PROVIDER as CLAUDE_CLI_PROVIDER, claudeOnPi, continuationMessage, continuationOptions, continuationTools, seedContinuationSession } from "./claude-workers.ts";
 import { readConnectedAccounts } from "./builtin-profiles.ts";
 import { workerSpecBrief, writesCode } from "./spec-brief.ts";
-import { draftsFor, handedLine, heldIn, notHandedLine, specRootOf, startHandout, steerHandout, type Handed } from "./agreed-handout.ts";
+import { draftsFor, handedLine, heldIn, notHandedLine, specRootOf, startHandout, steerHandout, type Handed, type StartedAs } from "./agreed-handout.ts";
 import { reviewCoordinatorTask, reviewerLine, reviewTeamLine } from "./review-brief.ts";
 import { checkReviewMembers, REVIEW_KIND, reviewDuty, reviewRoot, withoutEditing } from "./review-start.ts";
 import type { WorkerReview } from "./worker-host.ts";
@@ -996,7 +996,7 @@ export function registerSubagents(
 	/** Who was handed nothing at its start, while a worktree this chat tracks holds an agreed list: where. */
 	const missedAtStart = new WeakMap<Worker, ReturnType<typeof heldIn>>();
 	/** One line per different hand-out, naming its workers, and one for those who missed one; none when there is neither. */
-	const handedLines = (workers: readonly Worker[]): string[] => {
+	const handedLines = (workers: readonly Worker[], as: StartedAs = "worker"): string[] => {
 		const by = new Map<string, { ids: string[]; handed: Handed[] }>();
 		for (const a of workers) {
 			const handed = handedAtStart.get(a);
@@ -1007,7 +1007,7 @@ export function registerSubagents(
 			else by.set(key, { ids: [a.id], handed });
 		}
 		const missed = workers.filter((a) => missedAtStart.has(a));
-		return [...[...by.values()].map((h) => handedLine(h.ids.join(", "), h.handed)!), ...(missed.length ? [notHandedLine(missed.map((a) => a.id).join(", "), missedAtStart.get(missed[0]!)!)] : [])];
+		return [...[...by.values()].map((h) => handedLine(h.ids.join(", "), h.handed)!), ...(missed.length ? [notHandedLine(missed.map((a) => a.id).join(", "), missedAtStart.get(missed[0]!)!, as)] : [])];
 	};
 	/** A coordinated member's own note folder, `<shared>/teams/<session key>/<team_id>/<role slug>`. */
 	const memberNoteDir = (teamId: string, role: string): string => noteDirOf(handoffDir(sharedTeamsDir(sharedFolder()), sessionKey(), teamId), role);
@@ -4545,12 +4545,12 @@ export function registerSubagents(
 	const toDivide = (m: MemberList[number]): TeamMemberInput => ({ ...m, prompt: "", ...(m.prompt?.trim() ? { chatTask: m.prompt } : {}), ...(m.tools && !writesCode(m.tools) ? { readOnly: true as const } : {}) });
 	/** The extensions a member was given, without its team tools. */
 	const memberExtensions = (a: Worker): string[] => listedExtensions(a).filter((source) => source !== MEMBER_EXTENSION);
-	const teamSpawnResult = (headline: string, teamId: string, group: AgentGroup, members: readonly PersistedMember[], extra: readonly string[] = []) => {
+	const teamSpawnResult = (headline: string, teamId: string, group: AgentGroup, members: readonly PersistedMember[], extra: readonly string[] = [], as: StartedAs = "member") => {
 		return result(
 			[
 				headline,
 				...extra,
-				...handedLines(group.agents),
+				...handedLines(group.agents, as),
 				...unverifiedClaudeModels(group.agents),
 				...paired(group.agents, members).map(([a, m]) =>
 					`${a.id}  ${m.role}${dutyMark(m)}  ${a.status}  backend=${a.backend ?? "pi"}  model=${a.model ?? "child default"}  effort=${a.effort ?? "default"}  owns=${m.ownedPaths.join(",") || "none declared"}${memberExtensions(a).length ? `  extensions=${memberExtensions(a).join(",")}` : ""}${a.wake ? "" : "  wake=false"}`,
@@ -5121,6 +5121,7 @@ export function registerSubagents(
 					`Created ${prepared.teamId} (${prepared.name}) with ${group.agents.length} member(s) in ${group.id}. Task acceptance is asynchronous; inspect status for startup failures.`,
 					prepared.teamId, group, persisted,
 					[...lines, ...retiredWebLines(prepared.members.map((m) => m.spec as Spec)), `Handover notes: ${prepared.coordination.handoffDir} (each member writes only its own <role>/handover.md)`, sharedFolderLine()],
+					agreed ? "member" : "team",
 				);
 			} finally {
 				prepared.release();

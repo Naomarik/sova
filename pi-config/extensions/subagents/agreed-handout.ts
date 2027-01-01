@@ -79,9 +79,17 @@ export function handedLine(who: string, handed: readonly Handed[]): string | und
 /** The drafts with an agreed list in the worktrees a chat tracks (`trees`: their folders), each with its work tree's top. */
 export const heldIn = (trees: readonly string[]): { draft: string; root: string }[] =>
 	[...new Set(trees.filter((t) => fs.existsSync(t)).flatMap((t) => specRootOf(t) ?? []))].flatMap((root) => listedDrafts(root).map((d) => ({ draft: d.name, root })));
+/** How workers started, by what one of them needs to start anew: alone, as a whole team with no list, or one member of a team. */
+export type StartedAs = "worker" | "team" | "member";
+// A team is settled as one that builds from a list when it is created, and its roles and name stay taken.
+const ANEW: Record<StartedAs, string> = {
+	worker: "Whoever works on such a draft needs it: stop that worker, then start it anew with that folder as its cwd.",
+	team: "If this team builds such a draft, its coordinator needs it too: stop all its members, its coordinator and monitor too, then create it anew under another name, with that folder as each member's cwd.",
+	member: "One that works on such a draft needs it: stop that member, then add it anew under another role, with that folder as its cwd.",
+};
 /** The line for workers who were handed nothing while such a worktree has a list: where it is, and how they get it. */
-export const notHandedLine = (who: string, held: readonly { draft: string; root: string }[]): string =>
-	`Nothing of an agreed list was handed to ${who}, because none is in the folder they started in: ${held.map((h) => `draft ${h.draft} has one, in ${h.root}`).join("; ")}. Whoever works on such a draft needs it: stop it and start it again with that folder as its cwd (in a team, on each member). Sova hands one that keeps running nothing of it, so send it the path of that draft's agreed.md and its promises to read.`;
+export const notHandedLine = (who: string, held: readonly { draft: string; root: string }[], as: StartedAs): string =>
+	`Nothing of an agreed list was handed to ${who}, because none is in the folder they started in: ${held.map((h) => `draft ${h.draft} has one, in ${h.root}`).join("; ")}. If their work is something else, leave them running. ${ANEW[as]} Sova hands one that has to keep running nothing of it: send it the path of that draft's agreed.md and its promises to read, and have it record what it finished with spec_review, naming the draft.`;
 
 /** A draft's reports directory: its own `reports/` folder, beside the draft (it travels with the draft and never lands). */
 export const reportsDirOf = (draftDir: string): string => path.join(draftDir, REPORTS_DIR);
